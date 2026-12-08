@@ -623,12 +623,15 @@ fn floating_overlay_never_steals_focus() {
             WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST,
             pcwstr(&tool_class),
             pcwstr(&wide("overlay")),
-            WS_POPUP | WS_VISIBLE,
+            // Created HIDDEN: a WS_VISIBLE popup activates at creation even
+            // with WS_EX_NOACTIVATE. It is shown only via SetWindowPos with
+            // SWP_NOACTIVATE below.
+            WS_POPUP,
             20,
             20,
             200,
             100,
-            None,
+            Some(harness.main), // owned popup: cannot steal from its owner
             None,
             Some(harness.instance),
             None,
@@ -638,6 +641,7 @@ fn floating_overlay_never_steals_focus() {
         eprintln!("SKIP overlay: cannot create tool window");
         return;
     };
+    let focus_after_create = unsafe { GetFocus() };
     unsafe {
         // Show the overlay ONLY through SetWindowPos(SWP_NOACTIVATE).
         let _ = SetWindowPos(
@@ -650,16 +654,20 @@ fn floating_overlay_never_steals_focus() {
             SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW,
         );
     }
+    let focus_after_show = unsafe { GetFocus() };
     pump(150);
     // The decisive property: keyboard focus must not leave the target edit —
     // typing has to keep landing in the tracked control.
     let focus = unsafe { GetFocus() };
     assert!(
         focus == harness.edit,
-        "the target edit must keep keyboard focus (focus now {:?}, want {:?}, tool={:?})",
+        "the target edit must keep keyboard focus (focus now {:?}, want {:?}, tool={:?}; \
+         after_create={:?} after_show={:?})",
         focus.0,
         harness.edit.0,
-        tool.0
+        tool.0,
+        focus_after_create.0,
+        focus_after_show.0
     );
     // Acceptance-level check: with the overlay up, committed text must be
     // delivered to the tracked target, not to the overlay or elsewhere.

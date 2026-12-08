@@ -598,9 +598,11 @@ fn lab_main() -> Result<(), String> {
         )?;
     }
 
-    // Floating tool window: no-activate, tool, topmost. Created HIDDEN and
-    // shown only after the first capture (requirement 1), and only ever
-    // positioned/shown only via SetWindowPos(SWP_NOACTIVATE) (requirement 5).
+    // Floating tool window: no-activate, tool, topmost, owned by the main
+    // window. Created HIDDEN and shown only after the first capture
+    // (requirement 1), and only ever via SetWindowPos(SWP_NOACTIVATE)
+    // (requirement 5) — a WS_VISIBLE popup activates at creation even with
+    // WS_EX_NOACTIVATE.
     let tool_w = wide("injection lab status (no-activate overlay)");
     let tool = unsafe {
         CreateWindowExW(
@@ -612,7 +614,7 @@ fn lab_main() -> Result<(), String> {
             20,
             320,
             140,
-            None,
+            Some(main), // owned popup: cannot steal focus from its owner
             None,
             Some(instance),
             None,
