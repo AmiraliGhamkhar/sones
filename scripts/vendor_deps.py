@@ -89,6 +89,7 @@ INJECTION_WINDOWS_FEATURES = [
     "Win32_System_DataExchange",
     "Win32_System_Memory",
     "Win32_System_LibraryLoader",
+    "Win32_System_Threading",
     "Win32_Graphics_Gdi",
 ]
 
