@@ -53,11 +53,40 @@ jobs:
             exit 1
           }
 
+      # The sandbox cannot read raw step logs; on failure each cargo step
+      # surfaces its diagnostics as ::error:: annotations (readable from the
+      # checks API) instead.
       - name: cargo check (all features)
-        run: cargo check --all-targets --all-features --offline
+        shell: pwsh
+        run: |
+          $out = cargo check --all-targets --all-features --offline 2>&1 | Out-String
+          Write-Output $out
+          if ($LASTEXITCODE -ne 0) {
+            $n = 0
+            foreach ($l in ($out -split "`n")) {
+              if ($n -ge 80) { break }
+              $e = $l -replace '%', '%25' -replace "`r", '' -replace "`n", ''
+              Write-Output "::error::check: $e"
+              $n = $n + 1
+            }
+            exit 1
+          }
 
       - name: cargo clippy (all targets, all features)
-        run: cargo clippy --all-targets --all-features --offline -- -D warnings
+        shell: pwsh
+        run: |
+          $out = cargo clippy --all-targets --all-features --offline -- -D warnings 2>&1 | Out-String
+          Write-Output $out
+          if ($LASTEXITCODE -ne 0) {
+            $n = 0
+            foreach ($l in ($out -split "`n")) {
+              if ($n -ge 80) { break }
+              $e = $l -replace '%', '%25' -replace "`r", '' -replace "`n", ''
+              Write-Output "::error::clippy: $e"
+              $n = $n + 1
+            }
+            exit 1
+          }
 
       # Runtime ASR assets from the pinned tinyasr revision (build-time
       # provisioning; the application itself never downloads anything).
