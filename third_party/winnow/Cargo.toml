@@ -1,0 +1,22 @@
+# Vendored by scripts/vendor_deps.py — do not edit by hand.
+[package]
+name = "winnow"
+version = "1.0.5"
+edition = "2021"
+rust-version = "1.65.0"
+license = "MIT"
+description = "A byte-oriented, zero-copy, parser combinators library"
+
+[features]
+default = ["std", "ascii", "binary"]
+alloc = []
+parser = []
+ascii = ["parser"]
+binary = ["parser"]
+std = ["alloc"]
+simd = []
+debug = ["std"]
+unstable-recover = ["parser"]
+unstable-doc = ["alloc", "std", "ascii", "binary", "simd", "unstable-recover"]
+
+[dependencies]

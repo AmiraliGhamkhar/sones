@@ -1,0 +1,18 @@
+# Vendored by scripts/vendor_deps.py — do not edit by hand.
+[package]
+name = "windows-implement"
+version = "0.60.0"
+edition = "2021"
+rust-version = "1.74"
+license = "MIT OR Apache-2.0"
+description = "The implement macro for the windows crate"
+
+[lib]
+proc-macro = true
+
+[features]
+
+[dependencies]
+proc-macro2 = { version = "1.0", default-features = false }
+quote = { version = "1.0", default-features = false }
+syn = { version = "2.0", default-features = false, features = ["parsing", "proc-macro", "printing", "full", "clone-impls"] }

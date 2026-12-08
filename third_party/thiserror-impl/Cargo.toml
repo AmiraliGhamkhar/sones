@@ -1,0 +1,18 @@
+# Vendored by scripts/vendor_deps.py — do not edit by hand.
+[package]
+name = "thiserror-impl"
+version = "2.0.21"
+edition = "2021"
+rust-version = "1.77"
+license = "MIT OR Apache-2.0"
+description = "Implementation detail of the `thiserror` crate"
+
+[lib]
+proc-macro = true
+
+[features]
+
+[dependencies]
+proc-macro2 = "1.0.74"
+quote = "1.0.35"
+syn = "3"

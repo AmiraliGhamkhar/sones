@@ -1,0 +1,21 @@
+# Vendored by scripts/vendor_deps.py — do not edit by hand.
+[package]
+name = "once_cell"
+version = "1.21.4"
+edition = "2021"
+rust-version = "1.65"
+license = "MIT OR Apache-2.0"
+description = "Single assignment cells and lazy values."
+
+[features]
+default = ["std"]
+std = ["alloc"]
+alloc = ["race"]
+race = []
+parking_lot = []
+portable-atomic = []
+critical-section = ["portable-atomic"]
+unstable = []
+atomic-polyfill = ["critical-section"]
+
+[dependencies]

@@ -1,0 +1,21 @@
+# Vendored by scripts/vendor_deps.py — do not edit by hand.
+[package]
+name = "serde"
+version = "1.0.229"
+edition = "2021"
+rust-version = "1.56"
+license = "MIT OR Apache-2.0"
+description = "A generic serialization/deserialization framework"
+build = "build.rs"
+
+[features]
+default = ["std"]
+derive = ["serde_derive"]
+std = ["serde_core/std"]
+unstable = ["serde_core/unstable"]
+alloc = ["serde_core/alloc"]
+rc = ["serde_core/rc"]
+
+[dependencies]
+serde_core = { version = "=1.0.229", default-features = false, features = ["result"] }
+serde_derive = { version = "1", optional = true }

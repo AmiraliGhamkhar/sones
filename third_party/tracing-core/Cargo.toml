@@ -1,0 +1,17 @@
+# Vendored by scripts/vendor_deps.py — do not edit by hand.
+[package]
+name = "tracing-core"
+version = "0.1.36"
+edition = "2018"
+rust-version = "1.65.0"
+license = "MIT"
+description = "Core primitives for application-level tracing.\n"
+
+[features]
+default = ["std"]
+std = ["once_cell"]
+
+[dependencies]
+once_cell = { version = "1.13.0", optional = true }
+
+[target."cfg(tracing_unstable)".dependencies]

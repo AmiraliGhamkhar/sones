@@ -1,0 +1,15 @@
+# Vendored by scripts/vendor_deps.py — do not edit by hand.
+[package]
+name = "thiserror"
+version = "2.0.21"
+edition = "2021"
+rust-version = "1.77"
+license = "MIT OR Apache-2.0"
+description = "derive(Error)"
+
+[features]
+default = ["std"]
+std = []
+
+[dependencies]
+thiserror-impl = { version = "=2.0.21" }

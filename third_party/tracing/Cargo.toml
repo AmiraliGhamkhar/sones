@@ -1,0 +1,32 @@
+# Vendored by scripts/vendor_deps.py — do not edit by hand.
+[package]
+name = "tracing"
+version = "0.1.44"
+edition = "2018"
+rust-version = "1.65.0"
+license = "MIT"
+description = "Application-level tracing for Rust.\n"
+
+[features]
+default = ["std", "attributes"]
+max_level_off = []
+max_level_error = []
+max_level_warn = []
+max_level_info = []
+max_level_debug = []
+max_level_trace = []
+release_max_level_off = []
+release_max_level_error = []
+release_max_level_warn = []
+release_max_level_info = []
+release_max_level_debug = []
+release_max_level_trace = []
+async-await = []
+std = ["tracing-core/std"]
+log-always = []
+attributes = []
+valuable = ["tracing-core/valuable"]
+
+[dependencies]
+tracing-core = { version = "0.1.36", default-features = false }
+pin-project-lite = "0.2.9"

@@ -1,0 +1,15 @@
+# Vendored by scripts/vendor_deps.py — do not edit by hand.
+[package]
+name = "bitflags"
+version = "2.13.2"
+edition = "2021"
+rust-version = "1.56.0"
+license = "MIT OR Apache-2.0"
+description = "A macro to generate structures which behave like bitflags.\n"
+
+[features]
+std = []
+serde = []
+example_generated = []
+
+[dependencies]

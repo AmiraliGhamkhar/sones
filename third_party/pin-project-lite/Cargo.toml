@@ -1,0 +1,13 @@
+# Vendored by scripts/vendor_deps.py — do not edit by hand.
+[package]
+name = "pin-project-lite"
+version = "0.2.19"
+edition = "2018"
+rust-version = "1.37"
+license = "Apache-2.0 OR MIT"
+description = "A lightweight version of pin-project written with declarative macros.\n"
+
+[lib]
+doc-scrape-examples = false
+
+[features]

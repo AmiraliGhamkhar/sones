@@ -1,0 +1,32 @@
+name: CI
+
+permissions: {}
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - dev
+  schedule:
+    - cron: '0 2 * * 5'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  tidy:
+    uses: taiki-e/github-actions/.github/workflows/tidy.yml@6808e76c19fbe8a4a004d9b0d0e6fee429ed8f0a # 2026.12.1
+    permissions:
+      security-events: write # for github/codeql-action/*
+  test:
+    needs: tidy
+    uses: taiki-e/github-actions/.github/workflows/rust-test.yml@6808e76c19fbe8a4a004d9b0d0e6fee429ed8f0a # 2026.12.1
+    permissions:
+      security-events: write # for github/codeql-action/*
+    with:
+      rust: 1.37,stable,beta,nightly
+      additional-no-std-crates: tests/no-std
+      miri-args: --exclude no-core

@@ -1,0 +1,11 @@
+# Vendored by scripts/vendor_deps.py — do not edit by hand.
+[package]
+name = "dasp_sample"
+version = "0.11.0"
+edition = "2018"
+license = "MIT OR Apache-2.0"
+description = "An abstraction for audio PCM DSP samples, along with useful conversions and operations."
+
+[features]
+default = ["std"]
+std = []

@@ -1,0 +1,11 @@
+# Vendored by scripts/vendor_deps.py — do not edit by hand.
+[package]
+name = "lazy_static"
+version = "1.5.0"
+license = "MIT OR Apache-2.0"
+description = "A macro for declaring lazily evaluated statics in Rust."
+
+[features]
+spin_no_std = []
+
+[dependencies]

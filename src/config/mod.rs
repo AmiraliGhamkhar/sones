@@ -1,0 +1,363 @@
+//! TOML-based configuration: typed schema, defaults, loading and validation.
+//!
+//! Resolution order for the config file:
+//! 1. `SONES_CONFIG` environment variable (explicit path),
+//! 2. platform config directory (`%APPDATA%\Sones\config.toml` on Windows,
+//!    `$XDG_CONFIG_HOME/sones/config.toml` on Unix),
+//! 3. built-in defaults from `config/default.toml` (embedded in the binary).
+//!
+//! A user file is applied field-by-field over the built-in defaults: any
+//! omitted key keeps its default value. Unknown keys are rejected so typos
+//! surface as errors instead of silent misconfiguration.
+
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+use crate::error::ConfigError;
+
+/// Built-in defaults, embedded so the binary is self-contained.
+pub const DEFAULT_TOML: &str = include_str!("../../config/default.toml");
+
+/// Top-level configuration.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Config {
+    /// Application section.
+    pub app: AppConfig,
+    /// Logging section.
+    pub log: LogConfig,
+    /// Audio capture section.
+    pub audio: AudioConfig,
+    /// ASR engine section.
+    pub asr: AsrConfig,
+    /// Session behavior section.
+    pub session: SessionConfig,
+    /// UI section.
+    pub ui: UiConfig,
+}
+
+/// `[app]` — general application settings.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct AppConfig {
+    /// Human-readable application name.
+    pub name: String,
+    /// Recognition language slot ("en" or "fa" for the en-fa model).
+    pub language: String,
+}
+
+/// `[log]` — logging settings.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct LogConfig {
+    /// Level name: off | error | warn | info | debug | trace.
+    pub level: String,
+}
+
+/// `[audio]` — capture settings.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct AudioConfig {
+    /// Capture device name, or "default".
+    pub device: String,
+    /// Capture block size in milliseconds.
+    pub block_ms: u64,
+    /// Bounded capture queue capacity in milliseconds (16 kHz mono).
+    pub queue_capacity_ms: u64,
+    /// Session stop policy for queued audio: "drain" or "discard".
+    pub shutdown: crate::audio::ShutdownPolicy,
+}
+
+/// `[asr]` — engine settings.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct AsrConfig {
+    /// Engine selector: "tinyasr" or "null".
+    pub engine: String,
+    /// Path to the uncompressed TinyASR model (`.tzf`).
+    pub model: PathBuf,
+    /// Path to the Silero VAD ONNX file.
+    pub vad: PathBuf,
+    /// Optional tinypar model (`.tpar`); empty string disables it.
+    pub para: PathBuf,
+    /// Beam width of the full-context pass (1 = greedy).
+    pub beam: usize,
+    /// Worker threads for the engine (1 = calling thread only).
+    pub threads: usize,
+}
+
+/// `[session]` — dictation session behavior.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct SessionConfig {
+    /// Silence (ms) that finalizes a sentence; en-fa has no end-of-turn head.
+    pub finalize_silence_ms: u64,
+}
+
+/// `[ui]` — UI behavior.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct UiConfig {
+    /// Show the floating overlay (reserved for Phase 2+).
+    pub overlay: bool,
+}
+
+impl Default for Config {
+    /// Built-in defaults. Kept as plain construction (not a TOML parse) so
+    /// serde's `#[serde(default)]` can call it while parsing without
+    /// recursing; the test `defaults_match_default_toml` pins these values
+    /// to `config/default.toml`.
+    fn default() -> Self {
+        Self {
+            app: AppConfig::default(),
+            log: LogConfig::default(),
+            audio: AudioConfig::default(),
+            asr: AsrConfig::default(),
+            session: SessionConfig::default(),
+            ui: UiConfig::default(),
+        }
+    }
+}
+
+impl Default for AppConfig {
+    fn default() -> Self {
+        Self {
+            name: "sones".into(),
+            language: "fa".into(),
+        }
+    }
+}
+
+impl Default for LogConfig {
+    fn default() -> Self {
+        Self {
+            level: "info".into(),
+        }
+    }
+}
+
+impl Default for AudioConfig {
+    fn default() -> Self {
+        Self {
+            device: "default".into(),
+            block_ms: 80,
+            queue_capacity_ms: 2000,
+            shutdown: crate::audio::ShutdownPolicy::Drain,
+        }
+    }
+}
+
+impl Default for AsrConfig {
+    fn default() -> Self {
+        Self {
+            engine: "tinyasr".into(),
+            model: PathBuf::from("models/en-fa.tzf"),
+            vad: PathBuf::from("models/silero_vad.onnx"),
+            para: PathBuf::new(),
+            beam: 4,
+            threads: 2,
+        }
+    }
+}
+
+impl Default for SessionConfig {
+    fn default() -> Self {
+        Self {
+            finalize_silence_ms: 1600,
+        }
+    }
+}
+
+impl Default for UiConfig {
+    fn default() -> Self {
+        Self { overlay: true }
+    }
+}
+
+impl Config {
+    /// Load configuration using the resolution order documented on this
+    /// module. Missing files fall back to the built-in defaults; an existing
+    /// but invalid file is an error (never silently ignored).
+    pub fn load(path: Option<&Path>) -> crate::Result<Config> {
+        let explicit = path.map(|p| p.to_path_buf());
+        let candidate = match explicit {
+            Some(p) => Some(p),
+            None => match std::env::var_os("SONES_CONFIG") {
+                Some(v) if !v.is_empty() => Some(PathBuf::from(v)),
+                _ => {
+                    let p = default_config_path();
+                    p.is_file().then_some(p)
+                }
+            },
+        };
+        let config = match candidate {
+            Some(p) => Config::from_file(&p)?,
+            None => Config::default(),
+        };
+        config.validate()?;
+        Ok(config)
+    }
+
+    /// Parse one TOML file over the built-in defaults.
+    pub fn from_file(path: &Path) -> std::result::Result<Config, ConfigError> {
+        let text = std::fs::read_to_string(path).map_err(|source| ConfigError::Read {
+            path: path.to_path_buf(),
+            source,
+        })?;
+        Config::from_toml_str(&text).map_err(|source| ConfigError::Parse {
+            path: path.to_path_buf(),
+            source,
+        })
+    }
+
+    /// Parse TOML text over the built-in defaults.
+    pub fn from_toml_str(text: &str) -> Result<Config, toml::de::Error> {
+        // `#[serde(default)]` on every level fills omitted keys from
+        // Default::default(); deny_unknown_fields rejects typos.
+        toml::from_str(text)
+    }
+
+    /// Check cross-field invariants and documented value ranges.
+    pub fn validate(&self) -> std::result::Result<(), ConfigError> {
+        let invalid = |field: &str, reason: &str| ConfigError::Invalid {
+            field: field.to_string(),
+            reason: reason.to_string(),
+        };
+        match self.app.language.as_str() {
+            "en" | "fa" => {}
+            other => {
+                return Err(invalid(
+                    "app.language",
+                    &format!("must be \"en\" or \"fa\", got \"{other}\""),
+                ));
+            }
+        }
+        match self.log.level.as_str() {
+            "off" | "error" | "warn" | "info" | "debug" | "trace" => {}
+            other => {
+                return Err(invalid(
+                    "log.level",
+                    &format!("must be off|error|warn|info|debug|trace, got \"{other}\""),
+                ));
+            }
+        }
+        if self.audio.block_ms < 10 || self.audio.block_ms > 1000 {
+            return Err(invalid("audio.block_ms", "must be between 10 and 1000"));
+        }
+        if !(100..=60_000).contains(&self.audio.queue_capacity_ms) {
+            return Err(invalid(
+                "audio.queue_capacity_ms",
+                "must be between 100 and 60000",
+            ));
+        }
+        match self.asr.engine.as_str() {
+            "tinyasr" | "null" => {}
+            other => {
+                return Err(invalid(
+                    "asr.engine",
+                    &format!("must be \"tinyasr\" or \"null\", got \"{other}\""),
+                ));
+            }
+        }
+        if self.asr.beam < 1 || self.asr.beam > 16 {
+            return Err(invalid("asr.beam", "must be between 1 and 16"));
+        }
+        if self.asr.threads < 1 || self.asr.threads > 64 {
+            return Err(invalid("asr.threads", "must be between 1 and 64"));
+        }
+        if self.session.finalize_silence_ms < 200 || self.session.finalize_silence_ms > 10_000 {
+            return Err(invalid(
+                "session.finalize_silence_ms",
+                "must be between 200 and 10000",
+            ));
+        }
+        if self.asr.engine == "tinyasr" && self.asr.model.as_os_str().is_empty() {
+            return Err(invalid(
+                "asr.model",
+                "must name a model file when asr.engine = \"tinyasr\"",
+            ));
+        }
+        Ok(())
+    }
+}
+
+/// Platform configuration directory for Sones.
+pub fn config_dir() -> PathBuf {
+    #[cfg(windows)]
+    {
+        std::env::var_os("APPDATA")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from("."))
+            .join("Sones")
+    }
+    #[cfg(not(windows))]
+    {
+        std::env::var_os("XDG_CONFIG_HOME")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from(".").join(".config"))
+            .join("sones")
+    }
+}
+
+/// Default location of the user configuration file.
+pub fn default_config_path() -> PathBuf {
+    config_dir().join("config.toml")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn embedded_defaults_parse_and_validate() {
+        let cfg = Config::default();
+        assert_eq!(cfg.app.language, "fa");
+        assert_eq!(cfg.asr.beam, 4);
+        cfg.validate().expect("defaults are valid");
+    }
+
+    #[test]
+    fn defaults_match_default_toml() {
+        // Guards the split between Default::default() and config/default.toml:
+        // the embedded TOML must describe exactly the constructed defaults.
+        let parsed: Config = toml::from_str(DEFAULT_TOML).expect("default.toml is valid");
+        assert_eq!(parsed, Config::default());
+    }
+
+    #[test]
+    fn partial_file_fills_missing_fields_with_defaults() {
+        let cfg = Config::from_toml_str("[app]\nlanguage = \"en\"\n").unwrap();
+        assert_eq!(cfg.app.language, "en");
+        // untouched fields keep defaults
+        assert_eq!(cfg.asr.beam, 4);
+        assert_eq!(cfg.audio.block_ms, 80);
+        cfg.validate().unwrap();
+    }
+
+    #[test]
+    fn unknown_keys_are_rejected() {
+        let err = Config::from_toml_str("[app]\nlangauge = \"en\"\n").unwrap_err();
+        assert!(
+            err.to_string().contains("langauge"),
+            "error should name the bad key: {err}"
+        );
+    }
+
+    #[test]
+    fn invalid_values_are_rejected() {
+        let cfg = Config::from_toml_str("[app]\nlanguage = \"de\"\n").unwrap();
+        let err = cfg.validate().unwrap_err();
+        assert!(err.to_string().contains("app.language"), "got: {err}");
+
+        let cfg = Config::from_toml_str("[asr]\nbeam = 0\n").unwrap();
+        let err = cfg.validate().unwrap_err();
+        assert!(err.to_string().contains("asr.beam"), "got: {err}");
+    }
+
+    #[test]
+    fn missing_file_is_an_error_when_explicit() {
+        let err = Config::from_file(Path::new("/nonexistent/config.toml")).unwrap_err();
+        assert!(matches!(err, ConfigError::Read { .. }));
+    }
+}

@@ -1,0 +1,19 @@
+# Vendored by scripts/vendor_deps.py — do not edit by hand.
+[package]
+name = "libc"
+version = "0.2.191"
+edition = "2021"
+rust-version = "1.65"
+license = "MIT OR Apache-2.0"
+description = "Raw FFI bindings to platform libraries like libc."
+
+[features]
+default = ["std"]
+std = []
+rustc-dep-of-std = ["align"]
+extra_traits = []
+const-extern-fn = []
+align = []
+use_std = ["std"]
+
+[dependencies]

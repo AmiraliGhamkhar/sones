@@ -1,0 +1,20 @@
+# Vendored by scripts/vendor_deps.py — do not edit by hand.
+[package]
+name = "serde_core"
+version = "1.0.229"
+edition = "2021"
+rust-version = "1.56"
+license = "MIT OR Apache-2.0"
+description = "Serde traits only, with no support for derive -- use the `serde` crate instead"
+build = "build.rs"
+
+[features]
+default = ["std", "result"]
+std = []
+unstable = []
+alloc = []
+rc = []
+result = []
+
+[target."cfg(any())".dependencies]
+serde_derive = { version = "=1.0.229" }

@@ -1,0 +1,61 @@
+# Windows CI: formatting, lint, tests, and the Windows x64 release build.
+# Third-party sources are vendored (third_party/) and patched in Cargo.toml,
+# so every step runs with --offline: the build does not depend on crates.io.
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  windows:
+    name: Windows x64 (fmt, clippy, test, release)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # rust-toolchain.toml pins 1.97.0 with rustfmt + clippy; the action
+      # installs exactly that toolchain.
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.97.0"
+          components: rustfmt, clippy
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: windows-${{ hashFiles('Cargo.lock') }}
+
+      - name: cargo fmt --check
+        run: cargo fmt --all --check
+
+      - name: cargo check (all features)
+        run: cargo check --all-targets --all-features --offline
+
+      - name: cargo clippy (all targets, all features)
+        run: cargo clippy --all-targets --all-features --offline -- -D warnings
+
+      - name: cargo test
+        run: cargo test --offline
+
+      - name: cargo test (all features)
+        run: cargo test --all-features --offline
+
+      - name: cargo build --release (Windows x64)
+        run: cargo build --release --all-features --offline
+
+      - name: Smoke-run the binary
+        run: |
+          target\release\sones.exe --version
+          target\release\sones.exe --licenses
+          target\release\sones.exe --devices

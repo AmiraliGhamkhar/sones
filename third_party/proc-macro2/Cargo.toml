@@ -1,0 +1,17 @@
+# Vendored by scripts/vendor_deps.py — do not edit by hand.
+[package]
+name = "proc-macro2"
+version = "1.0.107"
+edition = "2021"
+rust-version = "1.71"
+license = "MIT OR Apache-2.0"
+description = "A substitute implementation of the compiler's `proc_macro` API to decouple token-based libraries from the procedural macro use case."
+
+[features]
+proc-macro = []
+default = ["proc-macro"]
+span-locations = []
+nightly = []
+
+[dependencies]
+unicode-ident = "1.0"

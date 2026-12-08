@@ -1,0 +1,17 @@
+# Vendored by scripts/vendor_deps.py — do not edit by hand.
+[package]
+name = "alsa"
+version = "0.11.0"
+edition = "2021"
+license = "Apache-2.0/MIT"
+description = "Thin but safe wrappers for ALSA (Linux sound API)"
+
+[features]
+default = ["std"]
+std = []
+
+[dependencies]
+libc = "0.2.178"
+alsa-sys = "0.4.0"
+bitflags = "2.4.0"
+cfg-if = "1.0"

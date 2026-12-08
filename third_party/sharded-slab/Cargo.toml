@@ -1,0 +1,15 @@
+# Vendored by scripts/vendor_deps.py — do not edit by hand.
+[package]
+name = "sharded-slab"
+version = "0.1.7"
+edition = "2018"
+rust-version = "1.42.0"
+license = "MIT"
+description = "A lock-free concurrent slab.\n"
+
+[features]
+
+[dependencies]
+lazy_static = "1"
+
+[target."cfg(loom)".dependencies]
