@@ -462,7 +462,7 @@ fn clipboard_preservation_roundtrip() {
         return;
     }
     // Seed the clipboard with user content.
-    let seed = ClipboardSeed::new("user data before injection");
+    let _seed = ClipboardSeed::new("user data before injection");
     let snapshot = clipboard_win32::snapshot().expect("snapshot");
     assert_eq!(snapshot.text.as_deref(), Some("user data before injection"));
     assert!(decide_fallback(&snapshot, clipboard_win32::sequence()).is_ok());
@@ -487,7 +487,6 @@ fn clipboard_preservation_roundtrip() {
         Some("user data before injection"),
         "the user's clipboard content must be restored"
     );
-    drop(seed);
 }
 
 #[test]
