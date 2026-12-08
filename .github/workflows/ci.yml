@@ -74,10 +74,28 @@ jobs:
           Get-ChildItem models | Out-String
 
       - name: cargo test
-        run: cargo test --offline
+        shell: pwsh
+        run: |
+          cargo test --offline 2>&1 | Tee-Object -FilePath test-output.txt
+          $code = $LASTEXITCODE
+          if ($code -ne 0) {
+            "### cargo test FAILED" | Out-File -Append $env:GITHUB_STEP_SUMMARY
+            Select-String -Path test-output.txt -Pattern 'FAILED|failures:|panicked|assertion|left:|right:|^error' |
+              Select-Object -First 60 | ForEach-Object { $_.Line } | Out-File -Append $env:GITHUB_STEP_SUMMARY
+          }
+          exit $code
 
       - name: cargo test (all features)
-        run: cargo test --all-features --offline
+        shell: pwsh
+        run: |
+          cargo test --all-features --offline 2>&1 | Tee-Object -FilePath test-output-all.txt
+          $code = $LASTEXITCODE
+          if ($code -ne 0) {
+            "### cargo test (all features) FAILED" | Out-File -Append $env:GITHUB_STEP_SUMMARY
+            Select-String -Path test-output-all.txt -Pattern 'FAILED|failures:|panicked|assertion|left:|right:|^error' |
+              Select-Object -First 60 | ForEach-Object { $_.Line } | Out-File -Append $env:GITHUB_STEP_SUMMARY
+          }
+          exit $code
 
       - name: cargo build --release (Windows x64)
         run: cargo build --release --all-features --offline
