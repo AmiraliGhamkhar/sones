@@ -100,6 +100,9 @@ pub fn decide_restore(sequence_after_our_write: u32, sequence_now: u32) -> Resto
     }
 }
 
+/// Win32 clipboard adapter (Windows only): snapshots with format
+/// capability probes, sequence-guarded `CF_UNICODETEXT` writes and
+/// snapshot restoration.
 #[cfg(windows)]
 pub mod win32 {
     use windows::Win32::Foundation::{GlobalFree, HANDLE, HGLOBAL};
