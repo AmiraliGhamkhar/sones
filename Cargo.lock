@@ -122,6 +122,7 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "unicode-normalization",
+ "windows",
 ]
 
 [[package]]

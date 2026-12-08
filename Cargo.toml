@@ -54,6 +54,26 @@ tinyasr = { path = "third_party/tinyasr" }
 # `--features cpal` on Linux needs ALSA development libraries.
 cpal = { version = "=0.18.2", optional = true }
 
+# Win32 surface for Phase 6 safe focus tracking and text injection
+# (src/injection/): foreground/focus capture (GetForegroundWindow,
+# GetGUIThreadInfo), Unicode SendInput (KEYEVENTF_UNICODE), clipboard APIs
+# with sequence numbers + global-memory preservation, and window-class /
+# control helpers for the `--injection-lab` synthetic-text utility.
+# Vendored windows-rs 0.62 (see third_party/ + [patch.crates-io] below);
+# features match scripts/vendor_deps.py INJECTION_WINDOWS_FEATURES.
+# Win32_Graphics_Gdi is required: WNDCLASSW carries a Gdi::HBRUSH field and
+# is gated on it. Target-gated: not compiled on non-Windows platforms.
+[target.'cfg(windows)'.dependencies]
+windows = { path = "third_party/windows", features = [
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Controls",
+    "Win32_System_DataExchange",
+    "Win32_System_Memory",
+    "Win32_System_LibraryLoader",
+    "Win32_Graphics_Gdi",
+] }
+
 [features]
 # Real capture host (CPAL -> WASAPI on Windows, ALSA on Linux). Off by
 # default so the test/build gates run on machines without audio stacks.

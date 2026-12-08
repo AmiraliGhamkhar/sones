@@ -93,6 +93,17 @@ digits = "ascii"
 # so they stay off by default. "unsafe" rules can never be enabled.
 enable_context_dependent_terms = false
 
+[injection]
+# Text injection strategy for committed transcripts (Phase 6):
+#   "auto"       - Unicode SendInput first, controlled clipboard fallback
+#   "sendinput"  - Unicode SendInput only (failures go to the recovery buffer)
+#   "clipboard"  - controlled clipboard paste only (fully sequence-guarded)
+strategy = "auto"
+# Allow the controlled clipboard fallback after SendInput failures. The
+# fallback only runs when every existing clipboard format can be preserved
+# and the clipboard did not change since it was snapshotted.
+clipboard_fallback = true
+
 [ui]
 # Show the floating overlay (Phase 2+; reserved).
 overlay = true

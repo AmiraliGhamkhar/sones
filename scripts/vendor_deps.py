@@ -75,6 +75,25 @@ CPAL_WINDOWS_FEATURES = [
     "Win32_UI_Shell_PropertiesSystem",
 ]
 
+# Features Phase 6 (focus tracking + text injection) enables on the `windows`
+# crate: window/focus enumeration and styles, SendInput, clipboard access,
+# and memory helpers for clipboard payloads (plus the loader for window-class
+# registration). Win32_Graphics_Gdi is required because WNDCLASSW (window
+# class registration) carries a Gdi::HBRUSH field and is gated on it; RichEdit
+# controls are supported as injection *targets* by class name only, so the
+# RichEdit feature is intentionally not enabled.
+INJECTION_WINDOWS_FEATURES = [
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Controls",
+    "Win32_System_DataExchange",
+    "Win32_System_Memory",
+    "Win32_System_LibraryLoader",
+    "Win32_Graphics_Gdi",
+]
+
+ALL_WINDOWS_FEATURES = list(dict.fromkeys(CPAL_WINDOWS_FEATURES + INJECTION_WINDOWS_FEATURES))
+
 ALSA_SYS_BUILD_RS = """\
 // Vendored build script (scripts/vendor_deps.py): upstream probes
 // pkg-config for alsa and panics when the tool or headers are missing; the
@@ -170,7 +189,7 @@ SPECS: list[dict] = [
     # yanked — the restructure shipped as 0.100.x instead; cpal's
     # "Win32_*" features match 0.62.0 only.)
     {"name": "windows", "repo": "microsoft/windows-rs", "ref": WINDOWS_RS_SHA,
-     "subdir": "crates/libs/windows", "windows_modules": CPAL_WINDOWS_FEATURES,
+     "subdir": "crates/libs/windows", "windows_modules": ALL_WINDOWS_FEATURES,
      "prune": [".github"]},
     {"name": "windows-core", "repo": "microsoft/windows-rs", "ref": WINDOWS_RS_SHA,
      "subdir": "crates/libs/core", "prune": [".github"]},

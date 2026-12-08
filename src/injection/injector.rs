@@ -1,0 +1,400 @@
+//! Commit orchestration over a mockable [`InjectionPlatform`].
+//!
+//! [`Injector::commit`] is the single path that turns text + a captured
+//! [`FocusTarget`] into delivered keystrokes:
+//!
+//! 1. revalidate the target (and re-classify it) immediately before
+//!    delivery (requirements 6, 8, 15);
+//! 2. Unicode `SendInput` first (requirement 9), tracking exactly how many
+//!    UTF-16 units landed;
+//! 3. the controlled clipboard fallback for the undelivered remainder only
+//!    (requirements 11–14), gated by [`decide_fallback`] and a second
+//!    revalidation right before the synthesized Ctrl+V;
+//! 4. everything undelivered goes to the [`RecoveryBuffer`] with a visible
+//!    [`CommitReport`] (requirement 16) — never silently dropped.
+//!
+//! No code path calls `SetForegroundWindow` (requirement 7); replaying
+//! recovery text happens only through [`Injector::replay_recovered`], which
+//! demands an explicit user action and a user-chosen target (requirement 17).
+
+use crate::injection::clipboard::{
+    ClipboardSnapshot, RestoreAction, decide_fallback, decide_restore,
+};
+use crate::injection::focus::{classify_target, revalidate};
+use crate::injection::recovery::{RecoveryBuffer, TargetDescriptor};
+use crate::injection::unicode::{
+    UnicodeEvent, delivered_prefix_bytes, plan_unicode, planned_units,
+};
+use crate::injection::{CurrentFocus, FocusTarget, RefuseReason};
+
+/// Delivery strategy (configuration `[injection].strategy`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Strategy {
+    /// Unicode SendInput first, controlled clipboard fallback for the
+    /// remainder when `clipboard_fallback` allows it.
+    Auto,
+    /// Unicode SendInput only; failures go to recovery, the clipboard is
+    /// never touched.
+    SendInputOnly,
+    /// Controlled clipboard paste only (still fully revalidated and
+    /// sequence-guarded); SendInput is never used.
+    ClipboardOnly,
+}
+
+/// Which delivery mechanism a commit attempted.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Delivery {
+    /// Unicode `SendInput` (`KEYEVENTF_UNICODE`).
+    SendInput,
+    /// Controlled clipboard write + synthesized Ctrl+V.
+    ClipboardPaste,
+}
+
+/// Injector behavior knobs (built from the `[injection]` config section).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct InjectorConfig {
+    /// Delivery strategy ([`Strategy::Auto`] is the default).
+    pub strategy: Strategy,
+    /// Allow the controlled clipboard fallback after SendInput failures.
+    pub clipboard_fallback: bool,
+    /// Additional window classes accepted as targets, besides the built-in
+    /// edit/RichEdit list.
+    pub extra_target_classes: Vec<String>,
+}
+
+impl Default for InjectorConfig {
+    fn default() -> Self {
+        Self {
+            strategy: Strategy::Auto,
+            clipboard_fallback: true,
+            extra_target_classes: Vec::new(),
+        }
+    }
+}
+
+/// What one [`Injector::commit`] did (visible failure/recovery state —
+/// acceptance criterion).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CommitReport {
+    /// UTF-16 units planned for the whole text.
+    pub planned_units: usize,
+    /// UTF-16 units delivered (SendInput + clipboard paste together).
+    pub delivered_units: usize,
+    /// Exact delivered text prefix (may be empty).
+    pub delivered_text: String,
+    /// Text parked in the recovery buffer (may be empty).
+    pub recovered_text: String,
+    /// Delivery mechanisms attempted, in order.
+    pub tried: Vec<Delivery>,
+    /// Present when delivery did not fully succeed.
+    pub failure: Option<RefuseReason>,
+    /// Clipboard restoration outcome (only when the clipboard path ran).
+    pub clipboard_restore: Option<RestoreAction>,
+}
+
+impl CommitReport {
+    fn new(planned_units: usize) -> Self {
+        Self {
+            planned_units,
+            delivered_units: 0,
+            delivered_text: String::new(),
+            recovered_text: String::new(),
+            tried: Vec::new(),
+            failure: None,
+            clipboard_restore: None,
+        }
+    }
+
+    /// True when every planned unit was delivered and nothing was recovered.
+    pub fn fully_delivered(&self) -> bool {
+        self.failure.is_none() && self.recovered_text.is_empty()
+    }
+}
+
+/// Why [`Injector::replay_recovered`] could not start a replay.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ReplayError {
+    /// No recovery entry with this id.
+    MissingEntry(u64),
+}
+
+impl core::fmt::Display for ReplayError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::MissingEntry(id) => write!(f, "no recovery entry {id}"),
+        }
+    }
+}
+
+impl std::error::Error for ReplayError {}
+
+/// Everything the injector needs from the OS (or a test double).
+///
+/// The Windows implementation is [`crate::injection::platform::Win32Platform`].
+pub trait InjectionPlatform {
+    /// Capture the current injection target (foreground window + focused
+    /// control) together with its live control state (requirements 1, 2).
+    fn capture_focus(&mut self) -> Result<(FocusTarget, CurrentFocus), RefuseReason>;
+
+    /// Snapshot the current focus state for revalidation (requirement 6).
+    fn query_focus(&mut self) -> Result<CurrentFocus, RefuseReason>;
+
+    /// Deliver Unicode events (`KEYEVENTF_UNICODE`); the returned count is
+    /// the number of complete UTF-16 units delivered (requirement 9).
+    fn send_unicode(&mut self, events: &[UnicodeEvent]) -> Result<usize, RefuseReason>;
+
+    /// Snapshot the clipboard (sequence + formats + preserved bytes).
+    fn clipboard_snapshot(&mut self) -> Result<ClipboardSnapshot, RefuseReason>;
+
+    /// Current clipboard sequence number (requirement 14).
+    fn clipboard_sequence(&mut self) -> u32;
+
+    /// Controlled `CF_UNICODETEXT` write guarded by `snapshot`'s sequence
+    /// number (requirement 14); returns the sequence number after the
+    /// write.
+    fn clipboard_write_text(
+        &mut self,
+        snapshot: &ClipboardSnapshot,
+        text: &str,
+    ) -> Result<u32, RefuseReason>;
+
+    /// Re-offer a preserved snapshot (requirement 12), guarded by the
+    /// sequence number our write produced.
+    fn clipboard_restore(
+        &mut self,
+        snapshot: &ClipboardSnapshot,
+        sequence_after_our_write: u32,
+    ) -> Result<(), RefuseReason>;
+
+    /// Synthesize Ctrl+V (goes to the current input destination).
+    fn send_paste(&mut self) -> Result<(), RefuseReason>;
+
+    /// Monotonic milliseconds for report/recovery timestamps.
+    fn now_ms(&mut self) -> u64;
+}
+
+/// Orchestrates capture, validation, delivery and recovery.
+pub struct Injector<P: InjectionPlatform> {
+    platform: P,
+    config: InjectorConfig,
+    recovery: RecoveryBuffer,
+}
+
+impl<P: InjectionPlatform> Injector<P> {
+    /// Wrap a platform with behavior configuration.
+    pub fn new(platform: P, config: InjectorConfig) -> Self {
+        Self {
+            platform,
+            config,
+            recovery: RecoveryBuffer::new(),
+        }
+    }
+
+    /// The underlying platform (e.g. the lab's window helpers).
+    pub fn platform(&self) -> &P {
+        &self.platform
+    }
+
+    /// Mutable platform access (e.g. to reposition the lab overlay).
+    pub fn platform_mut(&mut self) -> &mut P {
+        &mut self.platform
+    }
+
+    /// The recovery buffer (requirements 16, 17).
+    pub fn recovery(&self) -> &RecoveryBuffer {
+        &self.recovery
+    }
+
+    /// Mutable recovery buffer access (explicit user take/replay actions).
+    pub fn recovery_mut(&mut self) -> &mut RecoveryBuffer {
+        &mut self.recovery
+    }
+
+    /// Change the delivery strategy in place (keeps the recovery buffer;
+    /// used by the lab's strategy buttons).
+    pub fn set_strategy(&mut self, strategy: Strategy) {
+        self.config.strategy = strategy;
+    }
+
+    /// Capture the injection target *before* any overlay is shown
+    /// (requirements 1, 2). Unsupported controls are refused here already
+    /// (requirement 15).
+    pub fn capture_target(&mut self) -> Result<FocusTarget, RefuseReason> {
+        let (target, current) = self.platform.capture_focus()?;
+        classify_target(&current, &self.config.extra_target_classes)?;
+        Ok(target)
+    }
+
+    /// Revalidate the captured target against the live focus state and its
+    /// support class (requirements 6, 8, 15).
+    pub fn revalidate_now(&mut self, target: &FocusTarget) -> Result<(), RefuseReason> {
+        let now = self.platform.query_focus()?;
+        revalidate(target, &now)?;
+        classify_target(&now, &self.config.extra_target_classes)
+    }
+
+    /// Commit `text` to the captured `target` (requirements 6–16).
+    ///
+    /// Every failure ends in a visible [`CommitReport`] and, for undelivered
+    /// text, a [`RecoveryBuffer`] entry — never a silent drop.
+    pub fn commit(&mut self, target: &FocusTarget, text: &str) -> CommitReport {
+        let planned = plan_unicode(text);
+        let planned_count = planned_units(&planned);
+        let mut report = CommitReport::new(planned_count);
+        if text.is_empty() {
+            return report;
+        }
+
+        // (6, 8, 15) — refuse before anything is typed or copied.
+        if let Err(reason) = self.revalidate_now(target) {
+            return self.finish_refusal(target, text, report, reason);
+        }
+
+        let mut delivered_units = 0usize;
+        let mut last_failure: Option<RefuseReason> = None;
+        if self.config.strategy != Strategy::ClipboardOnly {
+            // (9) Unicode SendInput is the primary strategy.
+            report.tried.push(Delivery::SendInput);
+            match self.platform.send_unicode(&planned) {
+                Ok(units) if units >= planned_count => {
+                    report.delivered_units = planned_count;
+                    report.delivered_text = text.to_string();
+                    return report;
+                }
+                Ok(units) => {
+                    delivered_units = units;
+                    last_failure = Some(RefuseReason::SendInputFailed {
+                        delivered_units: units,
+                        planned_units: planned_count,
+                    });
+                }
+                Err(reason) => {
+                    last_failure = Some(reason);
+                }
+            }
+        } else if !self.config.clipboard_fallback {
+            // Contradictory configuration: neither strategy may run.
+            let reason = RefuseReason::ClipboardUnavailable {
+                detail: "strategy=clipboard with clipboard_fallback=false".into(),
+            };
+            return self.finish_refusal(target, text, report, reason);
+        }
+
+        let delivered_bytes = delivered_prefix_bytes(&planned, delivered_units, text);
+        let remaining = &text[delivered_bytes..];
+
+        // (11) Clipboard paste only as a controlled fallback.
+        if self.config.strategy != Strategy::SendInputOnly && self.config.clipboard_fallback {
+            report.tried.push(Delivery::ClipboardPaste);
+            match self.clipboard_fallback(target, remaining) {
+                Ok(restore) => {
+                    // The remainder was pasted: everything landed.
+                    report.delivered_units = planned_count;
+                    report.delivered_text = text.to_string();
+                    report.clipboard_restore = Some(restore);
+                    return report;
+                }
+                Err(reason) => {
+                    last_failure = Some(reason);
+                }
+            }
+        }
+
+        // (16) Park the undelivered tail with a visible failure.
+        let reason = last_failure.unwrap_or(RefuseReason::SendInputFailed {
+            delivered_units,
+            planned_units: planned_count,
+        });
+        report.delivered_units = delivered_units;
+        report.delivered_text = text[..delivered_bytes].to_string();
+        self.finish_refusal(target, remaining, report, reason)
+    }
+
+    /// Explicit-user-action replay of one recovery entry into a target the
+    /// user chose (requirement 17).
+    ///
+    /// The target goes through the full revalidation path; undelivered text
+    /// is re-buffered by [`Injector::commit`] itself. Nothing replays
+    /// automatically into whatever happens to be focused.
+    pub fn replay_recovered(
+        &mut self,
+        id: u64,
+        target: &FocusTarget,
+    ) -> Result<CommitReport, ReplayError> {
+        let entry = self
+            .recovery
+            .take(id)
+            .ok_or(ReplayError::MissingEntry(id))?;
+        Ok(self.commit(target, &entry.text))
+    }
+
+    /// Controlled clipboard fallback for `remaining` (requirements 11–14).
+    ///
+    /// Sequence checks guard the write and the restore; the target is
+    /// revalidated once more before the synthesized Ctrl+V (requirement 8).
+    fn clipboard_fallback(
+        &mut self,
+        target: &FocusTarget,
+        remaining: &str,
+    ) -> Result<RestoreAction, RefuseReason> {
+        let snapshot = self.platform.clipboard_snapshot()?;
+        // (13, 14) — refuse non-preservable formats and raced copies.
+        decide_fallback(&snapshot, self.platform.clipboard_sequence())?;
+        // (14) — the write adapter re-checks the sequence right before
+        // EmptyClipboard; the return value is the sequence after our write.
+        let seq_after = self.platform.clipboard_write_text(&snapshot, remaining)?;
+        // (8) — one more revalidation before the paste keystrokes land.
+        if let Err(reason) = self.revalidate_now(target) {
+            // Put the user's clipboard back before reporting the refusal.
+            let _ = self.restore_if_untouched(&snapshot, seq_after);
+            return Err(reason);
+        }
+        if let Err(reason) = self.platform.send_paste() {
+            // The paste failed: put the user's clipboard back (guarded)
+            // before surfacing the failure.
+            let _ = self.restore_if_untouched(&snapshot, seq_after);
+            return Err(reason);
+        }
+        Ok(self.restore_if_untouched(&snapshot, seq_after))
+    }
+
+    fn restore_if_untouched(
+        &mut self,
+        snapshot: &ClipboardSnapshot,
+        seq_after: u32,
+    ) -> RestoreAction {
+        match decide_restore(seq_after, self.platform.clipboard_sequence()) {
+            RestoreAction::Restore => {
+                match self.platform.clipboard_restore(snapshot, seq_after) {
+                    Ok(()) => RestoreAction::Restore,
+                    // The restore's internal guard saw new content: report
+                    // the skip so the state stays visible.
+                    Err(_) => RestoreAction::Skip,
+                }
+            }
+            RestoreAction::Skip => RestoreAction::Skip,
+        }
+    }
+
+    /// Record the refusal visibly: recovery entry + report fields.
+    fn finish_refusal(
+        &mut self,
+        target: &FocusTarget,
+        undelivered: &str,
+        mut report: CommitReport,
+        reason: RefuseReason,
+    ) -> CommitReport {
+        if !undelivered.is_empty() {
+            let now = self.platform.now_ms();
+            self.recovery.push(
+                undelivered,
+                reason.clone(),
+                &TargetDescriptor::from_target(target),
+                now,
+            );
+            report.recovered_text = undelivered.to_string();
+        }
+        report.failure = Some(reason);
+        report
+    }
+}

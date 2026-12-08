@@ -35,6 +35,8 @@ pub struct Config {
     pub session: SessionConfig,
     /// Deterministic medical text processing section.
     pub processing: ProcessingConfig,
+    /// Text injection section (Phase 6 focus tracking + injection).
+    pub injection: InjectionConfig,
     /// UI section.
     pub ui: UiConfig,
 }
@@ -152,6 +154,31 @@ impl ProcessingConfig {
     }
 }
 
+/// `[injection]` — text injection behavior (Phase 6).
+///
+/// Delivery goes through [`crate::injection::Injector`]: Unicode SendInput
+/// first, clipboard paste only as a controlled fallback; refused or
+/// undelivered text always lands in the visible recovery buffer.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct InjectionConfig {
+    /// Delivery strategy: "auto" | "sendinput" | "clipboard".
+    pub strategy: String,
+    /// Allow the controlled clipboard fallback after SendInput failures.
+    pub clipboard_fallback: bool,
+}
+
+impl InjectionConfig {
+    /// Parsed delivery strategy (`strategy`).
+    pub fn strategy(&self) -> crate::injection::Strategy {
+        match self.strategy.as_str() {
+            "sendinput" => crate::injection::Strategy::SendInputOnly,
+            "clipboard" => crate::injection::Strategy::ClipboardOnly,
+            _ => crate::injection::Strategy::Auto,
+        }
+    }
+}
+
 impl Default for Config {
     /// Built-in defaults. Kept as plain construction (not a TOML parse) so
     /// serde's `#[serde(default)]` can call it while parsing without
@@ -165,6 +192,7 @@ impl Default for Config {
             asr: AsrConfig::default(),
             session: SessionConfig::default(),
             processing: ProcessingConfig::default(),
+            injection: InjectionConfig::default(),
             ui: UiConfig::default(),
         }
     }
@@ -239,6 +267,15 @@ impl Default for ProcessingConfig {
 impl Default for UiConfig {
     fn default() -> Self {
         Self { overlay: true }
+    }
+}
+
+impl Default for InjectionConfig {
+    fn default() -> Self {
+        Self {
+            strategy: "auto".into(),
+            clipboard_fallback: true,
+        }
     }
 }
 
@@ -388,6 +425,21 @@ impl Config {
                     &format!("must be ascii|persian|keep, got \"{other}\""),
                 ));
             }
+        }
+        match self.injection.strategy.as_str() {
+            "auto" | "sendinput" | "clipboard" => {}
+            other => {
+                return Err(invalid(
+                    "injection.strategy",
+                    &format!("must be auto|sendinput|clipboard, got \"{other}\""),
+                ));
+            }
+        }
+        if self.injection.strategy == "clipboard" && !self.injection.clipboard_fallback {
+            return Err(invalid(
+                "injection.clipboard_fallback",
+                "must be true when strategy = \"clipboard\"",
+            ));
         }
         Ok(())
     }

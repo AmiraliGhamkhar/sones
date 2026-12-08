@@ -39,9 +39,21 @@ fn main() -> ExitCode {
             list_devices();
             return ExitCode::SUCCESS;
         }
+        Some("--injection-lab") => {
+            // Interactive Windows injection lab (synthetic text only).
+            #[cfg(windows)]
+            {
+                return ExitCode::from(sones::injection::lab::run() as u8);
+            }
+            #[cfg(not(windows))]
+            {
+                eprintln!("--injection-lab requires Windows (Win32 injection lab)");
+                return ExitCode::from(2);
+            }
+        }
         Some("--help") | Some("-h") => {
             println!(
-                "sones — offline medical dictation\n\nUSAGE:\n    sones [--help | --version | --licenses | --devices | --transcribe <file.wav>]\n\nCONFIG:\n    SONES_CONFIG=<path> or the platform config dir; see config/default.toml\n\nTRANSCRIBE:\n    Loads the local ASR models once (no network), runs a streaming\n    recognition session over a local WAV recording and prints the final\n    transcript to stdout. Measurements go to stderr."
+                "sones — offline medical dictation\n\nUSAGE:\n    sones [--help | --version | --licenses | --devices | --transcribe <file.wav> | --injection-lab]\n\nCONFIG:\n    SONES_CONFIG=<path> or the platform config dir; see config/default.toml\n\nTRANSCRIBE:\n    Loads the local ASR models once (no network), runs a streaming\n    recognition session over a local WAV recording and prints the final\n    transcript to stdout. Measurements go to stderr.\n\nINJECTION LAB (Windows only):\n    Interactive Win32 test utility for SYNTHETIC text only: exercises\n    focus capture, no-activate overlay behavior, SendInput/clipboard\n    injection and the recovery buffer. Never injects real transcripts."
             );
             return ExitCode::SUCCESS;
         }
