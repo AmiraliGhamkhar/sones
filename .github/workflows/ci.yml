@@ -37,7 +37,21 @@ jobs:
           key: windows-${{ hashFiles('Cargo.lock') }}
 
       - name: cargo fmt --check
-        run: cargo fmt --all --check
+        shell: pwsh
+        run: |
+          # On mismatch, surface the diff as ::error:: annotations so the
+          # exact rustfmt expectation is readable from the checks API.
+          $out = cargo fmt --all --check 2>&1 | Out-String
+          if ($LASTEXITCODE -ne 0) {
+            $n = 0
+            foreach ($l in ($out -split "`n")) {
+              if ($n -ge 80) { break }
+              $e = $l -replace '%', '%25' -replace "`r", '' -replace "`n", ''
+              Write-Output "::error::fmt: $e"
+              $n = $n + 1
+            }
+            exit 1
+          }
 
       - name: cargo check (all features)
         run: cargo check --all-targets --all-features --offline
