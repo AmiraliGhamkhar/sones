@@ -4,12 +4,36 @@ Offline Persian/English **medical dictation** for Windows, written entirely in
 Rust. Microphone → on-device speech recognition (TinyASR) → deterministic
 text pipeline → Windows text injection (Phase 3) with a floating overlay.
 
-> **Status: Phase 2 — native capture.** The microphone capture subsystem
-> (CPAL → WASAPI, format conversion, mono downmix, resampling to 16 kHz,
-> bounded lock-free queue, session lifecycle) is implemented behind the
-> `cpal` cargo feature. Real-device behaviour is not yet claimed; injection
-> and UI land in Phase 3. The project is a dictation aid, not a medical
-> device.
+> **Status: Phase 3 — TinyASR integration.** Models load once per process
+> from local assets, one streaming session per dictation handles every
+> engine event (Partial/Commit/Replace/Language/Eou) with committed vs
+> provisional text kept separate; `sones --transcribe` transcribes local
+> recordings fully offline (verified on real speech). GUI and text
+> injection remain unimplemented. The project is a dictation aid, not a
+> medical device.
+
+## Status
+
+**Phase 4 complete — dictation session orchestration.** `src/dictation`
+integrates capture + TinyASR into a reliable session controller: an
+explicit state machine (Idle → Starting → Listening → Finalizing →
+Stopped, plus RecoverableError/FatalError), clear ownership (the ASR
+worker thread owns the `!Send` engine session and the bounded
+transcript; the controller owns the bounded lock-free capture queue and
+joins the worker deterministically on stop), and endpointing that
+treats TinyASR's `Eou` as a *signal* — `record`/`signal`/`auto-stop`
+(`session.eou_policy`) — with a measured silence fallback (1600 ms =
+TinyASR's sentence-finalization silence) applied **only** for models
+without an end-of-turn head (auto-detected from the model's tensor
+names; verified absent in `en-fa.tzf`). `StopPolicy::Finalize` drains
+pending audio before the engine's graceful finish; `Discard` drops it
+with explicit counts in the shutdown report. Duplicate commit segments
+de-duplicate by (span, text); word order and timestamps are preserved;
+the transcript buffer is bounded with flagged truncation; status and
+errors are text-free and UI-independent. The **entire dictation
+lifecycle runs in automated tests with fake audio and deterministic ASR
+event fixtures** (`tests/dictation_lifecycle.rs`, 17 tests, no models
+required).
 
 ## Layout
 
@@ -17,8 +41,9 @@ text pipeline → Windows text injection (Phase 3) with a floating overlay.
 |---|---|
 | `src/app` | startup, wiring, main loop, graceful shutdown |
 | `src/audio` | capture subsystem: devices, format conversion, mono downmix, resampler, bounded queue, session lifecycle (`--features cpal` for the real host) |
-| `src/asr` | ASR engine boundary + TinyASR adapter (`src/asr/tiny.rs`) |
-| `src/session` | dictation session state machine |
+| `src/asr` | TinyASR integration: model assets + validation, one `AsrModels` per process, streaming session per dictation, transcript assembly |
+| `src/dictation` | **Phase 4** session controller: explicit state machine, ASR worker thread, endpointing policies, bounded transcript, deterministic test fixtures |
+| `src/session` | legacy simple session (Phase 2; superseded by `src/dictation`) |
 | `src/processing` | deterministic text pipeline (stage boundary) |
 | `src/windows` | Win32 entry glue (console control handler) |
 | `src/ui` | UI boundary (egui overlay lands Phase 2) |
@@ -49,9 +74,27 @@ feature; always exits 0). Configuration: `SONES_CONFIG=<path>` or
 `config/default.toml`. The real capture host (CPAL → WASAPI on Windows) is a
 default-off cargo feature (`cpal`) so test builds stay host-agnostic.
 
-Models are **not** in this repository (runtime assets): supply the
-uncompressed TinyASR files `models/en-fa.tzf` + `models/silero_vad.onnx` from
-<https://github.com/dkaraush/tinyasr> (the engine loads uncompressed `.tzf`).
+Models are **not** in this repository (runtime assets, never downloaded at
+run time): supply the uncompressed TinyASR files `models/en-fa.tzf` +
+`models/silero_vad.onnx` (and optionally `models/tinypar.tpar`) from
+<https://github.com/dkaraush/tinyasr> at the pinned revision
+`8ca4715e57fce38e7e48a3fc2558776dd29b1d53` (the repo ships `.tzf.gz` —
+unpack to the uncompressed files the engine loads). CI provisions them
+from that revision.
+
+`sones --transcribe <file.wav>` loads the local models once and
+transcribes a local WAV recording through a streaming session (offline;
+transcript on stdout, text-free measurements on stderr).
+
+**Languages:** the codes come from the model file itself — `Models::langs()`
+of `en-fa.tzf` reports exactly **`en` and `fa`** (verified, not inferred
+from the file name). Persian, English and mixed-language speech are tested
+separately (`tests/asr_offline.rs`); the mixed lane exercises the
+recognizer's `Language` switching events. Test recordings:
+`tests/data/jfk.wav` is the public-domain 1961 JFK inaugural address
+(via [ggerganov/whisper.cpp](https://github.com/ggerganov/whisper.cpp)
+`samples/`, MIT); optional language-lane assets live in gitignored
+`tests/data/lang/`.
 
 ## Offline dependency policy
 

@@ -85,14 +85,33 @@ pub struct AsrConfig {
     pub beam: usize,
     /// Worker threads for the engine (1 = calling thread only).
     pub threads: usize,
+    /// Save CPU in live sessions (TinyASR low-CPU mode).
+    pub low_cpu: bool,
+    /// Expected decode real-time factor used to pace re-decodes
+    /// (TinyASR `decode_rtf`; 0.1 = decode at ~1/10 of real time).
+    pub decode_rtf: f32,
 }
 
 /// `[session]` — dictation session behavior.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct SessionConfig {
-    /// Silence (ms) that finalizes a sentence; en-fa has no end-of-turn head.
-    pub finalize_silence_ms: u64,
+    /// Endpointing reaction to end-of-utterance signals (engine `Eou` or
+    /// the silence fallback): "record", "signal" or "auto-stop".
+    pub eou_policy: String,
+    /// For "auto-stop": minimum P(finished) that ends the dictation.
+    pub eou_min_p: f32,
+    /// Silence fallback in ms (used only when the model has no end-of-turn
+    /// head, or `force_silence_fallback` is set).
+    pub silence_fallback_ms: u64,
+    /// Apply the silence fallback even when the model has an EOU head.
+    pub force_silence_fallback: bool,
+    /// What Stop does with queued-but-unprocessed audio: "drain" or
+    /// "discard" (counted in the shutdown report).
+    pub shutdown: crate::audio::ShutdownPolicy,
+    /// Bounded transcript buffer: committed words beyond this limit drop
+    /// the oldest (flagged in session status).
+    pub transcript_max_words: usize,
 }
 
 /// `[ui]` — UI behavior.
@@ -157,6 +176,8 @@ impl Default for AsrConfig {
             para: PathBuf::new(),
             beam: 4,
             threads: 2,
+            low_cpu: false,
+            decode_rtf: 0.1,
         }
     }
 }
@@ -164,7 +185,12 @@ impl Default for AsrConfig {
 impl Default for SessionConfig {
     fn default() -> Self {
         Self {
-            finalize_silence_ms: 1600,
+            eou_policy: "signal".into(),
+            eou_min_p: 0.8,
+            silence_fallback_ms: 1600,
+            force_silence_fallback: false,
+            shutdown: crate::audio::ShutdownPolicy::Drain,
+            transcript_max_words: 10_000,
         }
     }
 }
@@ -225,12 +251,26 @@ impl Config {
             reason: reason.to_string(),
         };
         match self.app.language.as_str() {
-            "en" | "fa" => {}
+            "" | "auto" => {}
             other => {
-                return Err(invalid(
-                    "app.language",
-                    &format!("must be \"en\" or \"fa\", got \"{other}\""),
-                ));
+                // One code ("fa"), several ("fa,en"), or "auto"/"" for all
+                // the model's languages. Codes are BCP-47-like tags; the
+                // engine verifies them against the model file at load.
+                let ok = other.split(',').all(|code| {
+                    let code = code.trim();
+                    !code.is_empty()
+                        && code
+                            .chars()
+                            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+                });
+                if !ok {
+                    return Err(invalid(
+                        "app.language",
+                        &format!(
+                            "must be \"auto\" or comma-separated language codes, got \"{other}\""
+                        ),
+                    ));
+                }
             }
         }
         match self.log.level.as_str() {
@@ -266,10 +306,31 @@ impl Config {
         if self.asr.threads < 1 || self.asr.threads > 64 {
             return Err(invalid("asr.threads", "must be between 1 and 64"));
         }
-        if self.session.finalize_silence_ms < 200 || self.session.finalize_silence_ms > 10_000 {
+        if !(0.01..=2.0).contains(&self.asr.decode_rtf) {
+            return Err(invalid("asr.decode_rtf", "must be between 0.01 and 2.0"));
+        }
+        match self.session.eou_policy.as_str() {
+            "record" | "signal" | "auto-stop" => {}
+            other => {
+                return Err(invalid(
+                    "session.eou_policy",
+                    &format!("must be record|signal|auto-stop, got \"{other}\""),
+                ));
+            }
+        }
+        if !(0.0..=1.0).contains(&self.session.eou_min_p) {
+            return Err(invalid("session.eou_min_p", "must be between 0.0 and 1.0"));
+        }
+        if self.session.silence_fallback_ms < 200 || self.session.silence_fallback_ms > 10_000 {
             return Err(invalid(
-                "session.finalize_silence_ms",
+                "session.silence_fallback_ms",
                 "must be between 200 and 10000",
+            ));
+        }
+        if !(100..=1_000_000).contains(&self.session.transcript_max_words) {
+            return Err(invalid(
+                "session.transcript_max_words",
+                "must be between 100 and 1000000",
             ));
         }
         if self.asr.engine == "tinyasr" && self.asr.model.as_os_str().is_empty() {
@@ -346,13 +407,27 @@ mod tests {
 
     #[test]
     fn invalid_values_are_rejected() {
-        let cfg = Config::from_toml_str("[app]\nlanguage = \"de\"\n").unwrap();
+        // Language codes are arbitrary BCP-47-ish tokens now; the engine
+        // verifies them against the model at load. Malformed specs fail.
+        let cfg = Config::from_toml_str("[app]\nlanguage = \"de!fr\"\n").unwrap();
         let err = cfg.validate().unwrap_err();
         assert!(err.to_string().contains("app.language"), "got: {err}");
 
         let cfg = Config::from_toml_str("[asr]\nbeam = 0\n").unwrap();
         let err = cfg.validate().unwrap_err();
         assert!(err.to_string().contains("asr.beam"), "got: {err}");
+
+        let cfg = Config::from_toml_str("[asr]\ndecode_rtf = 9.0\n").unwrap();
+        let err = cfg.validate().unwrap_err();
+        assert!(err.to_string().contains("asr.decode_rtf"), "got: {err}");
+    }
+
+    #[test]
+    fn language_specs_are_validated_by_shape() {
+        for spec in ["fa", "en", "fa,en", "auto", "uz_cyrillic", ""] {
+            let cfg = Config::from_toml_str(&format!("[app]\nlanguage = \"{spec}\"\n")).unwrap();
+            cfg.validate().unwrap();
+        }
     }
 
     #[test]

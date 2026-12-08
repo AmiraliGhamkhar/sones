@@ -25,13 +25,23 @@ fn main() -> ExitCode {
             );
             return ExitCode::SUCCESS;
         }
+        Some("--transcribe") => {
+            let path = match std::env::args().nth(2) {
+                Some(p) => p,
+                None => {
+                    eprintln!("usage: sones --transcribe <file.wav>");
+                    return ExitCode::from(2);
+                }
+            };
+            return transcribe(&path);
+        }
         Some("--devices") => {
             list_devices();
             return ExitCode::SUCCESS;
         }
         Some("--help") | Some("-h") => {
             println!(
-                "sones — offline medical dictation\n\nUSAGE:\n    sones [--help | --version | --licenses | --devices]\n\nCONFIG:\n    SONES_CONFIG=<path> or the platform config dir; see config/default.toml"
+                "sones — offline medical dictation\n\nUSAGE:\n    sones [--help | --version | --licenses | --devices | --transcribe <file.wav>]\n\nCONFIG:\n    SONES_CONFIG=<path> or the platform config dir; see config/default.toml\n\nTRANSCRIBE:\n    Loads the local ASR models once (no network), runs a streaming\n    recognition session over a local WAV recording and prints the final\n    transcript to stdout. Measurements go to stderr."
             );
             return ExitCode::SUCCESS;
         }
@@ -61,6 +71,109 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// Transcribe a local WAV recording through the full streaming stack
+/// (`--transcribe`): load models once → validate → open a streaming
+/// session → push 16 kHz mono frames → handle every engine event →
+/// graceful finish. The transcript goes to stdout; text-free measurements
+/// go to stderr (medical transcripts are never logged).
+fn transcribe(path: &str) -> ExitCode {
+    use std::time::Instant;
+
+    use sones::asr::transcript::Transcript;
+    use sones::asr::{AsrEngine, EngineConfig};
+    use sones::audio::read_wav_mono_16k;
+    use sones::session::Session;
+
+    let config = match Config::load(None) {
+        Ok(config) => config,
+        Err(err) => {
+            eprintln!("fatal: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+    diagnostics::init_from_name(&config.log.level);
+    let engine_cfg = EngineConfig::from_config(&config);
+
+    // 1. Models: local assets only, loaded once, validated.
+    let t0 = Instant::now();
+    let models = match sones::asr::tiny::AsrModels::load(&engine_cfg) {
+        Ok(models) => models,
+        Err(err) => {
+            eprintln!("fatal: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let load_ms = t0.elapsed().as_secs_f64() * 1e3;
+
+    // 2. Audio: local WAV → mono f32 at 16 kHz.
+    let (samples, info) = match read_wav_mono_16k(std::path::Path::new(path)) {
+        Ok(x) => x,
+        Err(err) => {
+            eprintln!("fatal: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    // 3. One streaming dictation session over the recording.
+    let engine = match models.new_session(&engine_cfg) {
+        Ok(engine) => engine,
+        Err(err) => {
+            eprintln!("fatal: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let languages = engine.languages().to_vec();
+    let mut session = Session::new(Box::new(engine));
+    let mut transcript = Transcript::new();
+    if session.start().is_err() {
+        eprintln!("fatal: session did not start");
+        return ExitCode::FAILURE;
+    }
+    let t1 = Instant::now();
+    let chunk = 8000; // 0.5 s of 16 kHz mono
+    let mut events = 0usize;
+    for frame in samples.chunks(chunk) {
+        match session.push(frame) {
+            Ok(batch) => {
+                events += batch.len();
+                transcript.extend(batch);
+            }
+            Err(err) => {
+                eprintln!("fatal: {err}");
+                return ExitCode::FAILURE;
+            }
+        }
+    }
+    match session.finalize() {
+        Ok(batch) => {
+            events += batch.len();
+            transcript.extend(batch);
+        }
+        Err(err) => {
+            eprintln!("fatal: {err}");
+            return ExitCode::FAILURE;
+        }
+    }
+    transcript.finish();
+    let decode_ms = t1.elapsed().as_secs_f64() * 1e3;
+
+    // 4. Result: committed text only (provisional discarded at finish).
+    println!("{}", transcript.committed_text());
+
+    // Text-free measurements (no transcript content in logs).
+    let seconds = samples.len() as f64 / 16_000.0;
+    eprintln!(
+        "models: {load_ms:.0} ms load (languages: {}); audio: {seconds:.2} s from {} ({} Hz, {} ch); decode: {decode_ms:.0} ms (RTF {:.2}); events: {events}; result: {}",
+        languages.join(", "),
+        path,
+        info.sample_rate,
+        info.channels,
+        decode_ms / 1e3 / seconds.max(1e-9),
+        transcript.summary(),
+    );
+    ExitCode::SUCCESS
 }
 
 /// List capture devices (`--devices`). Informational: always exits 0,

@@ -1,2 +1,6 @@
 /target
 *.pdb
+# Runtime ASR assets (never committed; provisioned separately, pinned in CI).
+/models/
+# Optional language-test recordings (licensed assets provisioned locally).
+/tests/data/lang/

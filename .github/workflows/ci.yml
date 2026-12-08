@@ -45,11 +45,57 @@ jobs:
       - name: cargo clippy (all targets, all features)
         run: cargo clippy --all-targets --all-features --offline -- -D warnings
 
+      # Runtime ASR assets from the pinned tinyasr revision (build-time
+      # provisioning; the application itself never downloads anything).
+      # Fail-loud: every download/gunzip is checked and the final assets
+      # must match the verified sizes and format magics.
+      - name: Provision ASR models (pinned rev)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $pin = "8ca4715e57fce38e7e48a3fc2558776dd29b1d53"
+          New-Item -ItemType Directory -Force models | Out-Null
+          foreach ($m in @("en-fa.tzf", "silero_vad.onnx", "tinypar.tpar")) {
+            curl.exe -fsSL -o "$m.gz" "https://raw.githubusercontent.com/dkaraush/tinyasr/$pin/models/$m.gz"
+            if ($LASTEXITCODE -ne 0) { throw "download failed: $m.gz" }
+            python -c "import gzip,sys; open('models/$m','wb').write(gzip.open('$m.gz','rb').read())"
+            if ($LASTEXITCODE -ne 0) { throw "gunzip failed: $m.gz" }
+            Remove-Item "$m.gz"
+          }
+          $expect = @{ 'en-fa.tzf' = 34619127; 'silero_vad.onnx' = 2204103; 'tinypar.tpar' = 809036 }
+          foreach ($m in $expect.Keys) {
+            $len = (Get-Item "models/$m").Length
+            if ($len -ne $expect[$m]) { throw "models/$m size $len != verified $($expect[$m])" }
+          }
+          $tzf = [System.Text.Encoding]::ASCII.GetString([System.IO.File]::ReadAllBytes("models/en-fa.tzf")[0..3])
+          if ($tzf -notlike 'TZF?') { throw "models/en-fa.tzf bad magic: $tzf" }
+          $tpar = [System.Text.Encoding]::ASCII.GetString([System.IO.File]::ReadAllBytes("models/tinypar.tpar")[0..3])
+          if ($tpar -ne 'TPAR') { throw "models/tinypar.tpar bad magic: $tpar" }
+          Get-ChildItem models | Out-String
+
       - name: cargo test
-        run: cargo test --offline
+        shell: pwsh
+        run: |
+          cargo test --offline 2>&1 | Tee-Object -FilePath test-output.txt
+          $code = $LASTEXITCODE
+          if ($code -ne 0) {
+            "### cargo test FAILED" | Out-File -Append $env:GITHUB_STEP_SUMMARY
+            Select-String -Path test-output.txt -Pattern 'FAILED|failures:|panicked|assertion|left:|right:|^error' |
+              Select-Object -First 60 | ForEach-Object { $_.Line } | Out-File -Append $env:GITHUB_STEP_SUMMARY
+          }
+          exit $code
 
       - name: cargo test (all features)
-        run: cargo test --all-features --offline
+        shell: pwsh
+        run: |
+          cargo test --all-features --offline 2>&1 | Tee-Object -FilePath test-output-all.txt
+          $code = $LASTEXITCODE
+          if ($code -ne 0) {
+            "### cargo test (all features) FAILED" | Out-File -Append $env:GITHUB_STEP_SUMMARY
+            Select-String -Path test-output-all.txt -Pattern 'FAILED|failures:|panicked|assertion|left:|right:|^error' |
+              Select-Object -First 60 | ForEach-Object { $_.Line } | Out-File -Append $env:GITHUB_STEP_SUMMARY
+          }
+          exit $code
 
       - name: cargo build --release (Windows x64)
         run: cargo build --release --all-features --offline
@@ -59,3 +105,33 @@ jobs:
           target\release\sones.exe --version
           target\release\sones.exe --licenses
           target\release\sones.exe --devices
+
+      # Acceptance: the real Windows build loads the bundled models and
+      # transcribes a local recording with no network access. The product
+      # default lane is Persian (`app.language = "fa"`); the English lane
+      # runs via an explicit config against the English reference
+      # recording (verified reference: "And so my fellow Americans ask
+      # not what your country can do for you. Ask what you can do for
+      # your country.").
+      - name: ASR smoke — transcribe a local recording offline
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          "### ASR smoke (Windows x64, offline)" | Out-File -Append $env:GITHUB_STEP_SUMMARY
+          # 1. Product default lane (Persian): must transcribe offline.
+          target\release\sones.exe --transcribe tests\data\jfk.wav 1> transcript-fa.txt 2> stats-fa.txt
+          if ($LASTEXITCODE -ne 0) { throw "default-lane transcribe exited $LASTEXITCODE" }
+          "default lane, transcript bytes: $((Get-Item transcript-fa.txt).Length)" | Out-File -Append $env:GITHUB_STEP_SUMMARY
+          if (-not (Select-String -Path transcript-fa.txt -Pattern '\S' -Quiet)) { throw "default-lane transcript is empty" }
+          if (-not (Select-String -Path stats-fa.txt -Pattern 'RTF' -Quiet)) { throw "default-lane produced no decode stats" }
+          # 2. English lane against the English reference recording.
+          @('[app]', 'language = "en"') | Set-Content smoke.toml
+          $env:SONES_CONFIG = "smoke.toml"
+          target\release\sones.exe --transcribe tests\data\jfk.wav 1> transcript.txt 2> stats.txt
+          "en lane, transcript bytes: $((Get-Item transcript.txt).Length)" | Out-File -Append $env:GITHUB_STEP_SUMMARY
+          Get-Content transcript.txt | Out-File -Append $env:GITHUB_STEP_SUMMARY
+          Get-Content stats.txt | Out-File -Append $env:GITHUB_STEP_SUMMARY
+          Get-Content transcript.txt
+          Get-Content stats.txt
+          if ($LASTEXITCODE -ne 0) { throw "en-lane transcribe exited $LASTEXITCODE" }
+          if (-not (Select-String -Path transcript.txt -Pattern "country" -Quiet)) { throw "transcript missing expected words" }

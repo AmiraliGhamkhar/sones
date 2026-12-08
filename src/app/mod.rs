@@ -12,9 +12,8 @@ use std::time::Duration;
 
 use tracing::{error, info, warn};
 
-use crate::asr::NullEngine;
-use crate::asr::tiny::TinyEngine;
-use crate::asr::{AsrEngine, EngineConfig};
+use crate::asr::tiny::AsrModels;
+use crate::asr::{AsrEngine, EngineConfig, NullEngine};
 use crate::audio::{AudioSource, AudioSpec, NullAudioSource};
 use crate::config::Config;
 use crate::diagnostics;
@@ -38,21 +37,22 @@ pub struct ExitSummary {
     pub clean: bool,
 }
 
-/// Build the engine selected by configuration.
-fn build_engine(config: &Config) -> Result<Box<dyn AsrEngine>, Error> {
+/// Load the ASR models once per process (requirement: models stay in
+/// memory while the application runs). `None` for the null engine.
+pub fn load_models(config: &Config) -> Result<Option<AsrModels>, Error> {
     match config.asr.engine.as_str() {
-        "null" => Ok(Box::new(NullEngine::new(&config.app.language))),
-        _ => {
-            let cfg = EngineConfig {
-                language: config.app.language.clone(),
-                beam: config.asr.beam,
-                threads: config.asr.threads,
-                model: config.asr.model.clone(),
-                vad: config.asr.vad.clone(),
-                para: config.asr.para.clone(),
-            };
-            Ok(Box::new(TinyEngine::load(&cfg)?))
-        }
+        "null" => Ok(None),
+        _ => Ok(Some(AsrModels::load(&EngineConfig::from_config(config))?)),
+    }
+}
+
+/// Build one dictation session's engine on top of the loaded models.
+fn build_engine(models: Option<&AsrModels>, config: &Config) -> Result<Box<dyn AsrEngine>, Error> {
+    match models {
+        None => Ok(Box::new(NullEngine::new(&config.app.language))),
+        Some(models) => Ok(Box::new(
+            models.new_session(&EngineConfig::from_config(config))?,
+        )),
     }
 }
 
@@ -75,7 +75,12 @@ pub fn run_with(config: Config, mut ui: Box<dyn Ui>) -> Result<ExitSummary, Erro
         "starting sones"
     );
 
-    let engine = build_engine(&config)?;
+    let models = load_models(&config)?;
+    if let Some(models) = &models {
+        // Loggable: language codes, never transcript text (policy).
+        info!(languages = ?models.languages(), "ASR models loaded");
+    }
+    let engine = build_engine(models.as_ref(), &config)?;
     let mut audio: Box<dyn AudioSource> =
         Box::new(NullAudioSource::new(AudioSpec::new(config.audio.block_ms)));
     let mut session = Session::new(engine);

@@ -44,6 +44,7 @@ pub mod pipeline;
 pub mod queue;
 pub mod resample;
 pub mod source;
+pub mod wav;
 
 /// Sample rate of all audio handed to the ASR engine, in Hz (TinyASR's
 /// required input rate).
@@ -57,3 +58,4 @@ pub use device::{
 };
 pub use queue::{AudioQueue, QueueStats, ShutdownPolicy};
 pub use source::{AudioSink, AudioSource, AudioSpec, CHANNELS, NullAudioSource, SAMPLE_RATE_HZ};
+pub use wav::{WavInfo, read_wav, read_wav_mono_16k};

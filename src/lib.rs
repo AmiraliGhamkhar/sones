@@ -21,6 +21,7 @@ pub mod asr;
 pub mod audio;
 pub mod config;
 pub mod diagnostics;
+pub mod dictation;
 pub mod error;
 pub mod license;
 pub mod processing;
