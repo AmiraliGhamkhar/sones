@@ -643,7 +643,7 @@ fn lab_main() -> Result<(), String> {
         target: None,
     };
     lab.refresh_tool();
-    let _ = unsafe { SetTimer(Some(main), TIMER_TOOL_REFRESH, 500, None::<TIMERPROC>) };
+    let _ = unsafe { SetTimer(Some(main), TIMER_TOOL_REFRESH, 500, None) };
 
     let mut msg = MSG::default();
     loop {
