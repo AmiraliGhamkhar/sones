@@ -206,7 +206,7 @@ fn append_status(hwnd: HWND, line: &str) {
 fn pump_messages(ms: u64) {
     let start = std::time::Instant::now();
     let mut msg = MSG::default();
-    while start.elapsed().as_millis() < ms {
+    while start.elapsed().as_millis() < u128::from(ms) {
         while unsafe { PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE) }.as_bool() {
             let _ = unsafe { TranslateMessage(&msg) };
             unsafe { DispatchMessageW(&msg) };
