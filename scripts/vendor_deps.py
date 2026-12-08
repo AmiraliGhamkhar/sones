@@ -133,6 +133,14 @@ SPECS: list[dict] = [
     {"name": "quote", "repo": "dtolnay/quote", "ref": "1.0.47"},
     {"name": "proc-macro2", "repo": "dtolnay/proc-macro2", "ref": "1.0.107"},
     {"name": "unicode-ident", "repo": "dtolnay/unicode-ident", "ref": "1.0.27"},
+    # --- Phase 5: Unicode normalization (deterministic text) ------------
+    # UAX #15 NFKC for the normalize stage (same algorithm the reference
+    # Python implementation gets from `unicodedata.normalize`). MIT/Apache-2.0.
+    {"name": "unicode-normalization", "repo": "unicode-rs/unicode-normalization", "ref": "v0.1.24"},
+    # unicode-normalization's only dependency (tiny dynamic vectors for the
+    # decomposition tables). MIT/Apache-2.0.
+    {"name": "tinyvec", "repo": "Lokathor/tinyvec", "ref": "v1.13.3",
+     "prune": ["tests", ".github"]},
     # --- ASR engine (GPL-3.0-or-later! see src/license/mod.rs) ----------
     # Pinned by commit SHA (no tagged releases).
     {"name": "tinyasr", "repo": "dkaraush/tinyasr", "ref": "8ca4715e57fce38e7e48a3fc2558776dd29b1d53"},

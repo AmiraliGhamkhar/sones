@@ -159,8 +159,29 @@ fn transcribe(path: &str) -> ExitCode {
     transcript.finish();
     let decode_ms = t1.elapsed().as_secs_f64() * 1e3;
 
-    // 4. Result: committed text only (provisional discarded at finish).
-    println!("{}", transcript.committed_text());
+    // 4. Result: committed text only (provisional discarded at finish),
+    //    normalized and terminology-processed by the deterministic medical
+    //    text pipeline when enabled (config [processing]).
+    let logical = transcript.committed_text();
+    let printed = if config.processing.enabled {
+        use sones::processing::{NormalizeOptions, Pipeline};
+        let pipeline = match Pipeline::new(
+            NormalizeOptions {
+                digits: config.processing.digit_style(),
+            },
+            config.processing.enable_context_dependent_terms,
+        ) {
+            Ok(pipeline) => pipeline,
+            Err(err) => {
+                eprintln!("fatal: {err}");
+                return ExitCode::FAILURE;
+            }
+        };
+        pipeline.process(&logical).text
+    } else {
+        logical
+    };
+    println!("{}", printed);
 
     // Text-free measurements (no transcript content in logs).
     let seconds = samples.len() as f64 / 16_000.0;

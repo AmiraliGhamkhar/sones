@@ -33,6 +33,8 @@ pub struct Config {
     pub asr: AsrConfig,
     /// Session behavior section.
     pub session: SessionConfig,
+    /// Deterministic medical text processing section.
+    pub processing: ProcessingConfig,
     /// UI section.
     pub ui: UiConfig,
 }
@@ -122,6 +124,34 @@ pub struct UiConfig {
     pub overlay: bool,
 }
 
+/// `[processing]` — deterministic medical text processing.
+///
+/// The pipeline is the Rust port of the verified text-processing behavior
+/// (`src/processing/`): Unicode/whitespace normalization, numeric and
+/// negation protection, categorized terminology rules, BiDi views.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ProcessingConfig {
+    /// Run transcripts through the medical text pipeline.
+    pub enabled: bool,
+    /// Digit glyph policy: "ascii" (ported default), "persian" or "keep".
+    pub digits: String,
+    /// Opt-in for `context_dependent` terminology rules (default: off;
+    /// unsafe rules can never be enabled).
+    pub enable_context_dependent_terms: bool,
+}
+
+impl ProcessingConfig {
+    /// Parsed digit style (`digits`).
+    pub fn digit_style(&self) -> crate::processing::DigitStyle {
+        match self.digits.as_str() {
+            "persian" => crate::processing::DigitStyle::Persian,
+            "keep" => crate::processing::DigitStyle::Keep,
+            _ => crate::processing::DigitStyle::Ascii,
+        }
+    }
+}
+
 impl Default for Config {
     /// Built-in defaults. Kept as plain construction (not a TOML parse) so
     /// serde's `#[serde(default)]` can call it while parsing without
@@ -134,6 +164,7 @@ impl Default for Config {
             audio: AudioConfig::default(),
             asr: AsrConfig::default(),
             session: SessionConfig::default(),
+            processing: ProcessingConfig::default(),
             ui: UiConfig::default(),
         }
     }
@@ -191,6 +222,16 @@ impl Default for SessionConfig {
             force_silence_fallback: false,
             shutdown: crate::audio::ShutdownPolicy::Drain,
             transcript_max_words: 10_000,
+        }
+    }
+}
+
+impl Default for ProcessingConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            digits: "ascii".into(),
+            enable_context_dependent_terms: false,
         }
     }
 }
@@ -338,6 +379,15 @@ impl Config {
                 "asr.model",
                 "must name a model file when asr.engine = \"tinyasr\"",
             ));
+        }
+        match self.processing.digits.as_str() {
+            "ascii" | "persian" | "keep" => {}
+            other => {
+                return Err(invalid(
+                    "processing.digits",
+                    &format!("must be ascii|persian|keep, got \"{other}\""),
+                ));
+            }
         }
         Ok(())
     }

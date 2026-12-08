@@ -36,6 +36,12 @@ serde = { version = "=1.0.229", features = ["derive"] }
 toml = "=1.2.3"
 # Centralized error types (src/error.rs).
 thiserror = "=2.0.21"
+# UAX #15 Unicode normalization (NFKC) for the deterministic medical text
+# pipeline (src/processing/normalize.rs): the reference implementation runs
+# `unicodedata.normalize("NFKC", ...)`, and clinical glyph canonicalization
+# (Arabic presentation forms, unit/fraction glyphs) must not be hand-rolled.
+# MIT/Apache-2.0; single dependency (tinyvec).
+unicode-normalization = "=0.1.24"
 # ASR engine: offline Zipformer2/RNN-T streaming recognition (TinyASR,
 # vendored at commit 8ca4715e57fce38e7e48a3fc2558776dd29b1d53).
 # NOTE: GPL-3.0-or-later — see src/license/mod.rs before distributing.
@@ -76,6 +82,9 @@ serde_spanned = { path = "third_party/serde_spanned" }
 winnow = { path = "third_party/winnow" }
 thiserror = { path = "third_party/thiserror" }
 thiserror-impl = { path = "third_party/thiserror-impl" }
+# Phase 5: Unicode normalization (text pipeline) + its only dependency.
+unicode-normalization = { path = "third_party/unicode-normalization" }
+tinyvec = { path = "third_party/tinyvec" }
 syn = { path = "third_party/syn" }
 # syn 2 for windows-implement/windows-interface (Phase 2 capture stack).
 # Two `[patch]` entries for the same package name coexist as long as their

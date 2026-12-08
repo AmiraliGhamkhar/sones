@@ -73,6 +73,20 @@ pub const NOTICES: &[Notice] = &[
         reason: "offline streaming ASR engine (asr::tiny)",
     },
     Notice {
+        component: "unicode-normalization",
+        version: "0.1.24",
+        license: "MIT OR Apache-2.0",
+        source: "https://github.com/unicode-rs/unicode-normalization",
+        reason: "UAX #15 NFKC normalization for the text pipeline (processing::normalize)",
+    },
+    Notice {
+        component: "tinyvec",
+        version: "1.13.3",
+        license: "MIT OR Apache-2.0 OR Zlib",
+        source: "https://github.com/Lokathor/tinyvec",
+        reason: "dependency of unicode-normalization (decomposition buffers)",
+    },
+    Notice {
         component: "tracing",
         version: "0.1.44",
         license: "MIT",

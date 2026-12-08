@@ -1,0 +1,15 @@
+# Vendored by scripts/vendor_deps.py — do not edit by hand.
+[package]
+name = "unicode-normalization"
+version = "0.1.24"
+edition = "2018"
+rust-version = "1.36"
+license = "MIT/Apache-2.0"
+description = "This crate provides functions for normalization of\nUnicode strings, including Canonical and Compatible\nDecomposition and Recomposition, as described in\nUnicode Standard Annex #15.\n"
+
+[features]
+default = ["std"]
+std = []
+
+[dependencies]
+tinyvec = { version = "1", features = ["alloc"] }

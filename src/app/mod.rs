@@ -10,7 +10,7 @@ pub mod shutdown;
 
 use std::time::Duration;
 
-use tracing::{error, info, warn};
+use tracing::{debug, error, info, warn};
 
 use crate::asr::tiny::AsrModels;
 use crate::asr::{AsrEngine, EngineConfig, NullEngine};
@@ -18,7 +18,7 @@ use crate::audio::{AudioSource, AudioSpec, NullAudioSource};
 use crate::config::Config;
 use crate::diagnostics;
 use crate::error::Error;
-use crate::processing::{Pipeline, WhitespaceStage};
+use crate::processing::{Pipeline, PipelineOutcome};
 use crate::session::{Session, SessionState};
 use crate::ui::{Ui, UiCommand};
 use crate::windows;
@@ -84,7 +84,12 @@ pub fn run_with(config: Config, mut ui: Box<dyn Ui>) -> Result<ExitSummary, Erro
     let mut audio: Box<dyn AudioSource> =
         Box::new(NullAudioSource::new(AudioSpec::new(config.audio.block_ms)));
     let mut session = Session::new(engine);
-    let pipeline = Pipeline::new().with_stage(WhitespaceStage);
+    let pipeline = Pipeline::new(
+        crate::processing::NormalizeOptions {
+            digits: config.processing.digit_style(),
+        },
+        config.processing.enable_context_dependent_terms,
+    )?;
 
     let shutdown = Shutdown::new();
     install_os_shutdown(shutdown.handle())?;
@@ -115,6 +120,7 @@ pub fn run_with(config: Config, mut ui: Box<dyn Ui>) -> Result<ExitSummary, Erro
                 }
                 UiCommand::Stop => match session.finalize() {
                     Ok(events) => {
+                        process_finalized(&pipeline, &config, events);
                         for event in events {
                             ui.on_event(event);
                         }
@@ -142,6 +148,7 @@ pub fn run_with(config: Config, mut ui: Box<dyn Ui>) -> Result<ExitSummary, Erro
     match session.state() {
         SessionState::Running => match session.finalize() {
             Ok(events) => {
+                process_finalized(&pipeline, &config, events);
                 for event in events {
                     ui.on_event(event);
                 }
@@ -166,9 +173,52 @@ pub fn run_with(config: Config, mut ui: Box<dyn Ui>) -> Result<ExitSummary, Erro
         clean = summary.clean,
         "shutdown complete"
     );
-    // Keep the pipeline referenced for Phase 2 wiring without dead-code noise.
-    let _ = pipeline.stage_names();
+    // The medical text pipeline runs on finalized text via
+    // `process_finalized` (never on partials, never in the audio callback);
+    // transcript text itself is never logged (policy).
     Ok(summary)
+}
+
+/// Runs the deterministic medical text pipeline over the finalized chunk
+/// and logs counts-only diagnostics (never transcript text).
+fn process_finalized(pipeline: &Pipeline, config: &Config, events: &[crate::asr::AsrEvent]) {
+    if !config.processing.enabled {
+        return;
+    }
+    use crate::asr::AsrEvent;
+    let mut logical = String::new();
+    for event in events {
+        match event {
+            AsrEvent::Committed(words) | AsrEvent::Replaced(words) => {
+                if matches!(event, AsrEvent::Replaced(_)) {
+                    logical.clear();
+                }
+                for word in words {
+                    if word.join {
+                        logical.push_str(&word.text);
+                    } else {
+                        if !logical.is_empty() {
+                            logical.push(' ');
+                        }
+                        logical.push_str(&word.text);
+                    }
+                }
+            }
+            AsrEvent::Partial { .. } | AsrEvent::Language(_) | AsrEvent::EndOfTurn { .. } => {}
+        }
+    }
+    let outcome: PipelineOutcome = pipeline.process(&logical);
+    debug!(
+        input_chars = logical.len(),
+        output_chars = outcome.text.len(),
+        changed = outcome.text != outcome.normalized,
+        stages = ?outcome
+            .timings_ms
+            .iter()
+            .map(|(name, _)| *name)
+            .collect::<Vec<_>>(),
+        "transcript processed"
+    );
 }
 
 fn install_os_shutdown(handle: ShutdownHandle) -> Result<(), Error> {

@@ -24,6 +24,9 @@ pub enum Error {
     /// Dictation session lifecycle failure.
     #[error("session error: {0}")]
     Session(#[from] SessionError),
+    /// Deterministic text-processing pipeline failure (rule load).
+    #[error("text processing error: {0}")]
+    Processing(#[from] crate::processing::PipelineError),
     /// File system or OS I/O failure.
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
