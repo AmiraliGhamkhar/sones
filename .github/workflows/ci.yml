@@ -43,8 +43,13 @@ jobs:
           # exact rustfmt expectation is readable from the checks API.
           $out = cargo fmt --all --check 2>&1 | Out-String
           if ($LASTEXITCODE -ne 0) {
+            $lines = $out -split "`n"
+            $start = 0
+            for ($i = 0; $i -lt $lines.Count; $i++) {
+              if ($lines[$i] -match '^error') { $start = $i; break }
+            }
             $n = 0
-            foreach ($l in ($out -split "`n")) {
+            foreach ($l in ($lines[$start..($lines.Count-1)])) {
               if ($n -ge 80) { break }
               $e = $l -replace '%', '%25' -replace "`r", '' -replace "`n", ''
               Write-Output "::error::fmt: $e"
@@ -62,8 +67,13 @@ jobs:
           $out = cargo check --all-targets --all-features --offline 2>&1 | Out-String
           Write-Output $out
           if ($LASTEXITCODE -ne 0) {
+            $lines = $out -split "`n"
+            $start = 0
+            for ($i = 0; $i -lt $lines.Count; $i++) {
+              if ($lines[$i] -match '^error') { $start = $i; break }
+            }
             $n = 0
-            foreach ($l in ($out -split "`n")) {
+            foreach ($l in ($lines[$start..($lines.Count-1)])) {
               if ($n -ge 80) { break }
               $e = $l -replace '%', '%25' -replace "`r", '' -replace "`n", ''
               Write-Output "::error::check: $e"
@@ -78,8 +88,13 @@ jobs:
           $out = cargo clippy --all-targets --all-features --offline -- -D warnings 2>&1 | Out-String
           Write-Output $out
           if ($LASTEXITCODE -ne 0) {
+            $lines = $out -split "`n"
+            $start = 0
+            for ($i = 0; $i -lt $lines.Count; $i++) {
+              if ($lines[$i] -match '^error') { $start = $i; break }
+            }
             $n = 0
-            foreach ($l in ($out -split "`n")) {
+            foreach ($l in ($lines[$start..($lines.Count-1)])) {
               if ($n -ge 80) { break }
               $e = $l -replace '%', '%25' -replace "`r", '' -replace "`n", ''
               Write-Output "::error::clippy: $e"
