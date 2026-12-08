@@ -1,0 +1,4 @@
+# Pinned toolchain: TinyASR (edition 2024) needs >= 1.87; CI uses the same.
+[toolchain]
+channel = "1.97.0"
+components = ["rustfmt", "clippy"]

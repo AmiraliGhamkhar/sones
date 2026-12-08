@@ -1,0 +1,29 @@
+# Vendored by scripts/vendor_deps.py — do not edit by hand.
+[package]
+name = "tracing-subscriber"
+version = "0.3.23"
+edition = "2018"
+rust-version = "1.65.0"
+license = "MIT"
+description = "Utilities for implementing and composing `tracing` subscribers.\n"
+
+[features]
+default = ["fmt", "ansi", "std"]
+alloc = []
+std = ["alloc", "tracing-core/std"]
+env-filter = ["std", "thread_local"]
+fmt = ["registry", "std"]
+ansi = ["fmt", "nu-ansi-term"]
+registry = ["sharded-slab", "thread_local", "std"]
+json = []
+valuable = ["tracing-core/valuable"]
+local-time = []
+nu-ansi-term = []
+regex = []
+
+[dependencies]
+tracing-core = { version = "0.1.35", default-features = false }
+sharded-slab = { version = "0.1.4", optional = true }
+thread_local = { version = "1.1.4", optional = true }
+
+[target."cfg(tracing_unstable)".dependencies]

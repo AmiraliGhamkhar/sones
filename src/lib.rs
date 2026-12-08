@@ -1,0 +1,31 @@
+//! Sones — offline Persian/English medical dictation for Windows.
+//!
+//! Module boundaries (one owner per concern):
+//!
+//! - [`app`] — startup, wiring, main loop and graceful shutdown.
+//! - [`audio`] — capture specification and the audio-source boundary.
+//! - [`asr`] — speech-recognition engine boundary (TinyASR adapter + null engine).
+//! - [`session`] — dictation session state machine and event routing.
+//! - [`processing`] — deterministic text pipeline (normalize → terminology → …).
+//! - [`windows`] — native Windows entry glue (console control handling).
+//! - [`ui`] — UI boundary (overlay/control window in Phase 2+).
+//! - [`license`] — third-party license inventory and distribution notices.
+//! - [`config`] — TOML configuration loading and validation.
+//! - [`diagnostics`] — structured logging (tracing) and build information.
+//! - [`error`] — centralized error types for the whole crate.
+
+#![deny(missing_docs)]
+
+pub mod app;
+pub mod asr;
+pub mod audio;
+pub mod config;
+pub mod diagnostics;
+pub mod error;
+pub mod license;
+pub mod processing;
+pub mod session;
+pub mod ui;
+pub mod windows;
+
+pub use error::{Error, Result};

@@ -1,0 +1,76 @@
+[package]
+name = "sones"
+version = "0.1.0"
+edition = "2024"
+# Minimum follows the verified TinyASR requirement (upstream issue #7:
+# `is_multiple_of`, stable since 1.87).
+rust-version = "1.87"
+description = "Offline Persian/English medical dictation for Windows (native Rust)."
+publish = false
+
+[lib]
+name = "sones"
+path = "src/lib.rs"
+
+[[bin]]
+name = "sones"
+path = "src/main.rs"
+
+# ---------------------------------------------------------------------------
+# Dependencies — every one is pinned to an exact version and justified here.
+# Sources are vendored under third_party/ (crates.io is not reachable in the
+# build environment) and wired in via [patch.crates-io] below. The engine is a
+# path dependency for the same reason. See scripts/vendor_deps.py.
+# ---------------------------------------------------------------------------
+
+[dependencies]
+# Structured logging facade (event/span macros). Default features are off:
+# `attributes` (#[instrument]) would pull tracing-attributes -> syn 2, which
+# cannot coexist with the syn 3 needed by serde_derive/thiserror-impl under a
+# single [patch] entry. The macros used by this crate do not need it.
+tracing = { version = "=0.1.44", default-features = false, features = ["std"] }
+# Log formatting + stderr writer for tracing (the `fmt` subscriber).
+tracing-subscriber = { version = "=0.3.23", default-features = false, features = ["fmt", "std"] }
+# Deserialize/serialize the TOML configuration into typed structs.
+serde = { version = "=1.0.229", features = ["derive"] }
+# TOML configuration loading (config/default.toml + user config).
+toml = "=1.2.3"
+# Centralized error types (src/error.rs).
+thiserror = "=2.0.21"
+# ASR engine: offline Zipformer2/RNN-T streaming recognition (TinyASR,
+# vendored at commit 8ca4715e57fce38e7e48a3fc2558776dd29b1d53).
+# NOTE: GPL-3.0-or-later — see src/license/mod.rs before distributing.
+tinyasr = { path = "third_party/tinyasr" }
+
+[patch.crates-io]
+# Vendored sources (scripts/vendor_deps.py). Path deps carry no registry
+# checksums, so Cargo.lock is fully reproducible and builds work offline.
+tracing = { path = "third_party/tracing" }
+tracing-core = { path = "third_party/tracing-core" }
+tracing-subscriber = { path = "third_party/tracing-subscriber" }
+pin-project-lite = { path = "third_party/pin-project-lite" }
+sharded-slab = { path = "third_party/sharded-slab" }
+lazy_static = { path = "third_party/lazy_static" }
+once_cell = { path = "third_party/once_cell" }
+thread_local = { path = "third_party/thread_local" }
+cfg-if = { path = "third_party/cfg-if" }
+serde = { path = "third_party/serde" }
+serde_core = { path = "third_party/serde_core" }
+serde_derive = { path = "third_party/serde_derive" }
+toml = { path = "third_party/toml" }
+toml_parser = { path = "third_party/toml_parser" }
+toml_writer = { path = "third_party/toml_writer" }
+toml_datetime = { path = "third_party/toml_datetime" }
+serde_spanned = { path = "third_party/serde_spanned" }
+winnow = { path = "third_party/winnow" }
+thiserror = { path = "third_party/thiserror" }
+thiserror-impl = { path = "third_party/thiserror-impl" }
+syn = { path = "third_party/syn" }
+quote = { path = "third_party/quote" }
+proc-macro2 = { path = "third_party/proc-macro2" }
+unicode-ident = { path = "third_party/unicode-ident" }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "debuginfo"

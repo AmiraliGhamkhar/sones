@@ -1,0 +1,14 @@
+# Vendored by scripts/vendor_deps.py — do not edit by hand.
+[package]
+name = "thread_local"
+version = "1.1.10"
+edition = "2021"
+rust-version = "1.63"
+license = "MIT OR Apache-2.0"
+description = "Per-object thread-local storage"
+
+[features]
+nightly = []
+
+[dependencies]
+cfg-if = "1.0.0"

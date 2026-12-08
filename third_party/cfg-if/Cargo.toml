@@ -1,0 +1,13 @@
+# Vendored by scripts/vendor_deps.py — do not edit by hand.
+[package]
+name = "cfg-if"
+version = "1.0.5"
+edition = "2018"
+rust-version = "1.32"
+license = "MIT OR Apache-2.0"
+description = "A macro to ergonomically define an item depending on a large number of #[cfg]\nparameters. Structured like an if-else chain, the first matching branch is the\nitem that gets emitted.\n"
+
+[features]
+rustc-dep-of-std = []
+
+[dependencies]

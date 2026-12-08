@@ -1,0 +1,45 @@
+# Sones default configuration (also embedded in the binary and used when no
+# user configuration file exists). Copy to your config directory and edit:
+#   Windows: %APPDATA%\Sones\config.toml
+#   Linux:   $XDG_CONFIG_HOME/sones/config.toml (~/.config/sones/config.toml)
+# A user file replaces values field-by-field; omitted fields keep these
+# defaults.
+
+[app]
+# Human-readable application name (window titles, log prefix).
+name = "sones"
+# Recognition language slot of the en-fa model: "en" or "fa".
+language = "fa"
+
+[log]
+# off | error | warn | info | debug | trace
+level = "info"
+
+[audio]
+# Capture device; "default" selects the system default input.
+device = "default"
+# Capture block size in milliseconds (audio thread granularity).
+block_ms = 80
+
+[asr]
+# "tinyasr" (real engine) or "null" (dry run, no recognition).
+engine = "tinyasr"
+# Uncompressed TinyASR model (the library loads .tzf, not .tzf.gz).
+model = "models/en-fa.tzf"
+# Silero VAD (v5 or v6) ONNX file.
+vad = "models/silero_vad.onnx"
+# Optional tinypar paragraph/line-break model (.tpar); empty disables it.
+para = ""
+# Beam width of the full-context pass (1 = greedy).
+beam = 4
+# Worker threads for the engine (1 = calling thread only).
+threads = 2
+
+[session]
+# Silence that ends a sentence, in milliseconds. The en-fa model ships no
+# end-of-turn head, so TinyASR finalizes after 1.6 s of silence.
+finalize_silence_ms = 1600
+
+[ui]
+# Show the floating overlay (Phase 2+; reserved).
+overlay = true
