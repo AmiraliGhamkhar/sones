@@ -46,6 +46,11 @@ impl InjectionPlatform for Win32Platform {
         focus::query_current()
     }
 
+    fn window_alive(&mut self, window: crate::injection::WindowId) -> bool {
+        use windows::Win32::UI::WindowsAndMessaging::IsWindow;
+        unsafe { IsWindow(Some(focus::id_hwnd(window))) }.as_bool()
+    }
+
     fn send_unicode(&mut self, events: &[UnicodeEvent]) -> Result<usize, RefuseReason> {
         sendinput::send_unicode_events(events)
     }

@@ -139,6 +139,10 @@ pub trait InjectionPlatform {
     /// Snapshot the current focus state for revalidation (requirement 6).
     fn query_focus(&mut self) -> Result<CurrentFocus, RefuseReason>;
 
+    /// Whether a captured window handle is still alive (requirement 6:
+    /// destroyed-HWND detection).
+    fn window_alive(&mut self, window: crate::injection::WindowId) -> bool;
+
     /// Deliver Unicode events (`KEYEVENTF_UNICODE`); the returned count is
     /// the number of complete UTF-16 units delivered (requirement 9).
     fn send_unicode(&mut self, events: &[UnicodeEvent]) -> Result<usize, RefuseReason>;
@@ -227,7 +231,16 @@ impl<P: InjectionPlatform> Injector<P> {
 
     /// Revalidate the captured target against the live focus state and its
     /// support class (requirements 6, 8, 15).
+    ///
+    /// Target liveness is checked first: when the captured control was
+    /// destroyed (even if the parent window survives and holds focus now),
+    /// the refusal is [`RefuseReason::TargetDestroyed`], not a focus change.
     pub fn revalidate_now(&mut self, target: &FocusTarget) -> Result<(), RefuseReason> {
+        if !self.platform.window_alive(target.focus)
+            || !self.platform.window_alive(target.foreground)
+        {
+            return Err(RefuseReason::TargetDestroyed);
+        }
         let now = self.platform.query_focus()?;
         revalidate(target, &now)?;
         classify_target(&now, &self.config.extra_target_classes)

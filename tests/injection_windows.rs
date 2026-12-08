@@ -651,15 +651,19 @@ fn floating_overlay_never_steals_focus() {
         let _ = ShowWindow(tool, SW_SHOWNOACTIVATE);
     }
     pump(150);
-    assert_eq!(
-        unsafe { GetForegroundWindow() },
-        harness.main,
-        "the no-activate overlay must never steal focus"
+    let fg = unsafe { GetForegroundWindow() };
+    let focus = unsafe { GetFocus() };
+    assert!(
+        fg == harness.main,
+        "the no-activate overlay must never steal focus (foreground now {:?}, want {:?})",
+        fg.0,
+        harness.main.0
     );
-    assert_eq!(
-        unsafe { GetFocus() },
-        harness.edit,
-        "the target edit must keep keyboard focus"
+    assert!(
+        focus == harness.edit,
+        "the target edit must keep keyboard focus (focus now {:?}, want {:?})",
+        focus.0,
+        harness.edit.0
     );
     unsafe {
         let _ = DestroyWindow(tool);

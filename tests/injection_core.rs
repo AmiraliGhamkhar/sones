@@ -26,6 +26,8 @@ use sones::injection::{
 struct MockPlatform {
     /// What capture/query return.
     focus_now: Result<CurrentFocus, RefuseReason>,
+    /// Whether captured window handles still exist.
+    target_alive: bool,
     /// Units SendInput reports as delivered.
     send_units: usize,
     /// Forced SendInput error.
@@ -56,6 +58,7 @@ impl MockPlatform {
     fn new(focus_now: Result<CurrentFocus, RefuseReason>) -> Self {
         Self {
             focus_now,
+            target_alive: true,
             send_units: usize::MAX,
             send_err: None,
             sent: Vec::new(),
@@ -97,6 +100,10 @@ impl InjectionPlatform for MockPlatform {
 
     fn query_focus(&mut self) -> Result<CurrentFocus, RefuseReason> {
         self.focus_now.clone()
+    }
+
+    fn window_alive(&mut self, _window: WindowId) -> bool {
+        self.target_alive
     }
 
     fn send_unicode(&mut self, events: &[UnicodeEvent]) -> Result<usize, RefuseReason> {
@@ -394,7 +401,8 @@ fn destroyed_target_hwnd_is_refused_and_recovered() {
     let captured = edit_current(1, 2);
     let target = target_of(&captured);
     let now = make_current(1, 2, "Edit", false, false, 0); // focus_alive = false
-    let mock = MockPlatform::new(Ok(now));
+    let mut mock = MockPlatform::new(Ok(now));
+    mock.target_alive = false; // the captured HWND is gone
     let mut inj = injector(mock, default_config());
     let report = inj.commit(&target, "final transcript");
     assert_eq!(report.failure, Some(RefuseReason::TargetDestroyed));
@@ -901,7 +909,11 @@ fn acceptance_no_silent_insertion_or_discard() {
             "focus changed",
         ),
         (
-            MockPlatform::new(Ok(make_current(1, 2, "Edit", false, false, 0))),
+            {
+                let mut m = MockPlatform::new(Ok(make_current(1, 2, "Edit", false, false, 0)));
+                m.target_alive = false;
+                m
+            },
             make_target(1, 2, 42, "Edit", 0),
             "destroyed",
         ),
