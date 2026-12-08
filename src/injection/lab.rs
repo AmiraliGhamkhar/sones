@@ -128,10 +128,10 @@ unsafe extern "system" fn lab_wnd_proc(
     lparam: LPARAM,
 ) -> LRESULT {
     if msg == WM_DESTROY {
-        PostQuitMessage(0);
+        unsafe { PostQuitMessage(0) };
         return LRESULT(0);
     }
-    DefWindowProcW(hwnd, msg, wparam, lparam)
+    unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
 }
 
 #[allow(clippy::too_many_arguments)]
