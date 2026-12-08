@@ -140,9 +140,10 @@ jobs:
             "### cargo test FAILED" | Out-File -Append $env:GITHUB_STEP_SUMMARY
             Select-String -Path test-output.txt -Pattern 'FAILED|failures:|panicked|assertion|left:|right:|^error' |
               Select-Object -First 60 | ForEach-Object { $_.Line } | Out-File -Append $env:GITHUB_STEP_SUMMARY
-            $fail = Select-String -Path test-output.txt -Pattern '\.\.\. FAILED|panicked at|assertion .* failed|^\s+left:|^\s+right:|note: run with'
+            $fail = Select-String -Path test-output.txt -Pattern '\.\.\. FAILED|panicked at|assertion .* failed|^\s+left:|^\s+right:' -Context 0,1
             foreach ($m in ($fail | Select-Object -Last 10)) {
-              $e = $m.Line -replace '%', '%25' -replace "`r", '' -replace "`n", ''
+              $msg = (@($m.Line) + @($m.Context.PostContext)) -join ' | '
+              $e = $msg -replace '%', '%25' -replace "`r", '' -replace "`n", ''
               Write-Output "::error::test: $e"
             }
           }
@@ -157,9 +158,10 @@ jobs:
             "### cargo test (all features) FAILED" | Out-File -Append $env:GITHUB_STEP_SUMMARY
             Select-String -Path test-output-all.txt -Pattern 'FAILED|failures:|panicked|assertion|left:|right:|^error' |
               Select-Object -First 60 | ForEach-Object { $_.Line } | Out-File -Append $env:GITHUB_STEP_SUMMARY
-            $fail = Select-String -Path test-output-all.txt -Pattern '\.\.\. FAILED|panicked at|assertion .* failed|^\s+left:|^\s+right:|note: run with'
+            $fail = Select-String -Path test-output-all.txt -Pattern '\.\.\. FAILED|panicked at|assertion .* failed|^\s+left:|^\s+right:' -Context 0,1
             foreach ($m in ($fail | Select-Object -Last 10)) {
-              $e = $m.Line -replace '%', '%25' -replace "`r", '' -replace "`n", ''
+              $msg = (@($m.Line) + @($m.Context.PostContext)) -join ' | '
+              $e = $msg -replace '%', '%25' -replace "`r", '' -replace "`n", ''
               Write-Output "::error::test: $e"
             }
           }

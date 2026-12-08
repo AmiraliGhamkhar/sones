@@ -30,12 +30,11 @@ use windows::Win32::UI::Input::KeyboardAndMouse::SetFocus;
 use windows::Win32::UI::WindowsAndMessaging::{
     CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW,
     ES_AUTOVSCROLL, ES_MULTILINE, GetMessageW, HMENU, LoadCursorW, MSG, PM_REMOVE, PeekMessageW,
-    PostQuitMessage, RegisterClassW, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-    SWP_SHOWWINDOW, SendMessageW, SetTimer, SetWindowPos, SetWindowTextW, ShowWindow,
-    TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WM_COMMAND, WM_DESTROY, WM_GETTEXT,
-    WM_GETTEXTLENGTH, WM_TIMER, WNDCLASSW, WNDPROC, WS_BORDER, WS_CHILD, WS_EX_CLIENTEDGE,
-    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_TABSTOP,
-    WS_VISIBLE, WS_VSCROLL,
+    PostQuitMessage, RegisterClassW, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW,
+    SendMessageW, SetTimer, SetWindowPos, SetWindowTextW, TranslateMessage, WINDOW_EX_STYLE,
+    WINDOW_STYLE, WM_COMMAND, WM_DESTROY, WM_GETTEXT, WM_GETTEXTLENGTH, WM_TIMER, WNDCLASSW,
+    WNDPROC, WS_BORDER, WS_CHILD, WS_EX_CLIENTEDGE, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
+    WS_EX_TOPMOST, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_TABSTOP, WS_VISIBLE, WS_VSCROLL,
 };
 
 use crate::injection::FocusTarget;
@@ -290,7 +289,8 @@ impl Lab {
                     self.windows.status_edit,
                     "capture: ok (overlay shown after capture)\n",
                 );
-                // Requirement 1/3: the overlay appears only after capture.
+                // Requirement 1/3: the overlay appears only after capture,
+                // shown exclusively via SetWindowPos(SWP_NOACTIVATE).
                 unsafe {
                     let _ = SetWindowPos(
                         self.windows.tool,
@@ -301,7 +301,6 @@ impl Lab {
                         0,
                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW,
                     );
-                    let _ = ShowWindow(self.windows.tool, SW_SHOWNOACTIVATE);
                 }
             }
             Err(reason) => {
@@ -601,7 +600,7 @@ fn lab_main() -> Result<(), String> {
 
     // Floating tool window: no-activate, tool, topmost. Created HIDDEN and
     // shown only after the first capture (requirement 1), and only ever
-    // positioned/shown with SWP_NOACTIVATE / SW_SHOWNOACTIVATE (requirement 5).
+    // positioned/shown only via SetWindowPos(SWP_NOACTIVATE) (requirement 5).
     let tool_w = wide("injection lab status (no-activate overlay)");
     let tool = unsafe {
         CreateWindowExW(
