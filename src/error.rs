@@ -115,8 +115,15 @@ pub enum AsrError {
         reason: String,
     },
     /// The requested language is not provided by the loaded model.
-    #[error("language `{0}` is not supported by the loaded model")]
-    UnsupportedLanguage(String),
+    #[error(
+        "language `{requested}` is not supported by the loaded model (it provides: {available})"
+    )]
+    UnsupportedLanguage {
+        /// Language code that was requested.
+        requested: String,
+        /// Codes actually provided by the model file.
+        available: String,
+    },
     /// The engine was used after `finish`, or before any input.
     #[error("engine is not in a usable state for this call")]
     BadState,

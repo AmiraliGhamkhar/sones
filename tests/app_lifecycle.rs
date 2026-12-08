@@ -41,9 +41,11 @@ fn full_session_flushes_on_stop() {
 fn shutdown_is_graceful_after_os_signal_flag() {
     // The OS-flag path (Ctrl+C -> windows::os_shutdown_requested) is unit
     // tested in the windows module; here we verify the public configuration
-    // boundary fails fast before any run starts.
+    // boundary fails fast before any run starts. (Language codes are
+    // verified against the model at engine load; malformed specs fail
+    // here.)
     let mut config = test_config();
-    config.app.language = "de".into();
+    config.app.language = "de!fr".into();
     let err = config.validate().unwrap_err();
     assert!(err.to_string().contains("app.language"), "got: {err}");
 }

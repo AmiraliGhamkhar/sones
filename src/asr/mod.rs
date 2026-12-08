@@ -5,8 +5,13 @@
 //! freezes everything. [`NullEngine`] implements the same contract without
 //! recognition so session/app logic can run (and be tested) without models.
 
+pub mod model_assets;
 pub mod tiny;
+pub mod transcript;
 
+pub use transcript::Transcript;
+
+use crate::config::Config;
 use crate::error::AsrError;
 
 /// A recognized word with punctuation and word-level timings.
@@ -52,7 +57,8 @@ pub enum AsrEvent {
 /// Settings for constructing an engine session.
 #[derive(Debug, Clone)]
 pub struct EngineConfig {
-    /// Language slot to recognize in ("en" or "fa" for the en-fa model).
+    /// Language slot to recognize in: one code ("fa"), several ("fa,en"),
+    /// or "auto"/"" for every language the model provides.
     pub language: String,
     /// Beam width of the full-context pass (1 = greedy).
     pub beam: usize,
@@ -64,6 +70,27 @@ pub struct EngineConfig {
     pub vad: std::path::PathBuf,
     /// Optional tinypar model (`.tpar`); empty path disables it.
     pub para: std::path::PathBuf,
+    /// Save CPU in live sessions (TinyASR `Options::low_cpu`).
+    pub low_cpu: bool,
+    /// Expected decode real-time factor used to pace re-decodes
+    /// (TinyASR `Options::decode_rtf`).
+    pub decode_rtf: f32,
+}
+
+impl EngineConfig {
+    /// Engine settings from the application configuration.
+    pub fn from_config(config: &Config) -> EngineConfig {
+        EngineConfig {
+            language: config.app.language.clone(),
+            beam: config.asr.beam,
+            threads: config.asr.threads,
+            model: config.asr.model.clone(),
+            vad: config.asr.vad.clone(),
+            para: config.asr.para.clone(),
+            low_cpu: config.asr.low_cpu,
+            decode_rtf: config.asr.decode_rtf,
+        }
+    }
 }
 
 /// Streaming speech-recognition engine.

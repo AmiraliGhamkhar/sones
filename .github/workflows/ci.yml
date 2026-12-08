@@ -45,6 +45,20 @@ jobs:
       - name: cargo clippy (all targets, all features)
         run: cargo clippy --all-targets --all-features --offline -- -D warnings
 
+      # Runtime ASR assets from the pinned tinyasr revision (build-time
+      # provisioning; the application itself never downloads anything).
+      - name: Provision ASR models (pinned rev)
+        shell: pwsh
+        run: |
+          $pin = "8ca4715e57fce38e7e48a3fc2558776dd29b1d53"
+          New-Item -ItemType Directory -Force models | Out-Null
+          foreach ($m in @("en-fa.tzf", "silero_vad.onnx", "tinypar.tpar")) {
+            curl.exe -sL -o "$m.gz" "https://raw.githubusercontent.com/dkaraush/tinyasr/$pin/models/$m.gz"
+            python -c "import gzip,sys; open('models/$m','wb').write(gzip.open('$m.gz','rb').read())"
+            Remove-Item "$m.gz"
+          }
+          Get-ChildItem models
+
       - name: cargo test
         run: cargo test --offline
 
@@ -59,3 +73,13 @@ jobs:
           target\release\sones.exe --version
           target\release\sones.exe --licenses
           target\release\sones.exe --devices
+
+      # Acceptance: the real Windows build loads the bundled models and
+      # transcribes a local recording with no network access.
+      - name: ASR smoke — transcribe a local recording offline
+        shell: pwsh
+        run: |
+          target\release\sones.exe --transcribe tests\data\jfk.wav 1> transcript.txt 2> stats.txt
+          Get-Content transcript.txt
+          Get-Content stats.txt
+          if (-not (Select-String -Path transcript.txt -Pattern "country" -Quiet)) { throw "transcript missing expected words" }

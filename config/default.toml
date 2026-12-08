@@ -41,6 +41,12 @@ para = ""
 beam = 4
 # Worker threads for the engine (1 = calling thread only).
 threads = 2
+# Save CPU in live sessions on low/mid-range devices (TinyASR low-CPU
+# mode: cheaper end-of-turn checks and spaced-out re-decodes).
+low_cpu = false
+# Expected decode real-time factor used to pace re-decodes (0.1 = decode
+# at ~1/10 of real time).
+decode_rtf = 0.1
 
 [session]
 # Silence that ends a sentence, in milliseconds. The en-fa model ships no
