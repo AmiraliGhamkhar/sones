@@ -24,7 +24,9 @@
 
 use tinyasr::{Event, Models, Options, Session};
 
-use super::model_assets::{ModelKind, engine_rejection, read_model_file};
+use super::model_assets::{
+    ModelCapabilities, ModelKind, detect_capabilities, engine_rejection, read_model_file,
+};
 use super::{AsrEngine, AsrEvent, EngineConfig, Word};
 use crate::error::AsrError;
 
@@ -36,6 +38,7 @@ use crate::error::AsrError;
 pub struct AsrModels {
     inner: &'static Models,
     languages: Vec<String>,
+    capabilities: ModelCapabilities,
 }
 
 impl std::fmt::Debug for AsrModels {
@@ -70,11 +73,19 @@ impl AsrModels {
         // count); 1 = calling thread only, the tinyasr default.
         models.set_threads(cfg.threads.max(1));
         let languages: Vec<String> = models.langs().iter().map(|s| (*s).to_string()).collect();
+        let capabilities = detect_capabilities(&asr);
         Ok(AsrModels {
             // Leaked so every session can borrow it as 'static (module docs).
             inner: Box::leak(Box::new(models)),
             languages,
+            capabilities,
         })
+    }
+
+    /// Verified capabilities of the loaded recognizer (detected from the
+    /// model file's own tensor names).
+    pub fn capabilities(&self) -> ModelCapabilities {
+        self.capabilities
     }
 
     /// Language codes **inside the model file** (its own codes — the file

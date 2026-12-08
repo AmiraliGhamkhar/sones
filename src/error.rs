@@ -127,6 +127,9 @@ pub enum AsrError {
     /// The engine was used after `finish`, or before any input.
     #[error("engine is not in a usable state for this call")]
     BadState,
+    /// The engine failed at run time (mid-session push/finish failure).
+    #[error("engine runtime error: {0}")]
+    Runtime(String),
 }
 
 /// Session lifecycle failures.
@@ -143,4 +146,9 @@ pub enum SessionError {
     /// The engine failed mid-session.
     #[error(transparent)]
     Asr(#[from] AsrError),
+    /// The session worker failed (engine error); the state machine is in
+    /// [`FatalError`](crate::dictation::DictationState::FatalError) and
+    /// the session must be restarted.
+    #[error("session worker failed: {0}")]
+    WorkerFailed(String),
 }

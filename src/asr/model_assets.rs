@@ -125,6 +125,28 @@ pub struct ModelPaths {
     pub paragraph: Option<PathBuf>,
 }
 
+/// Verified capabilities of a recognizer model file.
+///
+/// tinyasr does not expose these, so they are detected from the model's
+/// own tensor names (the parser looks up exactly these prefixes, e.g.
+/// `eou_head.e.0.weight`): the capability flags are honest observations
+/// of the asset, not assumptions from its file name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ModelCapabilities {
+    /// The model has an end-of-turn head (`eou_head.*` tensors, v5.6+):
+    /// TinyASR emits [`crate::asr::AsrEvent::EndOfTurn`] signals and can
+    /// end sentences at speaker-finish probabilities. Without it, a
+    /// sentence ends only after the library's internal silence gap.
+    pub eou_head: bool,
+}
+
+/// Detect capabilities from recognizer model bytes (already validated).
+pub fn detect_capabilities(recognizer_bytes: &[u8]) -> ModelCapabilities {
+    ModelCapabilities {
+        eou_head: recognizer_bytes.windows(8).any(|w| w == b"eou_head"),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -218,5 +240,19 @@ mod tests {
         .map(|_| ())
         .unwrap_err();
         assert!(matches!(err, AsrError::ModelInvalid { .. }), "{err:?}");
+    }
+}
+
+#[cfg(test)]
+mod capability_tests {
+    use super::*;
+
+    #[test]
+    fn eou_head_marker_is_detected_from_tensor_names() {
+        let mut with = b"header".to_vec();
+        with.extend_from_slice(b"eou_head.e.0.weight");
+        assert!(detect_capabilities(&with).eou_head);
+        let without = b"header lang.0.weight decoder.other";
+        assert!(!detect_capabilities(without).eou_head);
     }
 }

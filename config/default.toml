@@ -49,9 +49,32 @@ low_cpu = false
 decode_rtf = 0.1
 
 [session]
-# Silence that ends a sentence, in milliseconds. The en-fa model ships no
-# end-of-turn head, so TinyASR finalizes after 1.6 s of silence.
-finalize_silence_ms = 1600
+# Endpointing: how the session controller reacts to end-of-utterance
+# signals (TinyASR's Eou event, or the silence fallback below).
+#   "record"    - keep them as diagnostics only
+#   "signal"    - also surface a session-level utterance-boundary signal
+#   "auto-stop" - end the dictation when Eou reports P(finished) >= eou_min_p
+# Eou is an endpointing SIGNAL, never a guarantee that every utterance is
+# complete; committed text is whatever the engine finalized.
+eou_policy = "signal"
+# For "auto-stop": minimum P(finished) that ends the dictation.
+eou_min_p = 0.8
+# Silence fallback in milliseconds. Applied ONLY when the loaded model
+# has no end-of-turn head (auto-detected from the model's tensor names;
+# verified absent in en-fa.tzf) or when force_silence_fallback = true.
+# 1600 ms is not arbitrary: it is TinyASR's sentence-finalization
+# silence for models without an end-of-turn head (verified by
+# measurement in Phase 3 runs).
+silence_fallback_ms = 1600
+# Apply the silence fallback even when the model has an end-of-turn head.
+force_silence_fallback = false
+# What Stop does with queued-but-unprocessed audio: "drain" feeds it to
+# the engine during Finalizing, "discard" drops it (counted in the
+# shutdown report). The engine is finalized gracefully either way.
+shutdown = "drain"
+# Bounded transcript/recovery buffer: committed words beyond this limit
+# drop the oldest; truncation is flagged in session status.
+transcript_max_words = 10000
 
 [ui]
 # Show the floating overlay (Phase 2+; reserved).

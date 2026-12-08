@@ -96,8 +96,22 @@ pub struct AsrConfig {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct SessionConfig {
-    /// Silence (ms) that finalizes a sentence; en-fa has no end-of-turn head.
-    pub finalize_silence_ms: u64,
+    /// Endpointing reaction to end-of-utterance signals (engine `Eou` or
+    /// the silence fallback): "record", "signal" or "auto-stop".
+    pub eou_policy: String,
+    /// For "auto-stop": minimum P(finished) that ends the dictation.
+    pub eou_min_p: f32,
+    /// Silence fallback in ms (used only when the model has no end-of-turn
+    /// head, or `force_silence_fallback` is set).
+    pub silence_fallback_ms: u64,
+    /// Apply the silence fallback even when the model has an EOU head.
+    pub force_silence_fallback: bool,
+    /// What Stop does with queued-but-unprocessed audio: "drain" or
+    /// "discard" (counted in the shutdown report).
+    pub shutdown: crate::audio::ShutdownPolicy,
+    /// Bounded transcript buffer: committed words beyond this limit drop
+    /// the oldest (flagged in session status).
+    pub transcript_max_words: usize,
 }
 
 /// `[ui]` — UI behavior.
@@ -171,7 +185,12 @@ impl Default for AsrConfig {
 impl Default for SessionConfig {
     fn default() -> Self {
         Self {
-            finalize_silence_ms: 1600,
+            eou_policy: "signal".into(),
+            eou_min_p: 0.8,
+            silence_fallback_ms: 1600,
+            force_silence_fallback: false,
+            shutdown: crate::audio::ShutdownPolicy::Drain,
+            transcript_max_words: 10_000,
         }
     }
 }
@@ -290,10 +309,28 @@ impl Config {
         if !(0.01..=2.0).contains(&self.asr.decode_rtf) {
             return Err(invalid("asr.decode_rtf", "must be between 0.01 and 2.0"));
         }
-        if self.session.finalize_silence_ms < 200 || self.session.finalize_silence_ms > 10_000 {
+        match self.session.eou_policy.as_str() {
+            "record" | "signal" | "auto-stop" => {}
+            other => {
+                return Err(invalid(
+                    "session.eou_policy",
+                    &format!("must be record|signal|auto-stop, got \"{other}\""),
+                ));
+            }
+        }
+        if !(0.0..=1.0).contains(&self.session.eou_min_p) {
+            return Err(invalid("session.eou_min_p", "must be between 0.0 and 1.0"));
+        }
+        if self.session.silence_fallback_ms < 200 || self.session.silence_fallback_ms > 10_000 {
             return Err(invalid(
-                "session.finalize_silence_ms",
+                "session.silence_fallback_ms",
                 "must be between 200 and 10000",
+            ));
+        }
+        if !(100..=1_000_000).contains(&self.session.transcript_max_words) {
+            return Err(invalid(
+                "session.transcript_max_words",
+                "must be between 100 and 1000000",
             ));
         }
         if self.asr.engine == "tinyasr" && self.asr.model.as_os_str().is_empty() {

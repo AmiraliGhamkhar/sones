@@ -23,19 +23,51 @@
 use super::{AsrEvent, Word};
 
 /// Assembled transcript of one dictation session.
-#[derive(Debug, Clone, Default, PartialEq)]
+///
+/// The buffer is **bounded**: committed words beyond the configured limit
+/// drop the oldest and the truncation is counted and flagged (a bounded
+/// transcript/recovery buffer — see [`Transcript::truncated_words`]).
+#[derive(Debug, Clone, PartialEq)]
 pub struct Transcript {
     committed: Vec<Word>,
     provisional: Vec<Word>,
     language: Option<String>,
     end_of_turns: Vec<(f32, f32)>,
     finished: bool,
+    max_words: usize,
+    truncated_words: usize,
+}
+
+impl Default for Transcript {
+    fn default() -> Self {
+        Self::with_max_words(10_000)
+    }
 }
 
 impl Transcript {
-    /// Empty transcript.
+    /// Empty transcript with the default bound (10 000 committed words).
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Empty transcript with an explicit committed-word bound.
+    pub fn with_max_words(max_words: usize) -> Self {
+        Self {
+            max_words: max_words.max(1),
+            ..Self::default_fields()
+        }
+    }
+
+    fn default_fields() -> Self {
+        Self {
+            committed: Vec::new(),
+            provisional: Vec::new(),
+            language: None,
+            end_of_turns: Vec::new(),
+            finished: false,
+            max_words: 10_000,
+            truncated_words: 0,
+        }
     }
 
     /// Apply one engine event.
@@ -44,17 +76,21 @@ impl Transcript {
             AsrEvent::Committed(words) => {
                 // The partial of the open sentence may still show words
                 // that just became final; drop the leading overlap so the
-                // layers never double-print.
-                let n = words.len();
-                if self.provisional.len() >= n && self.provisional[..n] == words[..] {
+                // layers never double-print. The commit may extend past
+                // the last partial (or be shorter) — trim the longest
+                // common prefix.
+                let n = words.len().min(self.provisional.len());
+                if self.provisional[..n] == words[..n] {
                     self.provisional.drain(..n);
                 }
-                self.committed.extend(words);
+                self.push_finals(words);
             }
             AsrEvent::Replaced(words) => {
-                // Whole-session rewrite: replaces ALL committed words.
-                self.committed = words;
+                // TinyASR semantics: Replace rewrites ALL committed words
+                // of the session.
+                self.committed.clear();
                 self.provisional.clear();
+                self.push_finals(words);
             }
             AsrEvent::Partial { open, tail } => {
                 self.provisional = open;
@@ -62,6 +98,28 @@ impl Transcript {
             }
             AsrEvent::Language(code) => self.language = Some(code),
             AsrEvent::EndOfTurn { at, p } => self.end_of_turns.push((at, p)),
+        }
+    }
+
+    /// Append final words with duplicate protection: a word whose exact
+    /// span and text (start, end, text) is already committed is dropped,
+    /// so replayed segments never duplicate. Words with equal text but
+    /// different spans are preserved ("very very"). Order and timestamps
+    /// of kept words are untouched.
+    fn push_finals(&mut self, words: Vec<Word>) {
+        for w in words {
+            let duplicate = self
+                .committed
+                .iter()
+                .any(|c| c.start == w.start && c.end == w.end && c.text == w.text);
+            if !duplicate {
+                self.committed.push(w);
+            }
+        }
+        if self.committed.len() > self.max_words {
+            let over = self.committed.len() - self.max_words;
+            self.committed.drain(..over);
+            self.truncated_words += over;
         }
     }
 
@@ -120,6 +178,16 @@ impl Transcript {
         self.finished
     }
 
+    /// Committed words dropped by the bounded buffer (0 = never truncated).
+    pub fn truncated_words(&self) -> usize {
+        self.truncated_words
+    }
+
+    /// The configured committed-word bound.
+    pub fn max_words(&self) -> usize {
+        self.max_words
+    }
+
     /// Seal after the engine's final events: provisional text is
     /// discarded, committed text is final. Idempotent.
     pub fn finish(&mut self) {
@@ -130,12 +198,13 @@ impl Transcript {
     /// Counts-only summary safe for logs (medical text never logged).
     pub fn summary(&self) -> String {
         format!(
-            "{} committed words ({} chars), {} provisional, lang {}, {} turn-ends, {}",
+            "{} committed words ({} chars), {} provisional, lang {}, {} turn-ends, {} truncated, {}",
             self.committed.len(),
             self.committed_text().chars().count(),
             self.provisional.len(),
             self.language.as_deref().unwrap_or("-"),
             self.end_of_turns.len(),
+            self.truncated_words,
             if self.finished { "final" } else { "live" }
         )
     }

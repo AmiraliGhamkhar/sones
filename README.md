@@ -12,6 +12,29 @@ text pipeline → Windows text injection (Phase 3) with a floating overlay.
 > injection remain unimplemented. The project is a dictation aid, not a
 > medical device.
 
+## Status
+
+**Phase 4 complete — dictation session orchestration.** `src/dictation`
+integrates capture + TinyASR into a reliable session controller: an
+explicit state machine (Idle → Starting → Listening → Finalizing →
+Stopped, plus RecoverableError/FatalError), clear ownership (the ASR
+worker thread owns the `!Send` engine session and the bounded
+transcript; the controller owns the bounded lock-free capture queue and
+joins the worker deterministically on stop), and endpointing that
+treats TinyASR's `Eou` as a *signal* — `record`/`signal`/`auto-stop`
+(`session.eou_policy`) — with a measured silence fallback (1600 ms =
+TinyASR's sentence-finalization silence) applied **only** for models
+without an end-of-turn head (auto-detected from the model's tensor
+names; verified absent in `en-fa.tzf`). `StopPolicy::Finalize` drains
+pending audio before the engine's graceful finish; `Discard` drops it
+with explicit counts in the shutdown report. Duplicate commit segments
+de-duplicate by (span, text); word order and timestamps are preserved;
+the transcript buffer is bounded with flagged truncation; status and
+errors are text-free and UI-independent. The **entire dictation
+lifecycle runs in automated tests with fake audio and deterministic ASR
+event fixtures** (`tests/dictation_lifecycle.rs`, 17 tests, no models
+required).
+
 ## Layout
 
 | Path | Purpose |
@@ -19,7 +42,8 @@ text pipeline → Windows text injection (Phase 3) with a floating overlay.
 | `src/app` | startup, wiring, main loop, graceful shutdown |
 | `src/audio` | capture subsystem: devices, format conversion, mono downmix, resampler, bounded queue, session lifecycle (`--features cpal` for the real host) |
 | `src/asr` | TinyASR integration: model assets + validation, one `AsrModels` per process, streaming session per dictation, transcript assembly |
-| `src/session` | dictation session state machine |
+| `src/dictation` | **Phase 4** session controller: explicit state machine, ASR worker thread, endpointing policies, bounded transcript, deterministic test fixtures |
+| `src/session` | legacy simple session (Phase 2; superseded by `src/dictation`) |
 | `src/processing` | deterministic text pipeline (stage boundary) |
 | `src/windows` | Win32 entry glue (console control handler) |
 | `src/ui` | UI boundary (egui overlay lands Phase 2) |
