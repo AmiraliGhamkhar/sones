@@ -110,7 +110,7 @@ fn register_class(
         hInstance: instance,
         hIcon: Default::default(),
         hCursor: cursor,
-        hbrBackground: HBRUSH(16usize as *mut core::ffi::c_void), // COLOR_WINDOW + 1
+        hbrBackground: HBRUSH(core::ptr::without_provenance_mut(16)), // COLOR_WINDOW + 1
         lpszMenuName: pcwstr(&[0]),
         lpszClassName: pcwstr(&class_name),
     };
@@ -161,7 +161,7 @@ fn child(
             w,
             h,
             Some(parent),
-            Some(HMENU(id as *mut core::ffi::c_void)),
+            Some(HMENU(core::ptr::without_provenance_mut(id))),
             Some(instance),
             None,
         )
@@ -498,8 +498,13 @@ fn lab_main() -> Result<(), String> {
     let instance_raw =
         unsafe { GetModuleHandleW(None) }.map_err(|e| format!("GetModuleHandleW: {e}"))?;
     let instance = HINSTANCE(instance_raw.0);
-    let cursor = unsafe { LoadCursorW(None, windows::core::PCWSTR(32512usize as *const u16)) }
-        .map_err(|e| format!("LoadCursorW: {e}"))?;
+    let cursor = unsafe {
+        LoadCursorW(
+            None,
+            windows::core::PCWSTR(core::ptr::without_provenance(32512)),
+        )
+    }
+    .map_err(|e| format!("LoadCursorW: {e}"))?;
 
     let class_main = register_class(instance, "sones_injection_lab", Some(lab_wnd_proc), cursor)?;
     let _class_tool = register_class(

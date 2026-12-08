@@ -95,9 +95,13 @@ impl Harness {
         static CLASS: std::sync::OnceLock<Result<Vec<u16>, String>> = std::sync::OnceLock::new();
         let class = match CLASS.get_or_init(|| {
             let class = wide("sones_injection_test");
-            let cursor =
-                unsafe { LoadCursorW(None, windows::core::PCWSTR(32512usize as *const u16)) }
-                    .map_err(|e| format!("LoadCursorW: {e}"))?;
+            let cursor = unsafe {
+                LoadCursorW(
+                    None,
+                    windows::core::PCWSTR(core::ptr::without_provenance(32512)),
+                )
+            }
+            .map_err(|e| format!("LoadCursorW: {e}"))?;
             let wclass = WNDCLASSW {
                 style: Default::default(),
                 lpfnWndProc: Some(harness_wnd_proc),
@@ -107,7 +111,7 @@ impl Harness {
                 hIcon: Default::default(),
                 hCursor: cursor,
                 hbrBackground: windows::Win32::Graphics::Gdi::HBRUSH(
-                    16usize as *mut core::ffi::c_void,
+                    core::ptr::without_provenance_mut(16),
                 ),
                 lpszMenuName: pcwstr(&[0]),
                 lpszClassName: pcwstr(&class),
@@ -152,7 +156,7 @@ impl Harness {
                 440,
                 100,
                 Some(main),
-                Some(HMENU(1usize as *mut core::ffi::c_void)),
+                Some(HMENU(core::ptr::without_provenance_mut(1))),
                 Some(instance),
                 None,
             )
@@ -169,7 +173,7 @@ impl Harness {
                 440,
                 100,
                 Some(main),
-                Some(HMENU(2usize as *mut core::ffi::c_void)),
+                Some(HMENU(core::ptr::without_provenance_mut(2))),
                 Some(instance),
                 None,
             )
@@ -414,7 +418,7 @@ fn unsupported_input_control_is_refused() {
             200,
             20,
             Some(harness.main),
-            Some(HMENU(3usize as *mut core::ffi::c_void)),
+            Some(HMENU(core::ptr::without_provenance_mut(3))),
             Some(harness.instance),
             None,
         )
@@ -589,8 +593,13 @@ fn floating_overlay_never_steals_focus() {
     let wclass = {
         let instance_raw = unsafe { GetModuleHandleW(None) }.expect("module");
         let instance = HINSTANCE(instance_raw.0);
-        let cursor = unsafe { LoadCursorW(None, windows::core::PCWSTR(32512usize as *const u16)) }
-            .expect("cursor");
+        let cursor = unsafe {
+            LoadCursorW(
+                None,
+                windows::core::PCWSTR(core::ptr::without_provenance(32512)),
+            )
+        }
+        .expect("cursor");
         WNDCLASSW {
             style: Default::default(),
             lpfnWndProc: Some(harness_wnd_proc),
@@ -599,7 +608,9 @@ fn floating_overlay_never_steals_focus() {
             hInstance: instance,
             hIcon: Default::default(),
             hCursor: cursor,
-            hbrBackground: windows::Win32::Graphics::Gdi::HBRUSH(16usize as *mut core::ffi::c_void),
+            hbrBackground: windows::Win32::Graphics::Gdi::HBRUSH(
+                core::ptr::without_provenance_mut(16),
+            ),
             lpszMenuName: pcwstr(&[0]),
             lpszClassName: pcwstr(&tool_class),
         }
