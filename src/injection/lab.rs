@@ -31,7 +31,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW,
     ES_AUTOVSCROLL, ES_MULTILINE, GetMessageW, HMENU, LoadCursorW, MSG, PM_REMOVE, PeekMessageW,
     PostQuitMessage, RegisterClassW, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-    SWP_SHOWWINDOW, SendMessageW, SetTimer, SetWindowPos, SetWindowTextW, ShowWindow, TIMERPROC,
+    SWP_SHOWWINDOW, SendMessageW, SetTimer, SetWindowPos, SetWindowTextW, ShowWindow,
     TranslateMessage, WINDOW_EX_STYLE, WINDOW_STYLE, WM_COMMAND, WM_DESTROY, WM_GETTEXT,
     WM_GETTEXTLENGTH, WM_TIMER, WNDCLASSW, WNDPROC, WS_BORDER, WS_CHILD, WS_EX_CLIENTEDGE,
     WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_OVERLAPPEDWINDOW, WS_POPUP, WS_TABSTOP,
