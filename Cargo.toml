@@ -25,9 +25,8 @@ path = "src/main.rs"
 
 [dependencies]
 # Structured logging facade (event/span macros). Default features are off:
-# `attributes` (#[instrument]) would pull tracing-attributes -> syn 2, which
-# cannot coexist with the syn 3 needed by serde_derive/thiserror-impl under a
-# single [patch] entry. The macros used by this crate do not need it.
+# `attributes` (#[instrument]) is not needed by this crate; the event/span
+# macros (info!/warn!/debug!/trace!/error!/span!) suffice.
 tracing = { version = "=0.1.44", default-features = false, features = ["std"] }
 # Log formatting + stderr writer for tracing (the `fmt` subscriber).
 tracing-subscriber = { version = "=0.3.23", default-features = false, features = ["fmt", "std"] }
@@ -41,6 +40,18 @@ thiserror = "=2.0.21"
 # vendored at commit 8ca4715e57fce38e7e48a3fc2558776dd29b1d53).
 # NOTE: GPL-3.0-or-later — see src/license/mod.rs before distributing.
 tinyasr = { path = "third_party/tinyasr" }
+# Native microphone capture (src/audio/cpal_host.rs): cross-platform host
+# API over the OS audio stack — WASAPI on Windows. Optional: the `cpal`
+# feature compiles the real host (and its platform backend crates); without
+# it the audio module ships only the traits, pipeline and mock host (used
+# by tests on any platform). Note the Linux backend links libasound, so
+# `--features cpal` on Linux needs ALSA development libraries.
+cpal = { version = "=0.18.2", optional = true }
+
+[features]
+# Real capture host (CPAL -> WASAPI on Windows, ALSA on Linux). Off by
+# default so the test/build gates run on machines without audio stacks.
+cpal = ["dep:cpal"]
 
 [patch.crates-io]
 # Vendored sources (scripts/vendor_deps.py). Path deps carry no registry
@@ -66,9 +77,31 @@ winnow = { path = "third_party/winnow" }
 thiserror = { path = "third_party/thiserror" }
 thiserror-impl = { path = "third_party/thiserror-impl" }
 syn = { path = "third_party/syn" }
+# syn 2 for windows-implement/windows-interface (Phase 2 capture stack).
+# Two `[patch]` entries for the same package name coexist as long as their
+# versions match disjoint requirements: this one serves "2.x" only.
+syn-2 = { package = "syn", path = "third_party/syn2" }
 quote = { path = "third_party/quote" }
 proc-macro2 = { path = "third_party/proc-macro2" }
 unicode-ident = { path = "third_party/unicode-ident" }
+# Phase 2: native capture (CPAL + WASAPI + ALSA). cpal's platform deps.
+cpal = { path = "third_party/cpal" }
+dasp_sample = { path = "third_party/dasp_sample" }
+alsa = { path = "third_party/alsa" }
+alsa-sys = { path = "third_party/alsa-sys" }
+libc = { path = "third_party/libc" }
+bitflags = { path = "third_party/bitflags" }
+windows = { path = "third_party/windows" }
+windows-core = { path = "third_party/windows-core" }
+windows-collections = { path = "third_party/windows-collections" }
+windows-future = { path = "third_party/windows-future" }
+windows-numerics = { path = "third_party/windows-numerics" }
+windows-threading = { path = "third_party/windows-threading" }
+windows-link = { path = "third_party/windows-link" }
+windows-result = { path = "third_party/windows-result" }
+windows-strings = { path = "third_party/windows-strings" }
+windows-implement = { path = "third_party/windows-implement" }
+windows-interface = { path = "third_party/windows-interface" }
 
 [profile.release]
 lto = "thin"

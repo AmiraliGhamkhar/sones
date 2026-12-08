@@ -1,146 +1,59 @@
-//! Audio capture boundary.
+//! Microphone capture: devices, format handling, buffering.
 //!
-//! The engine consumes mono `f32` samples at 16 kHz (TinyASR's fixed input
-//! format). This module owns that contract ([`AudioSpec`]), the [`AudioSource`]
-//! boundary that a device backend implements (WASAPI capture lands in Phase
-//! 2 behind this trait), and a null source for tests and dry runs.
+//! This module implements the native capture subsystem:
+//!
+//! * [`device`] — device enumeration/selection traits over a host API,
+//! * [`convert`] — all supported sample encodings to normalized `f32`,
+//! * [`mono`] — safe multi-channel to mono downmix,
+//! * [`resample`] — streaming windowed-sinc resampling to
+//!   [`TARGET_SAMPLE_RATE`] (16 kHz for TinyASR),
+//! * [`queue`] — bounded lock-free SPSC frame queue with drop accounting,
+//! * [`pipeline`] — the callback-side chain convert -> downmix -> resample
+//!   -> queue,
+//! * [`capture`] — session lifecycle (start/stop/device errors/shutdown),
+//! * [`mock`] — scripted host used by the tests,
+//! * [`cpal_host`] — the real host (CPAL -> WASAPI on Windows, ALSA on
+//!   Linux), compiled with `--features cpal`.
+//!
+//! # Audio callback contract
+//!
+//! The real-time data callback of a capture stream must stay lightweight.
+//! By construction the callback path only:
+//!
+//! 1. converts samples to `f32` ([`convert`]),
+//! 2. downmixes to mono ([`mono`]),
+//! 3. resamples into a preallocated scratch buffer ([`resample`]),
+//! 4. copies frames into the bounded [`queue::AudioQueue`] (dropping and
+//!    counting when full).
+//!
+//! It must never run ASR, render UI, perform disk I/O, log, or allocate.
+//! All buffers are preallocated when the stream is opened; the queue is
+//! bounded so overflow can never grow memory; and the queue operations are
+//! lock-free. Failures inside the callback are surfaced through the
+//! stream's error flag ([`device::InputStream::poll_error`]), not by
+//! logging.
 
-use std::fmt;
+pub mod capture;
+pub mod convert;
+#[cfg(feature = "cpal")]
+pub mod cpal_host;
+pub mod device;
+pub mod mock;
+pub mod mono;
+pub mod pipeline;
+pub mod queue;
+pub mod resample;
+pub mod source;
 
-use crate::error::AudioError;
+/// Sample rate of all audio handed to the ASR engine, in Hz (TinyASR's
+/// required input rate).
+pub const TARGET_SAMPLE_RATE: u32 = 16_000;
 
-/// Sample rate required by the ASR engine (mono, f32 in [-1, 1]).
-pub const SAMPLE_RATE_HZ: u32 = 16_000;
-
-/// Channel count required by the ASR engine.
-pub const CHANNELS: u16 = 1;
-
-/// Format of the audio stream handed to the engine.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct AudioSpec {
-    /// Sample rate in Hz (always [`SAMPLE_RATE_HZ`] for the engine).
-    pub sample_rate_hz: u32,
-    /// Channel count (always [`CHANNELS`]).
-    pub channels: u16,
-    /// Capture block size in milliseconds.
-    pub block_ms: u64,
-}
-
-impl AudioSpec {
-    /// Build the engine-facing spec from configuration values.
-    pub fn new(block_ms: u64) -> Self {
-        Self {
-            sample_rate_hz: SAMPLE_RATE_HZ,
-            channels: CHANNELS,
-            block_ms,
-        }
-    }
-
-    /// Samples per capture block.
-    pub fn block_samples(&self) -> usize {
-        (self.sample_rate_hz as u64 * self.block_ms / 1000) as usize * self.channels as usize
-    }
-
-    /// Seconds represented by `samples` interleaved frames.
-    pub fn seconds_of(&self, samples: usize) -> f32 {
-        samples as f32 / (self.sample_rate_hz as f32 * self.channels as f32)
-    }
-}
-
-impl Default for AudioSpec {
-    fn default() -> Self {
-        Self::new(80)
-    }
-}
-
-impl fmt::Display for AudioSpec {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "{} Hz, {} ch, {} ms blocks",
-            self.sample_rate_hz, self.channels, self.block_ms
-        )
-    }
-}
-
-/// Sink receiving captured samples (called from the capture thread).
-pub type AudioSink = Box<dyn FnMut(&[f32]) + Send>;
-
-/// A capture device that produces engine-ready samples.
-pub trait AudioSource: Send {
-    /// Human-readable device name for diagnostics.
-    fn name(&self) -> &str;
-    /// The format this source delivers (already converted to [`AudioSpec`]).
-    fn spec(&self) -> AudioSpec;
-    /// Start capturing; `sink` receives interleaved f32 blocks.
-    fn start(&mut self, sink: AudioSink) -> Result<(), AudioError>;
-    /// Stop capturing and release the device. Idempotent.
-    fn stop(&mut self) -> Result<(), AudioError>;
-}
-
-/// Source that produces no audio. Used in tests and for `asr.engine = "null"`.
-#[derive(Debug)]
-pub struct NullAudioSource {
-    spec: AudioSpec,
-    running: bool,
-}
-
-impl NullAudioSource {
-    /// Create a null source with the given spec.
-    pub fn new(spec: AudioSpec) -> Self {
-        Self {
-            spec,
-            running: false,
-        }
-    }
-
-    /// Whether `start` has been called without a matching `stop`.
-    pub fn is_running(&self) -> bool {
-        self.running
-    }
-}
-
-impl AudioSource for NullAudioSource {
-    fn name(&self) -> &str {
-        "null"
-    }
-
-    fn spec(&self) -> AudioSpec {
-        self.spec
-    }
-
-    fn start(&mut self, _sink: AudioSink) -> Result<(), AudioError> {
-        self.running = true;
-        Ok(())
-    }
-
-    fn stop(&mut self) -> Result<(), AudioError> {
-        self.running = false;
-        Ok(())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn spec_matches_engine_contract() {
-        let spec = AudioSpec::new(80);
-        assert_eq!(spec.sample_rate_hz, 16_000);
-        assert_eq!(spec.channels, 1);
-        assert_eq!(spec.block_samples(), 1280);
-        assert!((spec.seconds_of(16_000) - 1.0).abs() < f32::EPSILON);
-    }
-
-    #[test]
-    fn null_source_lifecycle() {
-        let mut src = NullAudioSource::new(AudioSpec::default());
-        assert!(!src.is_running());
-        src.start(Box::new(|_| {})).unwrap();
-        assert!(src.is_running());
-        src.stop().unwrap();
-        src.stop().unwrap(); // idempotent
-        assert!(!src.is_running());
-    }
-}
+pub use capture::{CaptureConfig, CaptureSession, ShutdownReport, start_capture};
+pub use convert::SampleFormat;
+pub use device::{
+    ActiveFormat, CaptureHost, DeviceInfo, DeviceSelector, InputStream, StreamPrefs,
+    SupportedFormat,
+};
+pub use queue::{AudioQueue, QueueStats, ShutdownPolicy};
+pub use source::{AudioSink, AudioSource, AudioSpec, CHANNELS, NullAudioSource, SAMPLE_RATE_HZ};

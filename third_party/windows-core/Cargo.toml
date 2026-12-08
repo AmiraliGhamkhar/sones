@@ -1,0 +1,19 @@
+# Vendored by scripts/vendor_deps.py — do not edit by hand.
+[package]
+name = "windows-core"
+version = "0.62.0"
+edition = "2021"
+rust-version = "1.82"
+license = "MIT OR Apache-2.0"
+description = "Core type support for COM and Windows"
+
+[features]
+default = ["std"]
+std = ["windows-result/std", "windows-strings/std"]
+
+[dependencies]
+windows-implement = { version = "0.60.0", default-features = false }
+windows-interface = { version = "0.59.1", default-features = false }
+windows-link = { version = "0.2.0", default-features = false }
+windows-result = { version = "0.4.0", default-features = false }
+windows-strings = { version = "0.5.0", default-features = false }

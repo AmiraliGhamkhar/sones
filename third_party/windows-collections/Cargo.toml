@@ -1,0 +1,15 @@
+# Vendored by scripts/vendor_deps.py — do not edit by hand.
+[package]
+name = "windows-collections"
+version = "0.3.0"
+edition = "2021"
+rust-version = "1.82"
+license = "MIT OR Apache-2.0"
+description = "Windows collection types"
+
+[features]
+default = ["std"]
+std = ["windows-core/std"]
+
+[dependencies]
+windows-core = { version = "0.62.0", default-features = false }

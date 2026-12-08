@@ -1,0 +1,15 @@
+# Vendored by scripts/vendor_deps.py — do not edit by hand.
+[package]
+name = "windows-result"
+version = "0.4.0"
+edition = "2021"
+rust-version = "1.82"
+license = "MIT OR Apache-2.0"
+description = "Windows error handling"
+
+[features]
+default = ["std"]
+std = []
+
+[dependencies]
+windows-link = { version = "0.2.0", default-features = false }

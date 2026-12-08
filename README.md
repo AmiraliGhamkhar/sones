@@ -4,16 +4,19 @@ Offline Persian/English **medical dictation** for Windows, written entirely in
 Rust. Microphone → on-device speech recognition (TinyASR) → deterministic
 text pipeline → Windows text injection (Phase 3) with a floating overlay.
 
-> **Status: Phase 1 — foundation.** Engine/session/config/logging/CI skeleton
-> is in place; capture, injection and UI land in Phase 2–3. The project is a
-> dictation aid, not a medical device.
+> **Status: Phase 2 — native capture.** The microphone capture subsystem
+> (CPAL → WASAPI, format conversion, mono downmix, resampling to 16 kHz,
+> bounded lock-free queue, session lifecycle) is implemented behind the
+> `cpal` cargo feature. Real-device behaviour is not yet claimed; injection
+> and UI land in Phase 3. The project is a dictation aid, not a medical
+> device.
 
 ## Layout
 
 | Path | Purpose |
 |---|---|
 | `src/app` | startup, wiring, main loop, graceful shutdown |
-| `src/audio` | capture contract (mono f32 @ 16 kHz) and source boundary |
+| `src/audio` | capture subsystem: devices, format conversion, mono downmix, resampler, bounded queue, session lifecycle (`--features cpal` for the real host) |
 | `src/asr` | ASR engine boundary + TinyASR adapter (`src/asr/tiny.rs`) |
 | `src/session` | dictation session state machine |
 | `src/processing` | deterministic text pipeline (stage boundary) |
@@ -32,14 +35,19 @@ text pipeline → Windows text injection (Phase 3) with a floating overlay.
 ```bash
 rustup toolchain install 1.97.0   # rust-toolchain.toml pins it
 cargo build --release             # Windows x64 binary: target/release/sones.exe
+cargo build --release --features cpal   # + real microphone capture (CPAL/WASAPI)
 cargo test
+cargo test --all-features
 cargo fmt --all --check
 cargo clippy --all-targets --all-features --offline -- -D warnings
 ```
 
 `sones --licenses` prints the third-party inventory; `--version` prints build
-info. Configuration: `SONES_CONFIG=<path>` or `%APPDATA%\Sones\config.toml`
-(`~/.config/sones/config.toml` on Unix); see `config/default.toml`.
+info; `--devices` lists microphone input devices (requires the `cpal`
+feature; always exits 0). Configuration: `SONES_CONFIG=<path>` or
+`%APPDATA%\Sones\config.toml` (`~/.config/sones/config.toml` on Unix); see
+`config/default.toml`. The real capture host (CPAL → WASAPI on Windows) is a
+default-off cargo feature (`cpal`) so test builds stay host-agnostic.
 
 Models are **not** in this repository (runtime assets): supply the
 uncompressed TinyASR files `models/en-fa.tzf` + `models/silero_vad.onnx` from

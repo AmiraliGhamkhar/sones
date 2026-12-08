@@ -20,6 +20,13 @@ level = "info"
 device = "default"
 # Capture block size in milliseconds (audio thread granularity).
 block_ms = 80
+# Bounded capture queue capacity in milliseconds of 16 kHz mono audio.
+# Overflow drops the newest frames and is counted (queue depth is bounded
+# by this value; growth beyond it is impossible).
+queue_capacity_ms = 2000
+# What to do with queued-but-unread audio when capture stops:
+# "drain" keeps it for the consumer, "discard" drops it.
+shutdown = "drain"
 
 [asr]
 # "tinyasr" (real engine) or "null" (dry run, no recognition).

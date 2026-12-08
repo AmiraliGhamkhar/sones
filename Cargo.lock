@@ -3,12 +3,52 @@
 version = 4
 
 [[package]]
+name = "alsa"
+version = "0.11.0"
+dependencies = [
+ "alsa-sys",
+ "bitflags",
+ "cfg-if",
+ "libc",
+]
+
+[[package]]
+name = "alsa-sys"
+version = "0.4.0"
+dependencies = [
+ "libc",
+]
+
+[[package]]
+name = "bitflags"
+version = "2.13.2"
+
+[[package]]
 name = "cfg-if"
 version = "1.0.5"
 
 [[package]]
+name = "cpal"
+version = "0.18.2"
+dependencies = [
+ "alsa",
+ "dasp_sample",
+ "libc",
+ "windows",
+ "windows-core",
+]
+
+[[package]]
+name = "dasp_sample"
+version = "0.11.0"
+
+[[package]]
 name = "lazy_static"
 version = "1.5.0"
+
+[[package]]
+name = "libc"
+version = "0.2.191"
 
 [[package]]
 name = "once_cell"
@@ -53,7 +93,7 @@ version = "1.0.229"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -74,12 +114,22 @@ dependencies = [
 name = "sones"
 version = "0.1.0"
 dependencies = [
+ "cpal",
  "serde",
  "thiserror",
  "tinyasr",
  "toml",
  "tracing",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "syn"
+version = "2.0.119"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "unicode-ident",
 ]
 
 [[package]]
@@ -104,7 +154,7 @@ version = "2.0.21"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn",
+ "syn 3.0.10",
 ]
 
 [[package]]
@@ -175,6 +225,95 @@ dependencies = [
 [[package]]
 name = "unicode-ident"
 version = "1.0.27"
+
+[[package]]
+name = "windows"
+version = "0.62.0"
+dependencies = [
+ "windows-collections",
+ "windows-core",
+ "windows-future",
+ "windows-link",
+ "windows-numerics",
+]
+
+[[package]]
+name = "windows-collections"
+version = "0.3.0"
+dependencies = [
+ "windows-core",
+]
+
+[[package]]
+name = "windows-core"
+version = "0.62.0"
+dependencies = [
+ "windows-implement",
+ "windows-interface",
+ "windows-link",
+ "windows-result",
+ "windows-strings",
+]
+
+[[package]]
+name = "windows-future"
+version = "0.3.0"
+dependencies = [
+ "windows-core",
+ "windows-link",
+ "windows-threading",
+]
+
+[[package]]
+name = "windows-implement"
+version = "0.60.0"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
+name = "windows-interface"
+version = "0.59.1"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
+]
+
+[[package]]
+name = "windows-link"
+version = "0.2.0"
+
+[[package]]
+name = "windows-numerics"
+version = "0.3.0"
+dependencies = [
+ "windows-core",
+ "windows-link",
+]
+
+[[package]]
+name = "windows-result"
+version = "0.4.0"
+dependencies = [
+ "windows-link",
+]
+
+[[package]]
+name = "windows-strings"
+version = "0.5.0"
+dependencies = [
+ "windows-link",
+]
+
+[[package]]
+name = "windows-threading"
+version = "0.2.0"
+dependencies = [
+ "windows-link",
+]
 
 [[package]]
 name = "winnow"

@@ -25,9 +25,13 @@ fn main() -> ExitCode {
             );
             return ExitCode::SUCCESS;
         }
+        Some("--devices") => {
+            list_devices();
+            return ExitCode::SUCCESS;
+        }
         Some("--help") | Some("-h") => {
             println!(
-                "sones — offline medical dictation\n\nUSAGE:\n    sones [--help | --version | --licenses]\n\nCONFIG:\n    SONES_CONFIG=<path> or the platform config dir; see config/default.toml"
+                "sones — offline medical dictation\n\nUSAGE:\n    sones [--help | --version | --licenses | --devices]\n\nCONFIG:\n    SONES_CONFIG=<path> or the platform config dir; see config/default.toml"
             );
             return ExitCode::SUCCESS;
         }
@@ -56,5 +60,38 @@ fn main() -> ExitCode {
             tracing::error!(error = %err, "fatal");
             ExitCode::FAILURE
         }
+    }
+}
+
+/// List capture devices (`--devices`). Informational: always exits 0,
+/// printing either the device table or why listing is unavailable.
+fn list_devices() {
+    #[cfg(feature = "cpal")]
+    {
+        use sones::audio::CaptureHost;
+        let host = sones::audio::cpal_host::CpalHost::new();
+        match host.devices() {
+            Ok(devices) if devices.is_empty() => {
+                println!("no input devices found");
+            }
+            Ok(devices) => {
+                for d in devices {
+                    let marker = if d.is_default { " (default)" } else { "" };
+                    println!(
+                        "{}{} — {} Hz, {} ch, {:?}",
+                        d.name,
+                        marker,
+                        d.default_sample_rate,
+                        d.max_input_channels,
+                        d.default_sample_format
+                    );
+                }
+            }
+            Err(err) => println!("cannot enumerate devices: {err}"),
+        }
+    }
+    #[cfg(not(feature = "cpal"))]
+    {
+        println!("device listing requires the `cpal` capture feature (build with --features cpal)");
     }
 }

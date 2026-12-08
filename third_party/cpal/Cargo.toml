@@ -1,0 +1,31 @@
+# Vendored by scripts/vendor_deps.py — do not edit by hand.
+[package]
+name = "cpal"
+version = "0.18.2"
+edition = "2021"
+rust-version = "1.85"
+license = "Apache-2.0"
+description = "Low-level cross-platform audio I/O library."
+
+[features]
+default = []
+realtime = []
+realtime-dbus = ["realtime"]
+asio = []
+audioworklet = ["wasm-bindgen"]
+custom = []
+jack = []
+pipewire = []
+pulseaudio = []
+wasm-bindgen = []
+
+[dependencies]
+dasp_sample = "0.11"
+
+[target."cfg(target_os = \"windows\")".dependencies]
+windows-core = "0.62"
+windows = { version = "0.62", features = ["Win32_Media", "Win32_Media_Audio", "Win32_Foundation", "Win32_Devices_Properties", "Win32_Media_KernelStreaming", "Win32_System_Com_StructuredStorage", "Win32_System_Threading", "Win32_System_Performance", "Win32_Security", "Win32_System_SystemServices", "Win32_System_Variant", "Win32_Media_Multimedia", "Win32_UI_Shell_PropertiesSystem"] }
+
+[target."cfg(any(target_os = \"linux\", target_os = \"dragonfly\", target_os = \"freebsd\", target_os = \"netbsd\"))".dependencies]
+alsa = "0.11"
+libc = "0.2"

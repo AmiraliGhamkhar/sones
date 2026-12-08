@@ -39,14 +39,23 @@ jobs:
       - name: cargo fmt --check
         run: cargo fmt --all --check
 
+      - name: cargo check (all features)
+        run: cargo check --all-targets --all-features --offline
+
       - name: cargo clippy (all targets, all features)
         run: cargo clippy --all-targets --all-features --offline -- -D warnings
 
       - name: cargo test
         run: cargo test --offline
 
+      - name: cargo test (all features)
+        run: cargo test --all-features --offline
+
       - name: cargo build --release (Windows x64)
-        run: cargo build --release --offline
+        run: cargo build --release --all-features --offline
 
       - name: Smoke-run the binary
-        run: target\release\sones.exe --version
+        run: |
+          target\release\sones.exe --version
+          target\release\sones.exe --licenses
+          target\release\sones.exe --devices

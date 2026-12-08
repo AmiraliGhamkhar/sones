@@ -69,6 +69,9 @@ pub enum AudioError {
     /// No capture device matched the requested name.
     #[error("audio device not found: {0}")]
     DeviceNotFound(String),
+    /// Device enumeration failed (host unavailable, permissions, ...).
+    #[error("cannot enumerate audio devices: {0}")]
+    Enumerate(String),
     /// The device was found but could not be started.
     #[error("failed to start capture on `{device}`: {reason}")]
     StartFailed {
@@ -77,6 +80,15 @@ pub enum AudioError {
         /// Why startup failed.
         reason: String,
     },
+    /// The device cannot produce a usable sample format.
+    #[error("unsupported audio format: {0}")]
+    UnsupportedFormat(String),
+    /// A parameter (rates, channels, capacities) is invalid.
+    #[error("invalid audio parameter: {0}")]
+    InvalidParameter(String),
+    /// The capture stream failed after start (device unplugged, ...).
+    #[error("audio device error: {0}")]
+    DeviceError(String),
     /// The audio source was asked to act while not running (or vice versa).
     #[error("audio source is not running")]
     NotRunning,

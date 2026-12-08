@@ -63,6 +63,10 @@ pub struct AudioConfig {
     pub device: String,
     /// Capture block size in milliseconds.
     pub block_ms: u64,
+    /// Bounded capture queue capacity in milliseconds (16 kHz mono).
+    pub queue_capacity_ms: u64,
+    /// Session stop policy for queued audio: "drain" or "discard".
+    pub shutdown: crate::audio::ShutdownPolicy,
 }
 
 /// `[asr]` — engine settings.
@@ -138,6 +142,8 @@ impl Default for AudioConfig {
         Self {
             device: "default".into(),
             block_ms: 80,
+            queue_capacity_ms: 2000,
+            shutdown: crate::audio::ShutdownPolicy::Drain,
         }
     }
 }
@@ -238,6 +244,12 @@ impl Config {
         }
         if self.audio.block_ms < 10 || self.audio.block_ms > 1000 {
             return Err(invalid("audio.block_ms", "must be between 10 and 1000"));
+        }
+        if !(100..=60_000).contains(&self.audio.queue_capacity_ms) {
+            return Err(invalid(
+                "audio.queue_capacity_ms",
+                "must be between 100 and 60000",
+            ));
         }
         match self.asr.engine.as_str() {
             "tinyasr" | "null" => {}
