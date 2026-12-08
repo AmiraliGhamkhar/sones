@@ -140,9 +140,9 @@ jobs:
             "### cargo test FAILED" | Out-File -Append $env:GITHUB_STEP_SUMMARY
             Select-String -Path test-output.txt -Pattern 'FAILED|failures:|panicked|assertion|left:|right:|^error' |
               Select-Object -First 60 | ForEach-Object { $_.Line } | Out-File -Append $env:GITHUB_STEP_SUMMARY
-            $tail = Get-Content test-output.txt | Select-Object -Last 70
-            foreach ($l in $tail) {
-              $e = "$l" -replace '%', '%25' -replace "`r", '' -replace "`n", ''
+            $fail = Select-String -Path test-output.txt -Pattern '\.\.\. FAILED|panicked at|assertion .* failed|^\s+left:|^\s+right:|note: run with'
+            foreach ($m in ($fail | Select-Object -Last 10)) {
+              $e = $m.Line -replace '%', '%25' -replace "`r", '' -replace "`n", ''
               Write-Output "::error::test: $e"
             }
           }
@@ -157,9 +157,9 @@ jobs:
             "### cargo test (all features) FAILED" | Out-File -Append $env:GITHUB_STEP_SUMMARY
             Select-String -Path test-output-all.txt -Pattern 'FAILED|failures:|panicked|assertion|left:|right:|^error' |
               Select-Object -First 60 | ForEach-Object { $_.Line } | Out-File -Append $env:GITHUB_STEP_SUMMARY
-            $tail = Get-Content test-output-all.txt | Select-Object -Last 70
-            foreach ($l in $tail) {
-              $e = "$l" -replace '%', '%25' -replace "`r", '' -replace "`n", ''
+            $fail = Select-String -Path test-output-all.txt -Pattern '\.\.\. FAILED|panicked at|assertion .* failed|^\s+left:|^\s+right:|note: run with'
+            foreach ($m in ($fail | Select-Object -Last 10)) {
+              $e = $m.Line -replace '%', '%25' -replace "`r", '' -replace "`n", ''
               Write-Output "::error::test: $e"
             }
           }
