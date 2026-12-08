@@ -23,7 +23,7 @@ use crate::injection::unicode::{UnicodeEvent, planned_units};
 /// surfaced as [`RefuseReason::SendInputFailed`] with the partial count so
 /// the caller can park the undelivered remainder (requirement 16).
 pub fn send_unicode_events(events: &[UnicodeEvent]) -> Result<usize, RefuseReason> {
-    let mut inputs: Vec<INPUT> = events
+    let inputs: Vec<INPUT> = events
         .iter()
         .map(|event| INPUT {
             r#type: INPUT_KEYBOARD,
@@ -46,7 +46,7 @@ pub fn send_unicode_events(events: &[UnicodeEvent]) -> Result<usize, RefuseReaso
         return Ok(0);
     }
     let planned = inputs.len();
-    let inserted = unsafe { SendInput(&mut inputs, core::mem::size_of::<INPUT>() as i32) };
+    let inserted = unsafe { SendInput(&inputs, core::mem::size_of::<INPUT>() as i32) };
     if inserted == 0 {
         return Err(RefuseReason::SendInputFailed {
             delivered_units: 0,
@@ -79,13 +79,13 @@ pub fn send_ctrl_v() -> Result<(), RefuseReason> {
             },
         },
     };
-    let mut inputs = vec![
+    let inputs = vec![
         key(KEYBD_EVENT_FLAGS(0), VK_CONTROL, 0),
         key(KEYBD_EVENT_FLAGS(0), VIRTUAL_KEY(0x56), 0), // 'V'
         key(KEYEVENTF_KEYUP, VIRTUAL_KEY(0x56), 0),
         key(KEYEVENTF_KEYUP, VK_CONTROL, 0),
     ];
-    let inserted = unsafe { SendInput(&mut inputs, core::mem::size_of::<INPUT>() as i32) };
+    let inserted = unsafe { SendInput(&inputs, core::mem::size_of::<INPUT>() as i32) };
     if inserted as usize != inputs.len() {
         return Err(RefuseReason::ClipboardUnavailable {
             detail: format!("Ctrl+V SendInput inserted {inserted} of 4 events"),
