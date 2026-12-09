@@ -1,0 +1,209 @@
+# Medical regression corpus: ported verbatim from the reference implementation
+# https://github.com/AmiraliGhamkhar/deepgram-fa-speech at revision
+# 95c36d6c60defa41658f914e892888911c41dcfb, files
+# tests/fixtures/medical_regression_corpus.yaml (29 cases) and
+# tests/fixtures/medical_regression_baseline.json (21 exact strings).
+# Invisible characters are written as \uXXXX escapes. Consumed by
+# tests/medical_regression.rs.
+
+# --- 29 corpus cases -------------------------------------------------
+[[cases]]
+id = "icu_admission"
+input = "بیمار در آی سی یو بستری شد"
+must_contain = ["ICU"]
+
+[[cases]]
+id = "icu_full_phrase_not_partial"
+input = "آی سی یو"
+must_contain = ["ICU"]
+must_not_contain = ["X"]
+
+[[cases]]
+id = "mi_history"
+input = "بیمار سابقه سکته قلبی دارد"
+must_contain = ["MI"]
+
+[[cases]]
+id = "ecg_finding"
+input = "MI در ECG مشاهده شد"
+must_contain = ["MI", "ECG"]
+
+[[cases]]
+id = "blood_pressure_numeric_fidelity"
+input = "فشار خون بیمار 120/80 mmHg است"
+must_contain = ["120/80", "mmHg"]
+
+[[cases]]
+id = "hba1c_percentage_fidelity"
+input = "HbA1c برابر 7.2 درصد است"
+must_contain = ["7.2", "HbA1c"]
+
+[[cases]]
+id = "tka_right_side"
+input = "TKA سمت راست"
+must_contain = ["TKA", "راست"]
+
+[[cases]]
+id = "negation_no_infection"
+input = "علائم عفونت ندارد"
+must_contain = ["ندارد"]
+preserves_negation = true
+
+[[cases]]
+id = "negation_no_mass_seen"
+input = "توده\u200Cای مشاهده نشد"
+must_contain = ["مشاهده نشد"]
+preserves_negation = true
+
+[[cases]]
+id = "negation_rules_out_mi"
+input = "سکته قلبی رد می\u200Cشود"
+must_contain = ["رد می\u200Cشود"]
+preserves_negation = true
+
+[[cases]]
+id = "dose_fidelity_iv"
+input = "500 mg IV تجویز شد"
+must_contain = ["500 mg", "IV"]
+
+[[cases]]
+id = "dose_fidelity_mg"
+input = "دوز دارو 5 mg است"
+must_contain = ["5 mg"]
+
+[[cases]]
+id = "fasting_word_not_forced_to_npo"
+input = "بیمار از دیشب ناشتا بوده است"
+must_contain = ["ناشتا"]
+must_not_contain = ["NPO"]
+
+[[cases]]
+id = "decrease_word_not_forced_to_dc"
+input = "بیمار کاهش وزن داشته است"
+must_contain = ["کاهش"]
+must_not_contain = ["DC"]
+
+[[cases]]
+id = "cbc_lab_order"
+input = "درخواست سی بی سی شد"
+must_contain = ["CBC"]
+
+[[cases]]
+id = "mixed_measurement_cm"
+input = "توده به قطر 2 cm مشاهده شد"
+must_contain = ["2 cm"]
+
+[[cases]]
+id = "mixed_measurement_ratio"
+input = "اندازه ضایعه 10 × 5 mm بود"
+must_contain = ["10", "5 mm"]
+
+[[cases]]
+id = "persian_digits_preserved_as_value"
+input = "فشار خون ۱۲۰/۸۰ است"
+must_contain = ["120/80"]
+must_not_contain = ["۱۲۰"]
+
+[[cases]]
+id = "no_medical_terms_plain_sentence"
+input = "امروز هوا خوب است"
+must_contain = ["هوا خوب است"]
+must_not_contain = ["ICU", "MI", "ECG"]
+
+[[cases]]
+id = "copd_history"
+input = "سابقه سی او پی دی دارد"
+must_contain = ["COPD"]
+
+[[cases]]
+id = "dvt_finding"
+input = "علائم دی وی تی مشاهده شد"
+must_contain = ["DVT"]
+
+[[cases]]
+id = "dextrose_injection_10_water"
+input = "تزریق دکستروز 10 درصد در آب"
+must_contain = ["D10W"]
+must_not_contain = ["دکستروز"]
+persian_digits_input = "تزریق دکستروز ۱۰ درصد در آب"
+expected = "D10W"
+
+[[cases]]
+id = "dextrose_injection_20_water"
+input = "تزریق دکستروز 20 درصد در آب"
+must_contain = ["D20W"]
+must_not_contain = ["دکستروز"]
+persian_digits_input = "تزریق دکستروز ۲۰ درصد در آب"
+expected = "D20W"
+
+[[cases]]
+id = "dextrose_injection_5_water"
+input = "تزریق دکستروز 5 درصد در آب"
+must_contain = ["D5W"]
+must_not_contain = ["دکستروز"]
+persian_digits_input = "تزریق دکستروز ۵ درصد در آب"
+expected = "D5W"
+
+[[cases]]
+id = "dextrose_injection_50_water"
+input = "تزریق دکستروز 50 درصد در آب"
+must_contain = ["D50W"]
+must_not_contain = ["دکستروز"]
+persian_digits_input = "تزریق دکستروز ۵۰ درصد در آب"
+expected = "D50W"
+
+[[cases]]
+id = "dextrose_5_water"
+input = "دکستروز 5 درصد در آب"
+must_contain = ["D5W"]
+must_not_contain = ["دکستروز"]
+persian_digits_input = "دکستروز ۵ درصد در آب"
+expected = "D5W"
+
+[[cases]]
+id = "dextrose_5_saline"
+input = "دکستروز 5 درصد در سالین"
+must_contain = ["D5S"]
+must_not_contain = ["دکستروز"]
+persian_digits_input = "دکستروز ۵ درصد در سالین"
+expected = "D5S"
+
+[[cases]]
+id = "dextrose_5_percent_water"
+input = "دکستروز 5% در آب"
+must_contain = ["D5W"]
+must_not_contain = ["دکستروز"]
+persian_digits_input = "دکستروز ۵% در آب"
+expected = "D5W"
+
+[[cases]]
+id = "dextrose_5_percent_saline"
+input = "دکستروز 5% در سالین"
+must_contain = ["D5S"]
+must_not_contain = ["دکستروز"]
+persian_digits_input = "دکستروز ۵% در سالین"
+expected = "D5S"
+
+# --- exact baseline outputs (non-دکستروز cases) -----------------------
+[baseline]
+"icu_admission" = "بیمار در ICU بستری شد"
+"icu_full_phrase_not_partial" = "ICU"
+"mi_history" = "بیمار سابقه MI دارد"
+"ecg_finding" = "MI در ECG مشاهده شد"
+"blood_pressure_numeric_fidelity" = "فشار خون بیمار 120/80 mmHg است"
+"hba1c_percentage_fidelity" = "HbA1c برابر 7.2 درصد است"
+"tka_right_side" = "TKA سمت راست"
+"negation_no_infection" = "علائم Infection ندارد"
+"negation_no_mass_seen" = "توده\u200Cای مشاهده نشد"
+"negation_rules_out_mi" = "MI رد می\u200Cشود"
+"dose_fidelity_iv" = "500 mg IV تجویز شد"
+"dose_fidelity_mg" = "دوز دارو 5 mg است"
+"fasting_word_not_forced_to_npo" = "بیمار از دیشب ناشتا بوده است"
+"decrease_word_not_forced_to_dc" = "بیمار کاهش وزن داشته است"
+"cbc_lab_order" = "درخواست CBC شد"
+"mixed_measurement_cm" = "توده به قطر 2 cm مشاهده شد"
+"mixed_measurement_ratio" = "اندازه ضایعه 10 × 5 mm بود"
+"persian_digits_preserved_as_value" = "فشار خون 120/80 است"
+"no_medical_terms_plain_sentence" = "امروز هوا خوب است"
+"copd_history" = "سابقه COPD دارد"
+"dvt_finding" = "علائم DVT مشاهده شد"

@@ -33,6 +33,10 @@ pub struct Config {
     pub asr: AsrConfig,
     /// Session behavior section.
     pub session: SessionConfig,
+    /// Deterministic medical text processing section.
+    pub processing: ProcessingConfig,
+    /// Text injection section (Phase 6 focus tracking + injection).
+    pub injection: InjectionConfig,
     /// UI section.
     pub ui: UiConfig,
 }
@@ -122,6 +126,59 @@ pub struct UiConfig {
     pub overlay: bool,
 }
 
+/// `[processing]` — deterministic medical text processing.
+///
+/// The pipeline is the Rust port of the verified text-processing behavior
+/// (`src/processing/`): Unicode/whitespace normalization, numeric and
+/// negation protection, categorized terminology rules, BiDi views.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct ProcessingConfig {
+    /// Run transcripts through the medical text pipeline.
+    pub enabled: bool,
+    /// Digit glyph policy: "ascii" (ported default), "persian" or "keep".
+    pub digits: String,
+    /// Opt-in for `context_dependent` terminology rules (default: off;
+    /// unsafe rules can never be enabled).
+    pub enable_context_dependent_terms: bool,
+}
+
+impl ProcessingConfig {
+    /// Parsed digit style (`digits`).
+    pub fn digit_style(&self) -> crate::processing::DigitStyle {
+        match self.digits.as_str() {
+            "persian" => crate::processing::DigitStyle::Persian,
+            "keep" => crate::processing::DigitStyle::Keep,
+            _ => crate::processing::DigitStyle::Ascii,
+        }
+    }
+}
+
+/// `[injection]` — text injection behavior (Phase 6).
+///
+/// Delivery goes through [`crate::injection::Injector`]: Unicode SendInput
+/// first, clipboard paste only as a controlled fallback; refused or
+/// undelivered text always lands in the visible recovery buffer.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct InjectionConfig {
+    /// Delivery strategy: "auto" | "sendinput" | "clipboard".
+    pub strategy: String,
+    /// Allow the controlled clipboard fallback after SendInput failures.
+    pub clipboard_fallback: bool,
+}
+
+impl InjectionConfig {
+    /// Parsed delivery strategy (`strategy`).
+    pub fn strategy(&self) -> crate::injection::Strategy {
+        match self.strategy.as_str() {
+            "sendinput" => crate::injection::Strategy::SendInputOnly,
+            "clipboard" => crate::injection::Strategy::ClipboardOnly,
+            _ => crate::injection::Strategy::Auto,
+        }
+    }
+}
+
 impl Default for Config {
     /// Built-in defaults. Kept as plain construction (not a TOML parse) so
     /// serde's `#[serde(default)]` can call it while parsing without
@@ -134,6 +191,8 @@ impl Default for Config {
             audio: AudioConfig::default(),
             asr: AsrConfig::default(),
             session: SessionConfig::default(),
+            processing: ProcessingConfig::default(),
+            injection: InjectionConfig::default(),
             ui: UiConfig::default(),
         }
     }
@@ -195,9 +254,28 @@ impl Default for SessionConfig {
     }
 }
 
+impl Default for ProcessingConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            digits: "ascii".into(),
+            enable_context_dependent_terms: false,
+        }
+    }
+}
+
 impl Default for UiConfig {
     fn default() -> Self {
         Self { overlay: true }
+    }
+}
+
+impl Default for InjectionConfig {
+    fn default() -> Self {
+        Self {
+            strategy: "auto".into(),
+            clipboard_fallback: true,
+        }
     }
 }
 
@@ -337,6 +415,30 @@ impl Config {
             return Err(invalid(
                 "asr.model",
                 "must name a model file when asr.engine = \"tinyasr\"",
+            ));
+        }
+        match self.processing.digits.as_str() {
+            "ascii" | "persian" | "keep" => {}
+            other => {
+                return Err(invalid(
+                    "processing.digits",
+                    &format!("must be ascii|persian|keep, got \"{other}\""),
+                ));
+            }
+        }
+        match self.injection.strategy.as_str() {
+            "auto" | "sendinput" | "clipboard" => {}
+            other => {
+                return Err(invalid(
+                    "injection.strategy",
+                    &format!("must be auto|sendinput|clipboard, got \"{other}\""),
+                ));
+            }
+        }
+        if self.injection.strategy == "clipboard" && !self.injection.clipboard_fallback {
+            return Err(invalid(
+                "injection.clipboard_fallback",
+                "must be true when strategy = \"clipboard\"",
             ));
         }
         Ok(())

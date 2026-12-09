@@ -1,0 +1,27 @@
+# Vendored by scripts/vendor_deps.py — do not edit by hand.
+[package]
+name = "tinyvec"
+version = "1.13.3"
+edition = "2018"
+license = "Zlib OR Apache-2.0 OR MIT"
+description = "`tinyvec` provides 100% safe vec-like data structures."
+
+[features]
+default = []
+alloc = []
+std = ["alloc"]
+serde = []
+grab_spare_slice = []
+rustc_1_40 = []
+rustc_1_55 = []
+rustc_1_57 = []
+rustc_1_61 = ["rustc_1_57"]
+latest_stable_rust = ["rustc_1_61"]
+tinyvec_macros = []
+nightly_slice_partition_dedup = []
+debugger_visualizer = []
+experimental_write_impl = []
+real_blackbox = []
+schemars = ["alloc"]
+
+[dependencies]

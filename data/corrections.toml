@@ -1,0 +1,7534 @@
+# Medical terminology rules for the deterministic longest-match engine
+# (src/processing/terminology.rs). PORTED VERBATIM from the reference
+# implementation https://github.com/AmiraliGhamkhar/deepgram-fa-speech
+# at revision 95c36d6c60defa41658f914e892888911c41dcfb, file
+# data/corrections.yaml (835 rules). Conversion was a mechanical YAML->TOML
+# field copy; invisible characters (ZWNJ \u200C etc.) are written as \uXXXX
+# escapes so they are visible in review. Sources and targets are stored
+# exactly as the reference ships them; the loader re-normalizes both sides
+# and validates digit runs (see terminology::parse_rules).
+#
+# Schema (one [[rules]] entry per rule):
+#   from               - source phrase as it may be dictated
+#   to                 - normalized target text
+#   category           - safe_lexical | abbreviation_expansion |
+#                        specialty_terminology | context_dependent | unsafe
+#   confidence         - high | medium | low
+#   requires_context   - opt-in rule (disabled by default)
+#   dangerous          - never applied automatically
+#   numeric_in_source  - reviewed digit-preserving rule
+
+[[rules]]
+from = "ناشتا"
+to = "NPO"
+category = "unsafe"
+confidence = "low"
+requires_context = true
+dangerous = true
+numeric_in_source = false
+
+[[rules]]
+from = "کاهش"
+to = "DC"
+category = "unsafe"
+confidence = "low"
+requires_context = true
+dangerous = true
+numeric_in_source = false
+
+[[rules]]
+from = "کم شدن"
+to = "DC"
+category = "unsafe"
+confidence = "low"
+requires_context = true
+dangerous = true
+numeric_in_source = false
+
+[[rules]]
+from = "آئورت"
+to = "Aorta"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آرنج"
+to = "Elbow"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آمبولیریوی"
+to = "PE"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آمپول"
+to = "Amp"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اتاقعمل"
+to = "OR"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "استخوان"
+to = "Bone"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اسکار"
+to = "Scar"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "الکتروکاردیوگرام"
+to = "ECG"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "امی"
+to = "MI"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "انپو"
+to = "NPO"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "بورس"
+to = "Bursa"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "بینی"
+to = "Nose"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تالوس"
+to = "Talus"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تخمدان"
+to = "Ovary"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تزریقی"
+to = "inj"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تنفس"
+to = "RR"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "توده"
+to = "Mass"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تومور"
+to = "Tumor"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تیبیا"
+to = "Tibia"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "جنین"
+to = "Fetus"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "خال"
+to = "Nevus"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "دبلجی"
+to = "DJ"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "درن"
+to = "Drain"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "دست"
+to = "Hand"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "دما"
+to = "T"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "دیازپام"
+to = "DZP"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "دیوسی"
+to = "D&C"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ریه"
+to = "Lung"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "زانو"
+to = "Knee"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "زخم"
+to = "Wound"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سدیم"
+to = "Na"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سنگ"
+to = "Stone"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سکتهقلبی"
+to = "MI"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سکتهمغزی"
+to = "CVA"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "شربت"
+to = "Syr"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "شلی"
+to = "Laxity"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "شکستگی"
+to = "Fx"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "صفرا"
+to = "Bile"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "علائمحیاتی"
+to = "V/S"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "فشار خون"
+to = "BP"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "فشارخون"
+to = "BP"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "فمور"
+to = "Femur"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "قرص"
+to = "Tab"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "قلب"
+to = "Heart"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "قند خون"
+to = "BS"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "قندخون"
+to = "BS"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "قندخونناشتا"
+to = "FBS"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "لنفادنوپاتی"
+to = "LAP"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "مش"
+to = "Mesh"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "مفصل"
+to = "Joint"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "مقعد"
+to = "Anus"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "منیزیم"
+to = "Mg"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ن.پ.و"
+to = "NPO"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "نارساییاحتقانیقلب"
+to = "CHF"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "نارساییقلبی"
+to = "HF"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "نایلون"
+to = "Nylon"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "نبض"
+to = "HR"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "نوارقلب"
+to = "ECG"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "نپو"
+to = "NPO"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "هماتوکریت"
+to = "Hct"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "هموگلوبین"
+to = "Hb"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "هیپ"
+to = "Hip"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "واروس"
+to = "Varus"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ورید"
+to = "Vein"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "وریدی"
+to = "IV"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "وی/اس"
+to = "V/S"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پا"
+to = "Foot"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پتاسیم"
+to = "K"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پرون"
+to = "Prone"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پلاک"
+to = "Plate"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پلاکت"
+to = "PLT"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پوست"
+to = "Skin"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پولیپ"
+to = "Polyp"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پیآرآن"
+to = "PRN"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پین"
+to = "Pin"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پیچ"
+to = "Screw"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "کبد"
+to = "Liver"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "کراتین"
+to = "Cr"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "کراتینین"
+to = "Cr"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "کلسیم"
+to = "Ca"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "کولون"
+to = "Colon"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "کیست"
+to = "Cyst"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "گچ"
+to = "Cast"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آبسه"
+to = "Abscess"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آتل"
+to = "Splint"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آدنکس"
+to = "Adnexa"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آسیت"
+to = "Ascites"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آپاچی"
+to = "APACHE"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "استنت"
+to = "Stent"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اسلاج"
+to = "Sludge"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "انکور"
+to = "Anchor"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "بخیه"
+to = "Suturing"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "بدخیم"
+to = "Malignant"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "بریچ"
+to = "Breech presentation"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "بسکت"
+to = "Basket"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "بوژی"
+to = "Bougie"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تراشه"
+to = "Trachea"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تنودز"
+to = "Tenodesis"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تنگی"
+to = "Stricture"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "جفت"
+to = "Placenta"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "حالب"
+to = "Ureter"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "درناژ"
+to = "Drainage"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "دیابت"
+to = "diabetes"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "رحم"
+to = "Uterus"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "رویان"
+to = "Embryo"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "رکتوم"
+to = "Rectum"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سرطان"
+to = "Cancer"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سقط"
+to = "Miscarriage"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سوند"
+to = "Catheter"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سوچور"
+to = "Suturing"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سیآرم"
+to = "C-arm"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "شانه"
+to = "Shoulder"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "شریان"
+to = "Artery"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "شستشو"
+to = "Irrigation"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "طحال"
+to = "Spleen"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "عضله"
+to = "Muscle"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "عفونت"
+to = "Infection"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "فاشیا"
+to = "Fascia"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "فتق"
+to = "Hernia"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "فولی"
+to = "Foley"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "لترال"
+to = "Lateral"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "لیپوم"
+to = "Lipoma"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "مثانه"
+to = "Bladder"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "مشکوک"
+to = "Suspicious"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "معده"
+to = "Stomach"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ناف"
+to = "Umbilicus"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "نمونه"
+to = "Specimen"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "هموژن"
+to = "Homogeneous"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "واریس"
+to = "Varicose veins"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "واژن"
+to = "Vagina"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پاتلا"
+to = "Patella"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پروتز"
+to = "Prosthesis"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پستان"
+to = "Breast"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "کاتتر"
+to = "Catheter"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "کشت"
+to = "Culture"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "کشکک"
+to = "Patella"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "کلیه"
+to = "Kidney"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "گرسپر"
+to = "Grasper"
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آر آی"
+to = "RI"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آر پی او سی"
+to = "RPOC"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آر\u200Cآی"
+to = "RI"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آر\u200Cپی\u200Cاو\u200Cسی"
+to = "RPOC"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آی ام"
+to = "IM"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آی ان آر"
+to = "INR"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آی سی یو"
+to = "ICU"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آی سیو"
+to = "ICU"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آی وی"
+to = "IV"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آی یو جی آر"
+to = "IUGR"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آی-سی-یو"
+to = "ICU"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آیام"
+to = "IM"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آیانآر"
+to = "INR"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آیسی یو"
+to = "ICU"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آیسیو"
+to = "ICU"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آیوی"
+to = "IV"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آی\u200Cام"
+to = "IM"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آی\u200Cان\u200Cآر"
+to = "INR"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آی\u200Cسیو"
+to = "ICU"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آی\u200Cسی\u200Cیو"
+to = "ICU"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آی\u200Cوی"
+to = "IV"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آی\u200Cیو\u200Cجی\u200Cآر"
+to = "IUGR"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اس او اف ای"
+to = "SOFA"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اس سی"
+to = "SC"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اسسی"
+to = "SC"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اس\u200Cاو\u200Cاف\u200Cای"
+to = "SOFA"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اس\u200Cسی"
+to = "SC"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اف ال"
+to = "FL"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اف بی اس"
+to = "FBS"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اف بیاس"
+to = "FBS"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "افبیاس"
+to = "FBS"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اف\u200Cال"
+to = "FL"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اف\u200Cبی\u200Cاس"
+to = "FBS"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ال ای پی"
+to = "LAP"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ال\u200Cای\u200Cپی"
+to = "LAP"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ام آی"
+to = "MI"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ام ای پی"
+to = "MAP"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "امآی"
+to = "MI"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ام\u200Cآی"
+to = "MI"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ام\u200Cای\u200Cپی"
+to = "MAP"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ان تی"
+to = "NT"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ان پی او"
+to = "NPO"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "انپیاو"
+to = "NPO"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ان\u200Cتی"
+to = "NT"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ان\u200Cپی\u200Cاو"
+to = "NPO"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "او آر"
+to = "OR"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "او آر آی اف"
+to = "ORIF"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اوآر"
+to = "OR"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اوآرایاف"
+to = "ORIF"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "او\u200Cآر"
+to = "OR"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "او\u200Cآر\u200Cآی\u200Cاف"
+to = "ORIF"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اچ تی ان"
+to = "HTN"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اچ تی\u200Cان"
+to = "HTN"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اچ سی"
+to = "HC"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اچ پی اس"
+to = "HPS"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اچتی\u200Cان"
+to = "HTN"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اچ\u200Cتی\u200Cان"
+to = "HTN"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اچ\u200Cسی"
+to = "HC"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اچ\u200Cپی\u200Cاس"
+to = "HPS"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ای آر سی پی"
+to = "ERCP"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ای اف"
+to = "EF"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ای اف آی"
+to = "AFI"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ای اف دبلیو"
+to = "EFW"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ای بی جی"
+to = "ABG"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ای تی تی"
+to = "ETT"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ای جی اف آر"
+to = "eGFR"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ای دی سی"
+to = "EDC"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ای دی وی"
+to = "EDV"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ای سی"
+to = "AC"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ای سی ال"
+to = "ACL"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ای سی جی"
+to = "ECG"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ای سی یو"
+to = "ICU"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ای سیجی"
+to = "ECG"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ای کی جی"
+to = "EKG"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ایآرسیپی"
+to = "ERCP"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ایتی تی"
+to = "ETT"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ایتی\u200Cتی"
+to = "ETT"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ایسیال"
+to = "ACL"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ایسیجی"
+to = "ECG"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ایسیو"
+to = "ICU"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ایکیجی"
+to = "EKG"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ای\u200Cآر\u200Cسی\u200Cپی"
+to = "ERCP"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ای\u200Cاف"
+to = "EF"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ای\u200Cاف\u200Cآی"
+to = "AFI"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ای\u200Cاف\u200Cدبلیو"
+to = "EFW"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ای\u200Cبی\u200Cجی"
+to = "ABG"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ای\u200Cتی\u200Cتی"
+to = "ETT"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ای\u200Cجی\u200Cاف\u200Cآر"
+to = "eGFR"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ای\u200Cدی\u200Cسی"
+to = "EDC"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ای\u200Cدی\u200Cوی"
+to = "EDV"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ای\u200Cسی"
+to = "AC"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ای\u200Cسی\u200Cال"
+to = "ACL"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ای\u200Cسی\u200Cجی"
+to = "ECG"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ای\u200Cسی\u200Cیو"
+to = "ICU"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ای\u200Cکی\u200Cجی"
+to = "EKG"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "بی آی آر ای دی اس"
+to = "BI-RADS"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "بی ان پی"
+to = "BNP"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "بی پی"
+to = "BP"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "بی پی اس"
+to = "BPS"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "بی پی دی"
+to = "BPD"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "بی یو ان"
+to = "BUN"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "بیپی"
+to = "BP"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "بی\u200Cآی\u200Cآر\u200Cای\u200Cدی\u200Cاس"
+to = "BI-RADS"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "بی\u200Cاس"
+to = "BS"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "بی\u200Cان\u200Cپی"
+to = "BNP"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "بی\u200Cپی"
+to = "BP"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "بی\u200Cپی\u200Cاس"
+to = "BPS"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "بی\u200Cپی\u200Cدی"
+to = "BPD"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "بی\u200Cیو\u200Cان"
+to = "BUN"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تی اچ ای"
+to = "THA"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تی کا"
+to = "TKA"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تی یو آر پی"
+to = "TURP"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تی یو ال"
+to = "TUL"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تیاچای"
+to = "THA"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تیکا"
+to = "TKA"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تییوآرپی"
+to = "TURP"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تی\u200Cاچ\u200Cای"
+to = "THA"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تی\u200Cکا"
+to = "TKA"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تی\u200Cیو\u200Cآر\u200Cپی"
+to = "TURP"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تی\u200Cیو\u200Cال"
+to = "TUL"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "جی اف آر"
+to = "GFR"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "جی ای آر"
+to = "GER"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "جی سی اس"
+to = "GCS"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "جی\u200Cاف\u200Cآر"
+to = "GFR"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "جی\u200Cای\u200Cآر"
+to = "GER"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "جی\u200Cسی\u200Cاس"
+to = "GCS"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "دی اند سی"
+to = "D&C"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "دی جی"
+to = "DJ"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "دی وی تی"
+to = "DVT"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "دیاندسی"
+to = "D&C"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "دیویتی"
+to = "DVT"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "دیوی\u200Cتی"
+to = "DVT"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "دی\u200Cاند\u200Cسی"
+to = "D&C"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "دی\u200Cوی\u200Cتی"
+to = "DVT"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سی آر آی اف"
+to = "CRIF"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سی آر ال"
+to = "CRL"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سی آر پی"
+to = "CRP"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سی او پی دی"
+to = "COPD"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سی اچ اف"
+to = "CHF"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سی ایکس آر"
+to = "CXR"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سی بی دی"
+to = "CBD"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سی بی سی"
+to = "CBC"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سی بیسی"
+to = "CBC"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سی تی اس"
+to = "CTS"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سی سی یو"
+to = "CCU"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سی سیو"
+to = "CCU"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سی وی ای"
+to = "CVA"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سی وی پی"
+to = "CVP"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سی پی آر"
+to = "CPR"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سی-سی-یو"
+to = "CCU"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سیاوپی\u200Cدی"
+to = "COPD"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سیاچ\u200Cاف"
+to = "CHF"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سیایکسآر"
+to = "CXR"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سیبیسی"
+to = "CBC"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سیتیاس"
+to = "CTS"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سیسی یو"
+to = "CCU"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سیسیو"
+to = "CCU"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سیوی\u200Cای"
+to = "CVA"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سیپیآر"
+to = "CPR"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سی\u200Cآر\u200Cآی\u200Cاف"
+to = "CRIF"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سی\u200Cآر\u200Cال"
+to = "CRL"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سی\u200Cآر\u200Cپی"
+to = "CRP"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سی\u200Cاو\u200Cپی\u200Cدی"
+to = "COPD"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سی\u200Cاچ\u200Cاف"
+to = "CHF"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سی\u200Cایکس\u200Cآر"
+to = "CXR"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سی\u200Cبی\u200Cدی"
+to = "CBD"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سی\u200Cبی\u200Cسی"
+to = "CBC"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سی\u200Cتی\u200Cاس"
+to = "CTS"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سی\u200Cسیو"
+to = "CCU"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سی\u200Cسی\u200Cیو"
+to = "CCU"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سی\u200Cوی\u200Cای"
+to = "CVA"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سی\u200Cوی\u200Cپی"
+to = "CVP"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سی\u200Cپی\u200Cآر"
+to = "CPR"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "وی اس"
+to = "V/S"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ویاس"
+to = "V/S"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "وی\u200Cاس"
+to = "V/S"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پی آر ان"
+to = "PRN"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پی آی"
+to = "PI"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پی اس وی"
+to = "PSV"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پی اف ان ای"
+to = "PFNA"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پی ای"
+to = "PE"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پی تی"
+to = "PT"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پی تی تی"
+to = "PTT"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پی سی ان ال"
+to = "PCNL"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پی سی دبلیو پی"
+to = "PCWP"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پیای"
+to = "PE"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پیسیانال"
+to = "PCNL"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پی\u200Cآر\u200Cان"
+to = "PRN"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پی\u200Cآی"
+to = "PI"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پی\u200Cاس\u200Cوی"
+to = "PSV"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پی\u200Cاف\u200Cان\u200Cای"
+to = "PFNA"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پی\u200Cای"
+to = "PE"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پی\u200Cتی"
+to = "PT"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پی\u200Cتی\u200Cتی"
+to = "PTT"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پی\u200Cدی\u200Cاس"
+to = "PDS"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پی\u200Cسی\u200Cان\u200Cال"
+to = "PCNL"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پی\u200Cسی\u200Cدبلیو\u200Cپی"
+to = "PCWP"
+category = "abbreviation_expansion"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "C سی یو"
+to = "CCU"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "C سی\u200Cیو"
+to = "CCU"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "Cسی یو"
+to = "CCU"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "Joint حیف"
+to = "Hip"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "V/S فوتیدار"
+to = "V/S stable"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "V/S پایدار"
+to = "V/S stable"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آب مقطر"
+to = "DW"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آدنومیوز"
+to = "Adenomyosis"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آدنکس راست"
+to = "right adnexa"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آرتروتومی"
+to = "Arthrotomy"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آرتروز"
+to = "Arthrosis"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آرتروسکوپ"
+to = "Arthroscope"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آرتروسکوپی"
+to = "Arthroscopy"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آرتروپلاستی"
+to = "Arthroplasty"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آزادسازی انگشت ماشه\u200Cای"
+to = "Trigger finger release"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آزادسازی تونل کارپ"
+to = "Carpal tunnel release"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آزادسازی لیگامان"
+to = "Ligament release"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آزادسازی چسبندگی روده"
+to = "Enterolysis"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آسپرین"
+to = "Aspirin"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آمبولی ریوی"
+to = "PE"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آناستوموز با استاپلر"
+to = "Stapled anastomosis"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آناستوموز کولورکتال"
+to = "Colorectal anastomosis"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آنتی بادی"
+to = "Ab"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آنتی ژن اختصاصی پروستات"
+to = "PSA"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آنتی\u200Cبادی"
+to = "Ab"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آنتی\u200Cژن اختصاصی پروستات"
+to = "PSA"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آنزیمهای Heartی"
+to = "cardiac enzymes"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آنزیمهای قلبی"
+to = "cardiac enzymes"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آنزیم\u200Cهای قلبی"
+to = "cardiac enzymes"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آنکوئیک"
+to = "Anechoic"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آپاندیسیت"
+to = "Appendicitis"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آپاچی دو"
+to = "APACHE II"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آکرومیون"
+to = "Acromion"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "آکرومیوپلاستی"
+to = "Acromioplasty"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ابداکشن پیلو"
+to = "Abduction pillow"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اتاق عمل"
+to = "OR"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اثنی عشر"
+to = "Duodenum"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "احیاء قلبی ریوی"
+to = "CPR"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "احیای قلبی ریوی"
+to = "CPR"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "از راه دهان چیزی نخورد"
+to = "NPO"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اس پی او دو"
+to = "SpO2"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "استئوتومی کالکانئوس"
+to = "Calcaneal osteotomy"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "استابولوم"
+to = "Acetabulum"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "استاپل"
+to = "Staple"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "استاپلر"
+to = "Stapler"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "استخراج با بالون"
+to = "Balloon extraction"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "استخوان بازو"
+to = "Humerus"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "استخوان بینی"
+to = "Nasal bone"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "استخوان خاجی"
+to = "Sacrum"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "استخوان ران"
+to = "Femur"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "استراحت مطلق در بستر"
+to = "CBR"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "استریل"
+to = "Sterile"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "استنت DJ"
+to = "Double-J stent"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "استنت دبل جی"
+to = "Double-J stent"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اسفنکتروتومی"
+to = "Sphincterotomy"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اسلیو گاسترکتومی"
+to = "Sleeve gastrectomy"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اسپلنومگالی"
+to = "Splenomegaly"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اسپلینت"
+to = "Splint"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اسپلینت بینی"
+to = "Nasal splint"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اسپواوتو"
+to = "SpO2"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اسکاروتومی"
+to = "Scar revision"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اسکافوئید"
+to = "Scaphoid"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اس\u200Cپی\u200Cاو\u200Cدو"
+to = "SpO2"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اشباع اکسیژن"
+to = "SpO2"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "افزایش فشار خون"
+to = "HTN"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ان پ او"
+to = "NPO"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ان پیو"
+to = "NPO"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اندام تحتانی"
+to = "Lower limb"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اندام فوقانی"
+to = "Upper limb"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اندوسکوپ"
+to = "Endoscope"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اندومتر"
+to = "Endometrium"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اندومتریوز"
+to = "Endometriosis"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اندومتریوما"
+to = "Endometrioma"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "انفارکتوس میوکارد"
+to = "MI"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "انکور سوچور"
+to = "Anchor suture"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "انگشت دست"
+to = "Finger"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "انگشت ماشه\u200Cای"
+to = "Trigger finger"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "انگشت پا"
+to = "Toe"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اومنتوم"
+to = "Omentum"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اپی\u200Cنفرین"
+to = "Epinephrine"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اچ بی ای وان سی"
+to = "HbA1c"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اچ\u200Cبی\u200Cای\u200Cوان\u200Cسی"
+to = "HbA1c"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اکسزیون سینوس پایلونیدال"
+to = "Pilonidal sinus excision"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "اکوژنیسیته"
+to = "Echogenicity"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ایزواکوئیک"
+to = "Isoechoic"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ایسکمیک"
+to = "ischemic"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ایلئوستومی"
+to = "Ileostomy"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "بارداری"
+to = "Pregnancy"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "بارداری خارج رحمی"
+to = "Ectopic pregnancy"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "بارداری خارج\u200Cرحمی"
+to = "Ectopic pregnancy"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "بازسازی لیگامان"
+to = "Ligament reconstruction"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "بازسازی لیگامان صلیبی قدامی"
+to = "ACL reconstruction"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "بافت زیرجلدی"
+to = "Subcutaneous tissue"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "بافت نکروتیک"
+to = "Necrotic tissue"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "بتادین"
+to = "Betadine"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "برداشتن از راه مجرا"
+to = "TUR"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "برداشتن خال"
+to = "Nevus excision"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "برداشتن پروستات از راه مجرا"
+to = "TURP"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "بررسی دستگاه ها"
+to = "ROS"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "بررسی دستگاه\u200Cها"
+to = "ROS"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "بزرگی خوش خیم پروستات"
+to = "BPH"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "بزرگی خوش\u200Cخیم پروستات"
+to = "BPH"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "بعد از ظهر"
+to = "PM"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "بقایای بارداری"
+to = "RPOC"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "بلوک فاست"
+to = "Facet block"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "بند ناف"
+to = "Umbilical cord"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "به اندازه کافی"
+to = "QS"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "به مقدار کافی"
+to = "QS"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "بورسکتومی"
+to = "Bursectomy"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "بیماری مزمن انسدادی ریوی"
+to = "COPD"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "بیهوشی عمومی"
+to = "GA"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "بیوپسی"
+to = "Biopsy"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "بی\u200Cحسی اسپاینال"
+to = "SA"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تاریخ احتمالی زایمان"
+to = "EDC"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تامپون بینی"
+to = "Nasal packing"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تاندون"
+to = "Tendon"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تاندون آشیل"
+to = "Achilles tendon"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تاندون بایسپس"
+to = "Biceps tendon"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تب روماتیسمی حاد"
+to = "ARF"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تجزیه ادرار"
+to = "U/A"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ترشحات چرکی"
+to = "Purulent discharge"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ترمیم اسکار"
+to = "Scar revision"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ترمیم تاندون آشیل"
+to = "Achilles tendon repair"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ترمیم روتاتور کاف"
+to = "Rotator cuff repair"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ترمیم فتق"
+to = "Hernia repair"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ترمیم فتق اینگوئینال"
+to = "Inguinal hernia repair"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ترمیم فتق نافی"
+to = "Umbilical hernia repair"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ترمیم لیگامان"
+to = "Ligament repair"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ترومبوز وریدی عمقی"
+to = "DVT"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ترومبوفلبیت"
+to = "Thrombophlebitis"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تروپونین"
+to = "Troponin"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تروکار"
+to = "Trocar"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تروکانتر بزرگ"
+to = "Greater trochanter"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تری گلیسرید"
+to = "TG"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تری یدوتیرونین"
+to = "T3"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تریامسینولون"
+to = "Triamcinolone"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تری\u200Cگلیسرید"
+to = "TG"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تری\u200Cیدوتیرونین"
+to = "T3"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تزریق داخل مفصلی"
+to = "Intra-articular injection"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تزریق دکستروز 10 درصد در آب"
+to = "D10W"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = true
+
+[[rules]]
+from = "تزریق دکستروز 20 درصد در آب"
+to = "D20W"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = true
+
+[[rules]]
+from = "تزریق دکستروز 5 درصد در آب"
+to = "D5W"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = true
+
+[[rules]]
+from = "تزریق دکستروز 50 درصد در آب"
+to = "D50W"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = true
+
+[[rules]]
+from = "تزریق فورامینال کورتون"
+to = "Foraminal steroid injection"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تست تحمل ورزش"
+to = "ETT"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تعبیه استنت دبل جی"
+to = "Double-J stent insertion"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تعبیه سوند فولی"
+to = "Foley catheter insertion"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تعبیه پورت"
+to = "Port insertion"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تعداد تنفس"
+to = "RR"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تعویض کامل Joint حیف"
+to = "THA"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تعویض کامل Joint هیپ"
+to = "THA"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تعویض کامل مفصل زانو"
+to = "TKA"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تعویض کامل مفصل هیپ"
+to = "THA"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تغییرات فیبروکیستیک"
+to = "Fibrocystic change"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تناکولوم"
+to = "Tenaculum"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تنفس کنترل شده"
+to = "CR"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تنودز بایسپس"
+to = "Biceps tenodesis"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تنگ کننده عروق ریوی هیپوکسیک"
+to = "HPV"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تنگی عروق ریوی هیپوکسیک"
+to = "HPV"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تنگی هیپرتروفیک پیلور"
+to = "HPS"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تهوع و استفراغ"
+to = "N&V"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تورنیکه"
+to = "Tourniquet"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تیروئید"
+to = "Thyroid"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تیروئیدیت هاشیموتو"
+to = "Hashimoto thyroiditis"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "تیروکسین"
+to = "T4"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "جااندازی باز"
+to = "Open reduction"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "جااندازی بسته"
+to = "Closed reduction"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "جااندازی دررفتگی شانه"
+to = "Shoulder dislocation reduction"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "جااندازی شکستگی بینی"
+to = "Nasal fracture reduction"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "جدار شکم"
+to = "Abdominal wall"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "جراحی رویژن"
+to = "Revision surgery"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "جفت چسبنده"
+to = "Placenta accreta"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "جنتامایسین"
+to = "Gentamicin"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "جوش نخوردگی"
+to = "Nonunion"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "حادثه عروق مغزی"
+to = "CVA"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "حداکثر سرعت سیستولیک"
+to = "PSV"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "حفره اندومتر"
+to = "Endometrial cavity"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "خدمات فوریت های پزشکی"
+to = "EMS"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "خدمات فوریت\u200Cهای پزشکی"
+to = "EMS"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "خروج پلاک و پیچ"
+to = "Hardware removal"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "خوش\u200Cخیم"
+to = "Benign"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "خون در مدفوع"
+to = "OB"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "خون مخفی در مدفوع"
+to = "OB"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "داخل جلدی"
+to = "ID"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "دبریدمان"
+to = "Debridement"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "دبل جی"
+to = "DJ"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "دبل\u200Cجی"
+to = "DJ"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "در صورت نیاز"
+to = "PRN"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "درجه حرارت"
+to = "T"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "دررفتگی"
+to = "Dislocation"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "درشت\u200Cنی"
+to = "Tibia"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "درن جکسون"
+to = "Jackson drain"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "درون عضلانی"
+to = "IM"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "دفرمیتی"
+to = "Deformity"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "دلتوئید"
+to = "Deltoid"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "دهانه داخلی رحم"
+to = "Internal os"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "دهانه رحم"
+to = "Cervix"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "دو بار در روز"
+to = "BD"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "دور سر"
+to = "HC"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "دور شکم"
+to = "AC"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "دپو مدرول"
+to = "Depo-Medrol"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "دکستروز 5 درصد در آب"
+to = "D5W"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = true
+
+[[rules]]
+from = "دکستروز 5 درصد در سالین"
+to = "D5S"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = true
+
+[[rules]]
+from = "دکستروز 5% در آب"
+to = "D5W"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = true
+
+[[rules]]
+from = "دکستروز 5% در سالین"
+to = "D5S"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = true
+
+[[rules]]
+from = "دکستروز سالین"
+to = "DS"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "دکمپریشن لیزری دیسک"
+to = "Laser disc decompression"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "دی دایمر"
+to = "D-dimer"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "دی و سی"
+to = "D&C"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "دیابت ملیتوس"
+to = "diabetes mellitus"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "دیافراگم"
+to = "Diaphragm"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "دیسک بین مهره\u200Cای"
+to = "Intervertebral disc"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "دیلاتاسیون"
+to = "Dilation"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "دیلاتاسیون و کورتاژ"
+to = "D&C"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "دی\u200Cدایمر"
+to = "D-dimer"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "رادیوس"
+to = "Radius"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "رادیوگرافی"
+to = "X-ray"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "رادیوگرافی قفسه سینه"
+to = "CXR"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "راه هوایی، تنفس و گردش خون"
+to = "ABC"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "رزکتوسکوپ"
+to = "Resectoscope"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "رزکسیون ارتروپلاستی"
+to = "Resection arthroplasty"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "رزکسیون پرولاپس رکتوم"
+to = "Rectal prolapse resection"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "رفلاکس معده به مری"
+to = "GER"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "رنج نرمال بین المللی"
+to = "INR"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "رنج نرمال بین\u200Cالمللی"
+to = "INR"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "روتاتور کاف"
+to = "Rotator cuff"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "روزی سه بار خورده شود"
+to = "TDS"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "رکورواتوم"
+to = "Recurvatum"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "رینگ فورسپس"
+to = "Ring forceps"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ریکاوری"
+to = "Recovery"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "زمان نسبی ترومبوپلاستین"
+to = "PTT"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "زمان پروترومبین"
+to = "PT"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "زوال تهویه ای هیپوکسیک"
+to = "HVD"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "زوال تهویه\u200Cای هیپوکسیک"
+to = "HVD"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "زیر بغل"
+to = "Ax"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "زیر جلدی"
+to = "SC"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ساک بارداری"
+to = "Gestational sac"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ستون فقرات"
+to = "Spine"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سر رادیوس"
+to = "Radial head"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سرعت دیاستولیک نهایی"
+to = "EDV"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سرعت رسوب گلبول قرمز"
+to = "ESR"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سرویکس"
+to = "Cervix"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سزارین"
+to = "Cesarean section"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سفازولین"
+to = "Cefazolin"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سقط فراموش شده"
+to = "Missed abortion"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سقط ناقص"
+to = "Incomplete abortion"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سلول قرمز خون"
+to = "RBC"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سن بارداری"
+to = "Gestational age"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سنترالیزاسیون مینیسک"
+to = "Meniscus centralization"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سندرم تونل کارپ"
+to = "CTS"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سندرم دسترس تنفس بزرگسال"
+to = "ARDS"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سندرم زجر تنفسی حاد"
+to = "ARDS"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سنگ\u200Cشکنی"
+to = "Lithotripsy"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سه بار در روز"
+to = "TDS"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سوند فولی"
+to = "Foley"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سوندفولی"
+to = "Foley"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سونوگرافی"
+to = "Ultrasound"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سونوگرافی کالر داپلر"
+to = "Color Doppler"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سوپاین"
+to = "Supine"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سکته قلبی"
+to = "MI"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سکته مغزی"
+to = "CVA"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سی آرم"
+to = "C-arm"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سی ایکسار"
+to = "CXR"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سیتولوژی"
+to = "Cytology"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سیستم گزارش\u200Cدهی و داده\u200Cهای تصویربرداری پستان"
+to = "BI-RADS"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سیستوسکوپی"
+to = "Cystoscopy"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سینوس پایلونیدال"
+to = "Pilonidal sinus"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سینووکتومی"
+to = "Synovectomy"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سینوویت"
+to = "Synovitis"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "سی\u200Cآرم"
+to = "C-arm"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "شاخص توده بدن"
+to = "BMI"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "شاخص مایع آمنیوتیک"
+to = "AFI"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "شاخص مقاومت"
+to = "RI"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "شاخص پالس"
+to = "PI"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "شانه منجمد"
+to = "Frozen shoulder"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "شریان بند ناف"
+to = "Umbilical artery"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "شریان رادیال"
+to = "Radial artery"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "شریان رحمی"
+to = "Uterine artery"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "شریان فمورال"
+to = "Femoral artery"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "شریان مغزی میانی"
+to = "Middle cerebral artery"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "شریان ورتبرال"
+to = "Vertebral artery"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "شریان پوپلیته"
+to = "Popliteal artery"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "شریان کاروتید"
+to = "Carotid artery"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "شریان کلیوی"
+to = "Renal artery"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "شست دست"
+to = "Thumb"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "شست پا"
+to = "Hallux"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "شفت فمور"
+to = "Femoral shaft"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "شمارش سلولهای خون"
+to = "CBC"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "شمارش سلول\u200Cهای خون"
+to = "CBC"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "شمارش کامل سلولهای خونی"
+to = "CBC"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "صبح و شب"
+to = "M&N"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ضخامت پشت گردنی"
+to = "NT"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ضربان قلب"
+to = "HR"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ضربان قلب جنین"
+to = "FHR"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "طول استخوان ران جنین"
+to = "FL"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "طول سر تا باسن جنین"
+to = "CRL"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "طول سرویکس"
+to = "Cervical length"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "عدم پیگیری"
+to = "DS"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "علائم حیاتی"
+to = "V/S"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "عمل برداشتن از طریق پیشابراه"
+to = "TUR"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "غده بزاقی"
+to = "Salivary gland"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "غده تحت فکی"
+to = "Submandibular gland"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "غده لنفاوی"
+to = "Lymph node"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "غده پاروتید"
+to = "Parotid gland"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "فشار خون دیاستولیک"
+to = "DBP"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "فشار خون سیستولیک"
+to = "SBP"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "فشار متوسط شریانی"
+to = "MAP"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "فشار ورید مرکزی"
+to = "CVP"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "فضای اشغال\u200Cکننده"
+to = "SOL"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "فقرات کمری"
+to = "Lumbar vertebrae"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "فلوروسکوپی"
+to = "Fluoroscopy"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "فلپ اومنتوم"
+to = "Omental flap"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "فلپ پوستی"
+to = "Skin flap"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "فیبروآدنوما"
+to = "Fibroadenoma"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "فیبروم"
+to = "Fibroma"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "فیبولا"
+to = "Fibula"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "فیستول"
+to = "Fistula"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "فیستول شریانی وریدی"
+to = "AV fistula"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "فیستولوتومی"
+to = "Fistulotomy"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "فیستولکتومی"
+to = "Fistulectomy"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "فیکساسیون باز و تثبیت داخلی"
+to = "ORIF"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "فیکساسیون داخلی"
+to = "Internal fixation"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "فیکساسیون داخلی با جااندازی بسته"
+to = "CRIF"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "قابل تزریق، تزریق کردن"
+to = "inj"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "قبل از ظهر"
+to = "AM"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "قطر دوپارییتال"
+to = "BPD"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "قطع پیگیری"
+to = "DS"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "قفسه سینه"
+to = "Chest"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "قلبی تنفسی"
+to = "CR"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "قند خون ناشتا"
+to = "FBS"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "لاپاراتومی"
+to = "Laparotomy"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "لاپاروتومی"
+to = "Laparotomy"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "لاپروتومی"
+to = "Laparotomy"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "لنف نود راکتیو"
+to = "Reactive lymph node"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "لنفادنکتومی"
+to = "Lymphadenectomy"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "لوله بینی - معده ای"
+to = "NG Tube"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "لوله بینی - معده\u200Cای"
+to = "NG Tube"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "لوله داخل نای"
+to = "ETT"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "لگزیتی"
+to = "Laxity"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "لگنچه کلیه"
+to = "Renal pelvis"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "لیتوتومی"
+to = "Lithotomy"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "لیتوکلاست"
+to = "Lithoclast"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "لیدوکائین"
+to = "Lidocaine"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "لیزر CO2"
+to = "CO2 laser"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = true
+
+[[rules]]
+from = "لیپوپروتئین با چگالی زیاد"
+to = "HDL"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "لیپوپروتئین با چگالی کم"
+to = "LDL"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "لیگامان"
+to = "Ligament"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "لیگامان تالوفیبولار قدامی"
+to = "ATFL"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "لیگامان صلیبی قدامی"
+to = "ACL"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "لیگامان کولترال مدیال"
+to = "MCL"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ماموگرافی"
+to = "Mammography"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "مانیپولاسیون"
+to = "Manipulation"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "مایع آمنیوتیک"
+to = "Amniotic fluid"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "متاکارپ"
+to = "Metacarpal"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "مجرای ادراری"
+to = "Urethra"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "مجرای صفراوی مشترک"
+to = "CBD"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "محدودیت رشد داخل رحمی"
+to = "IUGR"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "مدیاستن"
+to = "Mediastinum"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "مراقبتهای ویژه"
+to = "ICU"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "مراقبت\u200Cهای ویژه"
+to = "ICU"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "مرگ جنین"
+to = "Fetal demise"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "مفصل حیف"
+to = "Hip"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "مفصل ران"
+to = "Hip"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "مفصل فاست"
+to = "Facet joint"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "مفصل هیپ"
+to = "Hip"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "مفصل کارپومتاکارپال"
+to = "CMC joint"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "مفصل گلنوهومرال"
+to = "Glenohumeral joint"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "مقیاس کما گلاسکو"
+to = "GCS"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "مونوکریل"
+to = "Monocryl"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "مچ دست"
+to = "Wrist"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "مچ پا"
+to = "Ankle"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "میانه روز"
+to = "MD"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "میانه شب"
+to = "MN"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "میخ فمورال پروگزیمال ضد چرخش"
+to = "PFNA"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "میزان رسوب گلبول قرمز"
+to = "ESR"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "میزان ضربان قلب جنین"
+to = "FHR"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "مینیسک"
+to = "Meniscus"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "میومتر"
+to = "Myometrium"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "میوکاردیال اینفارکشن"
+to = "myocardial infarction"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "میوکاردیالاینفارکشن"
+to = "myocardial infarction"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "میکروسکوپ"
+to = "Microscope"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "میکروکلسیفیکاسیون"
+to = "Microcalcification"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ن پ و"
+to = "NPO"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "نارسایی احتقانی قلب"
+to = "CHF"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "نارسایی احتقانی قلبی"
+to = "CHF"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "نارسایی قلبی"
+to = "HF"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "نازک\u200Cنی"
+to = "Fibula"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ندول تیروئید"
+to = "Thyroid nodule"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "نرمال سالین"
+to = "Normal Saline"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "نرمال\u200Cسالین"
+to = "NS"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "نسبت سیستول به دیاستول"
+to = "S/D"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "نفرولیتوتومی از طریق پوست"
+to = "PCNL"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "نمونه\u200Cبرداری"
+to = "Biopsy"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "نوار قلب"
+to = "ECG"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "نورولیز"
+to = "Neurolysis"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "نورکتومی"
+to = "Neurectomy"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "نیتروژن اوره خون"
+to = "BUN"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "نیمه\u200Cنشسته"
+to = "Semi-sitting"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "هایپر تمشن"
+to = "hypertension"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "هایپر تنشن"
+to = "hypertension"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "هایپرتمشن"
+to = "hypertension"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "هایپرتنشن"
+to = "hypertension"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "هتروژن"
+to = "Heterogeneous"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "هر دو ساعت"
+to = "Q2H"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "هر ساعت"
+to = "QH"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "هر سه ساعت"
+to = "Q3H"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "هموروئید"
+to = "Hemorrhoid"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "هموروئیدکتومی"
+to = "Hemorrhoidectomy"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "هموستاز"
+to = "Hemostasis"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "هموگلوبین ای وان سی"
+to = "HbA1c"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "هورمون محرک تیروئید"
+to = "TSH"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "هومروس"
+to = "Humerus"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "هپارین"
+to = "Heparin"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "هپارین لاک"
+to = "HL"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "هیدرونفروز"
+to = "Hydronephrosis"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "هیستروسکوپی"
+to = "Hysteroscopy"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "هیپراکوئیک"
+to = "Hyperechoic"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "هیپواکوئیک"
+to = "Hypoechoic"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "واحد مراقبت قلبی"
+to = "CCU"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "واحد مراقبت های ویژه"
+to = "ICU"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "واحد مراقبتهای ویژه"
+to = "ICU"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "واحد مراقبت\u200Cهای ویژه"
+to = "ICU"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "والگوس"
+to = "Valgus"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ورید اجوف تحتانی"
+to = "IVC"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ورید سفالیک"
+to = "Cephalic vein"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ورید صافن"
+to = "Saphenous vein"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ورید طحالی"
+to = "Splenic vein"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ورید پورت"
+to = "Portal vein"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ورید ژوگولار"
+to = "Jugular vein"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ورید کلیوی"
+to = "Renal vein"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "وزن تخمینی جنین"
+to = "EFW"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "وضعیت ترندلنبرگ"
+to = "Trendelenburg position"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "ویکریل"
+to = "Vicryl"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پاتولوژی"
+to = "Pathology"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پانسمان"
+to = "Dressing"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پانسمان استریل"
+to = "Sterile dressing"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پانکراس"
+to = "Pancreas"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پايدار"
+to = "stable"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پایدار"
+to = "stable"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پرزانتاسیون سفالیک"
+to = "Cephalic presentation"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پروتز سیمانی"
+to = "Cemented prosthesis"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پروتز هینج"
+to = "Hinge prosthesis"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پروستات"
+to = "Prostate"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پروفایل بیوفیزیکی"
+to = "BPS"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پرولاپس رکتوم"
+to = "Rectal prolapse"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پرپ و درپ"
+to = "P&D"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پریتوئن"
+to = "Peritoneum"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پلاسمای تازه منجمد شده"
+to = "FFP"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پنی سیلین"
+to = "Pen"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پنی\u200Cسیلین"
+to = "Pen"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پورت زیرجلدی"
+to = "Subcutaneous port"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پولمونری امبولیسم"
+to = "pulmonary embolism"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پولمونریامبولیسم"
+to = "pulmonary embolism"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پولیپکتومی"
+to = "Polypectomy"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "پی ار ان"
+to = "PRN"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "چهار بار در روز"
+to = "QID"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "کات ترفولی"
+to = "Foley"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "کاتتر فولی"
+to = "Foley"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "کاتتر ورید مرکزی"
+to = "Central venous catheter"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "کاتترفولی"
+to = "Foley"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "کاتتریزاسیون ورید مرکزی"
+to = "Central venous catheterization"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "کارگذاری مش"
+to = "Mesh placement"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "کالج رادیولوژی آمریکا"
+to = "ACR"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "کالکانئوس"
+to = "Calcaneus"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "کانال اینگوئینال"
+to = "Inguinal canal"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "کانال فمورال"
+to = "Femoral canal"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "کاندید دی اند سی"
+to = "candidate for D&C"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "کاندید دی\u200Cاند\u200Cسی"
+to = "candidate for D&C"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "کبد چرب"
+to = "Fatty liver"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "کسر جهشی"
+to = "EF"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "کشیدن ناخن"
+to = "Nail avulsion"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "کلانژیوپانکراتوگرافی رتروگراد اندوسکوپیک"
+to = "ERCP"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "کلسترول"
+to = "Chol"
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "کلسیفیکاسیون"
+to = "Calcification"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "کنتراکچر"
+to = "Contracture"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "کوراکوئید"
+to = "Coracoid"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "کورتاژ"
+to = "Curettage"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "کورتاژ تخلیه\u200Cای"
+to = "Evacuation curettage"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "کوله سیستکتومی"
+to = "Cholecystectomy"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "کولون سیگموئید"
+to = "Sigmoid colon"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "کپسولورافی"
+to = "Capsulorrhaphy"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "کیست پستان"
+to = "Breast cyst"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "کیسه زرده"
+to = "Yolk sac"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "کیسه صفرا"
+to = "Gallbladder"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "گازهای خون شریانی"
+to = "ABG"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "گایدوایر"
+to = "Guidewire"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "گرافت استخوان"
+to = "Bone graft"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "گرافت استخوان ایلیاک"
+to = "Iliac bone graft"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "گردن فمور"
+to = "Femoral neck"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "گرید جفت"
+to = "Placental grade"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "گلبول سفید خون"
+to = "WBC"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "گلبول قرمز خون"
+to = "RBC"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "گوش، حلق و بینی"
+to = "ENT"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "یورتروسکوپ"
+to = "Ureteroscope"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "یورتروسکوپی"
+to = "Ureteroscopy"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "یورتروسکوپی و سنگ\u200Cشکنی"
+to = "TUL"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "یورتروپلاستی"
+to = "Urethroplasty"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false

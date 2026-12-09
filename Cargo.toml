@@ -36,6 +36,12 @@ serde = { version = "=1.0.229", features = ["derive"] }
 toml = "=1.2.3"
 # Centralized error types (src/error.rs).
 thiserror = "=2.0.21"
+# UAX #15 Unicode normalization (NFKC) for the deterministic medical text
+# pipeline (src/processing/normalize.rs): the reference implementation runs
+# `unicodedata.normalize("NFKC", ...)`, and clinical glyph canonicalization
+# (Arabic presentation forms, unit/fraction glyphs) must not be hand-rolled.
+# MIT/Apache-2.0; single dependency (tinyvec).
+unicode-normalization = "=0.1.24"
 # ASR engine: offline Zipformer2/RNN-T streaming recognition (TinyASR,
 # vendored at commit 8ca4715e57fce38e7e48a3fc2558776dd29b1d53).
 # NOTE: GPL-3.0-or-later — see src/license/mod.rs before distributing.
@@ -47,6 +53,27 @@ tinyasr = { path = "third_party/tinyasr" }
 # by tests on any platform). Note the Linux backend links libasound, so
 # `--features cpal` on Linux needs ALSA development libraries.
 cpal = { version = "=0.18.2", optional = true }
+
+# Win32 surface for Phase 6 safe focus tracking and text injection
+# (src/injection/): foreground/focus capture (GetForegroundWindow,
+# GetGUIThreadInfo), Unicode SendInput (KEYEVENTF_UNICODE), clipboard APIs
+# with sequence numbers + global-memory preservation, and window-class /
+# control helpers for the `--injection-lab` synthetic-text utility.
+# Vendored windows-rs 0.62 (see third_party/ + [patch.crates-io] below);
+# features match scripts/vendor_deps.py INJECTION_WINDOWS_FEATURES.
+# Win32_Graphics_Gdi is required: WNDCLASSW carries a Gdi::HBRUSH field and
+# is gated on it. Target-gated: not compiled on non-Windows platforms.
+[target.'cfg(windows)'.dependencies]
+windows = { path = "third_party/windows", features = [
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Controls",
+    "Win32_System_DataExchange",
+    "Win32_System_Memory",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Threading",
+    "Win32_Graphics_Gdi",
+] }
 
 [features]
 # Real capture host (CPAL -> WASAPI on Windows, ALSA on Linux). Off by
@@ -76,6 +103,9 @@ serde_spanned = { path = "third_party/serde_spanned" }
 winnow = { path = "third_party/winnow" }
 thiserror = { path = "third_party/thiserror" }
 thiserror-impl = { path = "third_party/thiserror-impl" }
+# Phase 5: Unicode normalization (text pipeline) + its only dependency.
+unicode-normalization = { path = "third_party/unicode-normalization" }
+tinyvec = { path = "third_party/tinyvec" }
 syn = { path = "third_party/syn" }
 # syn 2 for windows-implement/windows-interface (Phase 2 capture stack).
 # Two `[patch]` entries for the same package name coexist as long as their

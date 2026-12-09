@@ -37,13 +37,71 @@ jobs:
           key: windows-${{ hashFiles('Cargo.lock') }}
 
       - name: cargo fmt --check
-        run: cargo fmt --all --check
+        shell: pwsh
+        run: |
+          # On mismatch, surface the diff as ::error:: annotations so the
+          # exact rustfmt expectation is readable from the checks API.
+          $out = cargo fmt --all --check 2>&1 | Out-String
+          if ($LASTEXITCODE -ne 0) {
+            $lines = $out -split "`n"
+            $start = 0
+            for ($i = 0; $i -lt $lines.Count; $i++) {
+              if ($lines[$i] -match '^error') { $start = $i; break }
+            }
+            $n = 0
+            foreach ($l in ($lines[$start..($lines.Count-1)])) {
+              if ($n -ge 80) { break }
+              $e = $l -replace '%', '%25' -replace "`r", '' -replace "`n", ''
+              Write-Output "::error::fmt: $e"
+              $n = $n + 1
+            }
+            exit 1
+          }
 
+      # The sandbox cannot read raw step logs; on failure each cargo step
+      # surfaces its diagnostics as ::error:: annotations (readable from the
+      # checks API) instead.
       - name: cargo check (all features)
-        run: cargo check --all-targets --all-features --offline
+        shell: pwsh
+        run: |
+          $out = cargo check --all-targets --all-features --offline 2>&1 | Out-String
+          Write-Output $out
+          if ($LASTEXITCODE -ne 0) {
+            $lines = $out -split "`n"
+            $start = 0
+            for ($i = 0; $i -lt $lines.Count; $i++) {
+              if ($lines[$i] -match '^error') { $start = $i; break }
+            }
+            $n = 0
+            foreach ($l in ($lines[$start..($lines.Count-1)])) {
+              if ($n -ge 80) { break }
+              $e = $l -replace '%', '%25' -replace "`r", '' -replace "`n", ''
+              Write-Output "::error::check: $e"
+              $n = $n + 1
+            }
+            exit 1
+          }
 
       - name: cargo clippy (all targets, all features)
-        run: cargo clippy --all-targets --all-features --offline -- -D warnings
+        shell: pwsh
+        run: |
+          $out = cargo clippy --all-targets --all-features --offline -- -D warnings 2>&1 | Out-String
+          Write-Output $out
+          if ($LASTEXITCODE -ne 0) {
+            $lines = $out -split "`n"
+            $start = 0
+            for ($i = 0; $i -lt $lines.Count; $i++) {
+              if ($lines[$i] -match '^error') { $start = $i; break }
+            }
+            $n = 0
+            foreach ($l in ($lines[$start..($lines.Count-1)])) {
+              if ($n -ge 80) { break }
+              $e = $l -replace '%', '%25' -replace "`r", '' -replace "`n", ''
+              Write-Output "::error::clippy: $e"
+              $n = $n + 1
+            }
+            exit 1
+          }
 
       # Runtime ASR assets from the pinned tinyasr revision (build-time
       # provisioning; the application itself never downloads anything).
@@ -82,6 +140,12 @@ jobs:
             "### cargo test FAILED" | Out-File -Append $env:GITHUB_STEP_SUMMARY
             Select-String -Path test-output.txt -Pattern 'FAILED|failures:|panicked|assertion|left:|right:|^error' |
               Select-Object -First 60 | ForEach-Object { $_.Line } | Out-File -Append $env:GITHUB_STEP_SUMMARY
+            $fail = Select-String -Path test-output.txt -Pattern '\.\.\. FAILED|panicked at|assertion .* failed|^\s+left:|^\s+right:' -Context 0,1
+            foreach ($m in ($fail | Select-Object -Last 10)) {
+              $msg = (@($m.Line) + @($m.Context.PostContext)) -join ' | '
+              $e = $msg -replace '%', '%25' -replace "`r", '' -replace "`n", ''
+              Write-Output "::error::test: $e"
+            }
           }
           exit $code
 
@@ -94,6 +158,12 @@ jobs:
             "### cargo test (all features) FAILED" | Out-File -Append $env:GITHUB_STEP_SUMMARY
             Select-String -Path test-output-all.txt -Pattern 'FAILED|failures:|panicked|assertion|left:|right:|^error' |
               Select-Object -First 60 | ForEach-Object { $_.Line } | Out-File -Append $env:GITHUB_STEP_SUMMARY
+            $fail = Select-String -Path test-output-all.txt -Pattern '\.\.\. FAILED|panicked at|assertion .* failed|^\s+left:|^\s+right:' -Context 0,1
+            foreach ($m in ($fail | Select-Object -Last 10)) {
+              $msg = (@($m.Line) + @($m.Context.PostContext)) -join ' | '
+              $e = $msg -replace '%', '%25' -replace "`r", '' -replace "`n", ''
+              Write-Output "::error::test: $e"
+            }
           }
           exit $code
 

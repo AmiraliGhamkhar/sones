@@ -23,6 +23,7 @@ pub mod config;
 pub mod diagnostics;
 pub mod dictation;
 pub mod error;
+pub mod injection;
 pub mod license;
 pub mod processing;
 pub mod session;

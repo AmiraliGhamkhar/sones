@@ -75,6 +75,26 @@ CPAL_WINDOWS_FEATURES = [
     "Win32_UI_Shell_PropertiesSystem",
 ]
 
+# Features Phase 6 (focus tracking + text injection) enables on the `windows`
+# crate: window/focus enumeration and styles, SendInput, clipboard access,
+# and memory helpers for clipboard payloads (plus the loader for window-class
+# registration). Win32_Graphics_Gdi is required because WNDCLASSW (window
+# class registration) carries a Gdi::HBRUSH field and is gated on it; RichEdit
+# controls are supported as injection *targets* by class name only, so the
+# RichEdit feature is intentionally not enabled.
+INJECTION_WINDOWS_FEATURES = [
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Controls",
+    "Win32_System_DataExchange",
+    "Win32_System_Memory",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Threading",
+    "Win32_Graphics_Gdi",
+]
+
+ALL_WINDOWS_FEATURES = list(dict.fromkeys(CPAL_WINDOWS_FEATURES + INJECTION_WINDOWS_FEATURES))
+
 ALSA_SYS_BUILD_RS = """\
 // Vendored build script (scripts/vendor_deps.py): upstream probes
 // pkg-config for alsa and panics when the tool or headers are missing; the
@@ -133,6 +153,14 @@ SPECS: list[dict] = [
     {"name": "quote", "repo": "dtolnay/quote", "ref": "1.0.47"},
     {"name": "proc-macro2", "repo": "dtolnay/proc-macro2", "ref": "1.0.107"},
     {"name": "unicode-ident", "repo": "dtolnay/unicode-ident", "ref": "1.0.27"},
+    # --- Phase 5: Unicode normalization (deterministic text) ------------
+    # UAX #15 NFKC for the normalize stage (same algorithm the reference
+    # Python implementation gets from `unicodedata.normalize`). MIT/Apache-2.0.
+    {"name": "unicode-normalization", "repo": "unicode-rs/unicode-normalization", "ref": "v0.1.24"},
+    # unicode-normalization's only dependency (tiny dynamic vectors for the
+    # decomposition tables). MIT/Apache-2.0.
+    {"name": "tinyvec", "repo": "Lokathor/tinyvec", "ref": "v1.13.3",
+     "prune": ["tests", ".github"]},
     # --- ASR engine (GPL-3.0-or-later! see src/license/mod.rs) ----------
     # Pinned by commit SHA (no tagged releases).
     {"name": "tinyasr", "repo": "dkaraush/tinyasr", "ref": "8ca4715e57fce38e7e48a3fc2558776dd29b1d53"},
@@ -162,7 +190,7 @@ SPECS: list[dict] = [
     # yanked — the restructure shipped as 0.100.x instead; cpal's
     # "Win32_*" features match 0.62.0 only.)
     {"name": "windows", "repo": "microsoft/windows-rs", "ref": WINDOWS_RS_SHA,
-     "subdir": "crates/libs/windows", "windows_modules": CPAL_WINDOWS_FEATURES,
+     "subdir": "crates/libs/windows", "windows_modules": ALL_WINDOWS_FEATURES,
      "prune": [".github"]},
     {"name": "windows-core", "repo": "microsoft/windows-rs", "ref": WINDOWS_RS_SHA,
      "subdir": "crates/libs/core", "prune": [".github"]},

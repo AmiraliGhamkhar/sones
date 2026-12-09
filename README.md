@@ -14,6 +14,25 @@ text pipeline → Windows text injection (Phase 3) with a floating overlay.
 
 ## Status
 
+**Phase 5 complete — deterministic medical text processing.** `src/processing`
+is the Rust port of the verified text-processing behavior of the reference
+project [deepgram-fa-speech](https://github.com/AmiraliGhamkhar/deepgram-fa-speech)
+(`95c36d6c`): Unicode NFKC + Arabic→Persian glyph normalization, Persian
+whitespace/ZWNJ cleanup, configurable digit handling (`processing.digits` =
+`ascii`|`persian`|`keep`, value-preserving), safe punctuation/spacing,
+numeric-expression protection (doses with routes, ranges, dates, times,
+blood pressure incl. Persian "روی" ratios, SpO2/percent, frequency codes and
+Persian time-unit durations), negation/fidelity protection, deterministic
+longest-match terminology rewriting over 835 categorized rules shipped as
+`data/corrections.toml`, and Persian-English BiDi handling with strict
+logical/display/injected separation. Clinical safety is binding: no
+diagnosis from measurements, no altered doses/units/negations, `unsafe`
+rules never apply, `context_dependent` rules are opt-in, uncertain text is
+preserved rather than guessed, every transformation is deterministic and
+auditable — pinned by 200+ tests including the ported regression corpus
+(29 cases + 21 byte-identical baselines), mixed-script-welding invariants,
+adversarial batteries and 17 terminology-domain coverage tests.
+
 **Phase 4 complete — dictation session orchestration.** `src/dictation`
 integrates capture + TinyASR into a reliable session controller: an
 explicit state machine (Idle → Starting → Listening → Finalizing →
@@ -44,7 +63,8 @@ required).
 | `src/asr` | TinyASR integration: model assets + validation, one `AsrModels` per process, streaming session per dictation, transcript assembly |
 | `src/dictation` | **Phase 4** session controller: explicit state machine, ASR worker thread, endpointing policies, bounded transcript, deterministic test fixtures |
 | `src/session` | legacy simple session (Phase 2; superseded by `src/dictation`) |
-| `src/processing` | deterministic text pipeline (stage boundary) |
+| `src/processing` | **Phase 5** deterministic medical text pipeline: normalize → terminology (longest-match, guarded) + negation/numeric protection + BiDi views |
+| `data/corrections.toml` | 835 medical terminology rules (ported verbatim from the reference project) |
 | `src/windows` | Win32 entry glue (console control handler) |
 | `src/ui` | UI boundary (egui overlay lands Phase 2) |
 | `src/license` | third-party license inventory (`sones --licenses`) |
@@ -95,6 +115,43 @@ recognizer's `Language` switching events. Test recordings:
 (via [ggerganov/whisper.cpp](https://github.com/ggerganov/whisper.cpp)
 `samples/`, MIT); optional language-lane assets live in gitignored
 `tests/data/lang/`.
+
+## Deterministic text processing (Phase 5)
+
+`src/processing` turns finalized transcript text into clinical text without
+ever guessing: normalization, protection and terminology rewriting are pure,
+deterministic functions with per-stage timings (`Pipeline::process`), and the
+canonical transcript is always the **logical**-order string (`bidi::TranscriptView`
+separates logical / display / injected).
+
+* **Normalization** — UAX #15 NFKC (vendored `unicode-normalization`), Arabic
+  letterforms → Persian (ي→ی, ك→ک, …), digit glyph policy
+  (`processing.digits` = `ascii` (default) | `persian` | `keep`; all
+  value-preserving), ZWNJ/ZWJ cleanup that never deletes compound-word
+  joiners or joins lines, whitespace-run tightening, punctuation spacing that
+  never touches digit contexts ("10 : 00" survives; "تعداد : 3" tightens).
+* **Protection** — medical numbers, units (Persian + Latin), doses with
+  routes (`500 mg IV`), ranges (`5-10 mg`), dates, times, blood pressure
+  (`120/80 mmHg`, `140 روی 90`), SpO2/percent, medication frequency codes
+  (`q8h`, `BID`, …) and Persian time-unit durations (`8 ساعت`) are single
+  protected spans; negation/fidelity phrases (`ندارد`, `نداشت`, `منفی است`,
+  `رد می‌شود`, …) are hard boundaries. Rules can never rewrite inside them.
+* **Terminology** — 835 categorized rules (`data/corrections.toml`, ported
+  verbatim from the reference project) applied by longest-match with word
+  boundaries (ZWNJ compounds are one word) and deterministic conflict
+  resolution. `unsafe` rules **never** apply; `context_dependent` rules are
+  opt-in (`processing.enable_context_dependent_terms`, default off).
+  Digit-bearing rules require explicit `numeric_in_source` review and
+  identical digit sequences on both sides.
+* **BiDi** — `to_injected` adds at most one leading RLM/LRM (never RLE/PDF
+  embeddings); `to_display` is a simplified deterministic visual-order
+  renderer for UBA-naive surfaces (documented; logical order is canonical).
+
+Not ported (by design): cloud STT hints (`data/keyterms*`,
+`asr_replacements.yaml`), the Python runtime and `python-bidi`, the
+confidence stage, and any LLM/generative rewriting. The one-off YAML→TOML
+conversion of the rule table is documented in the file header of
+`data/corrections.toml`.
 
 ## Offline dependency policy
 

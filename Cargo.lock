@@ -121,6 +121,8 @@ dependencies = [
  "toml",
  "tracing",
  "tracing-subscriber",
+ "unicode-normalization",
+ "windows",
 ]
 
 [[package]]
@@ -167,6 +169,10 @@ dependencies = [
 [[package]]
 name = "tinyasr"
 version = "0.1.0"
+
+[[package]]
+name = "tinyvec"
+version = "1.13.3"
 
 [[package]]
 name = "toml"
@@ -225,6 +231,13 @@ dependencies = [
 [[package]]
 name = "unicode-ident"
 version = "1.0.27"
+
+[[package]]
+name = "unicode-normalization"
+version = "0.1.24"
+dependencies = [
+ "tinyvec",
+]
 
 [[package]]
 name = "windows"
