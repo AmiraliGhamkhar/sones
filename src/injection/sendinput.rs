@@ -53,9 +53,30 @@ pub fn send_unicode_events(events: &[UnicodeEvent]) -> Result<usize, RefuseReaso
             planned_units: planned_units(events),
         });
     }
+    // SendInput reports event records, not characters. If it stopped after a
+    // key-down, best-effort the matching key-up before returning; otherwise a
+    // partial call could leave VK_PACKET logically held. This key-up carries
+    // no text, and failure remains visible through the short-delivery report.
+    let inserted_count = (inserted as usize).min(inputs.len());
+    if inserted_count % 2 == 1 {
+        let dangling = unsafe { inputs[inserted_count - 1].Anonymous.ki };
+        let release = INPUT {
+            r#type: INPUT_KEYBOARD,
+            Anonymous: INPUT_0 {
+                ki: KEYBDINPUT {
+                    wVk: VIRTUAL_KEY(0),
+                    wScan: dangling.wScan,
+                    dwFlags: KEYEVENTF_UNICODE | KEYEVENTF_KEYUP,
+                    time: 0,
+                    dwExtraInfo: 0,
+                },
+            },
+        };
+        let _ = unsafe { SendInput(&[release], core::mem::size_of::<INPUT>() as i32) };
+    }
     // Partial insertion is reported as a short count (the caller parks the
-    // undelivered remainder); pairs are kept atomic by rounding down.
-    let units = (inserted as usize / 2).min(planned_units(events));
+    // undelivered remainder); complete down/up pairs are counted atomically.
+    let units = (inserted_count / 2).min(planned_units(events));
     debug_assert!(inserted as usize <= planned);
     Ok(units)
 }

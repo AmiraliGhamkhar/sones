@@ -70,6 +70,8 @@ pub mod lab;
 pub mod platform;
 /// Recoverable buffer for undelivered text (requirements 16, 17).
 pub mod recovery;
+/// Explicit, local-only persistence for pending recovery text.
+pub mod recovery_store;
 /// Unicode SendInput delivery (requirement 9; Windows only).
 #[cfg(windows)]
 pub mod sendinput;
@@ -191,6 +193,13 @@ pub enum RefuseReason {
         /// Which clipboard write step failed.
         detail: String,
     },
+    /// The original clipboard could not be restored after a controlled
+    /// fallback. This is reported separately because text may already have
+    /// been pasted successfully.
+    ClipboardRestoreFailed {
+        /// Which restoration step failed.
+        detail: String,
+    },
 }
 
 impl core::fmt::Display for RefuseReason {
@@ -231,6 +240,9 @@ impl core::fmt::Display for RefuseReason {
                 write!(f, "cannot preserve clipboard formats {formats:?}")
             }
             Self::ClipboardWriteFailed { detail } => write!(f, "clipboard write failed: {detail}"),
+            Self::ClipboardRestoreFailed { detail } => {
+                write!(f, "clipboard restore failed: {detail}")
+            },
         }
     }
 }

@@ -451,7 +451,8 @@ fn unsupported_input_control_is_refused() {
 // ---------------------------------------------------------------------------
 
 fn clipboard_probe() -> bool {
-    clipboard_win32::snapshot().is_ok()
+    clipboard_win32::snapshot()
+        .is_ok_and(|snapshot| decide_fallback(&snapshot, clipboard_win32::sequence()).is_ok())
 }
 
 #[test]
@@ -461,12 +462,14 @@ fn clipboard_preservation_roundtrip() {
         eprintln!("SKIP clipboard_preservation_roundtrip: clipboard unavailable in this session");
         return;
     }
-    // Seed the clipboard with user content.
-    let _seed = ClipboardSeed::new("user data before injection");
+    // Seed with synthetic text while preserving and later restoring the
+    // clipboard that belonged to the interactive test session.
+    let mut seed = ClipboardSeed::new("user data before injection");
     let snapshot = clipboard_win32::snapshot().expect("snapshot");
     assert_eq!(snapshot.text.as_deref(), Some("user data before injection"));
     assert!(decide_fallback(&snapshot, clipboard_win32::sequence()).is_ok());
     let seq_after = clipboard_win32::write_text(&snapshot, "injected").expect("write");
+    seed.note_sequence(seq_after);
     assert_eq!(
         clipboard_win32::snapshot()
             .expect("snapshot")
@@ -479,6 +482,7 @@ fn clipboard_preservation_roundtrip() {
         RestoreAction::Restore
     );
     clipboard_win32::restore(&snapshot, seq_after).expect("restore");
+    seed.note_sequence(clipboard_win32::sequence());
     assert_eq!(
         clipboard_win32::snapshot()
             .expect("snapshot")
@@ -496,10 +500,10 @@ fn clipboard_race_conditions_are_detected() {
         eprintln!("SKIP clipboard_race_conditions_are_detected: clipboard unavailable");
         return;
     }
-    let _seed = ClipboardSeed::new("first");
+    let mut seed = ClipboardSeed::new("first");
     let snapshot = clipboard_win32::snapshot().expect("snapshot");
-    // The user copies newer content before our controlled write.
-    let _newer = ClipboardSeed::new("newer user copy");
+    // Simulate a newer clipboard owner write before our controlled write.
+    seed.replace("newer user copy").expect("seed newer copy");
     assert_eq!(
         decide_fallback(&snapshot, clipboard_win32::sequence()),
         Err(RefuseReason::ClipboardChangedSinceCapture),
@@ -520,22 +524,44 @@ fn clipboard_race_conditions_are_detected() {
     );
 }
 
-/// Test helper: owns clipboard content for the duration of a test.
-struct ClipboardSeed;
+/// Test helper: owns synthetic clipboard content and restores the original
+/// formats only if the sequence still belongs to this test. A real user copy
+/// during the test is therefore never overwritten during cleanup.
+struct ClipboardSeed {
+    original: sones::injection::clipboard::ClipboardSnapshot,
+    expected_sequence: u32,
+}
 
 impl ClipboardSeed {
     fn new(text: &str) -> Self {
-        let snap = sones::injection::clipboard::ClipboardSnapshot {
-            sequence: clipboard_win32::sequence(),
-            formats: vec![sones::injection::clipboard::ClipboardFormatEntry {
-                format: sones::injection::clipboard::CF_UNICODETEXT,
-                capability: sones::injection::clipboard::FormatCapability::PreservedAsMemory,
-            }],
-            text: None,
-            preserved_data: vec![],
-        };
-        clipboard_win32::write_text(&snap, text).expect("seed clipboard");
-        Self
+        let original = clipboard_win32::snapshot().expect("snapshot before seeding clipboard");
+        decide_fallback(&original, clipboard_win32::sequence())
+            .expect("test must not destroy an unpreservable clipboard");
+        let expected_sequence =
+            clipboard_win32::write_text(&original, text).expect("seed clipboard");
+        Self {
+            original,
+            expected_sequence,
+        }
+    }
+
+    fn replace(&mut self, text: &str) -> Result<(), RefuseReason> {
+        let current = clipboard_win32::snapshot()?;
+        let sequence = clipboard_win32::write_text(&current, text)?;
+        self.expected_sequence = sequence;
+        Ok(())
+    }
+
+    fn note_sequence(&mut self, sequence: u32) {
+        self.expected_sequence = sequence;
+    }
+}
+
+impl Drop for ClipboardSeed {
+    fn drop(&mut self) {
+        if let Err(error) = clipboard_win32::restore(&self.original, self.expected_sequence) {
+            eprintln!("test clipboard cleanup skipped/failed: {error}");
+        }
     }
 }
 

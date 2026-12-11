@@ -1,10 +1,12 @@
 //! UI boundary.
 //!
-//! The control window + floating overlay (egui/eframe) land in Phase 2. This
-//! module defines the contract the rest of the app talks to — polled UI
-//! commands in, session events out — so the UI can be swapped without
-//! touching audio, ASR or session code. [`NullUi`] serves tests and
-//! headless/dry runs.
+//! [`floating`] contains the thread-safe, framework-independent overlay
+//! contract. A renderer is deliberately separated from audio and ASR workers:
+//! it consumes immutable snapshots and posts bounded, nonblocking actions.
+//! [`NullUi`] serves tests and headless/dry runs.
+
+/// Floating-interface snapshots, direction helpers and nonblocking mailbox.
+pub mod floating;
 
 use std::collections::VecDeque;
 

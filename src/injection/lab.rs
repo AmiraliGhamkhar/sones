@@ -265,14 +265,20 @@ impl Lab {
             .clipboard_restore
             .map(|r| format!("{r:?}"))
             .unwrap_or_else(|| "-".into());
+        let restore_error = report
+            .clipboard_restore_error
+            .as_ref()
+            .map(ToString::to_string)
+            .unwrap_or_else(|| "none".into());
         format!(
-            "report: planned={} delivered={} recovered={} tried=[{}] failure={} clipboard_restore={}",
+            "report: planned={} delivered={} recovered={} tried=[{}] failure={} clipboard_restore={} clipboard_restore_error={}",
             report.planned_units,
             report.delivered_units,
             report.recovered_text.chars().count(),
             tried.join(","),
             failure,
-            restore
+            restore,
+            restore_error
         )
     }
 

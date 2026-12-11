@@ -1,0 +1,11 @@
+description = "Starter offline benchmark. Contains only the repository's public-domain JFK speech sample; it is not a clinical benchmark. Add only recordings for which you have explicit evaluation and storage authorization."
+
+[[sample]]
+id = "jfk-public-domain-en"
+wav = "tests/data/jfk.wav"
+language = "en"
+categories = ["english-only", "clean-speech", "public-domain"]
+authorization = "public-domain"
+provenance = "public-domain JFK address recording bundled at tests/data/jfk.wav"
+reference = "And so, my fellow Americans, ask not what your country can do for you; ask what you can do for your country."
+# No clinical terminology, dosage, vital-sign, negation, or code-switch annotations apply.

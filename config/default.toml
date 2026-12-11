@@ -105,5 +105,10 @@ strategy = "auto"
 clipboard_fallback = true
 
 [ui]
-# Show the floating overlay (Phase 2+; reserved).
+# Show the floating overlay.
 overlay = true
+# Optional saved desktop position; absent values use a centered default.
+position_x = 24
+position_y = 24
+# Prefer a high-contrast palette for low-vision/accessibility use.
+high_contrast = false

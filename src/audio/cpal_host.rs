@@ -17,7 +17,7 @@ use cpal::{Sample, SizedSample};
 
 use crate::error::AudioError;
 
-use super::convert::{self, SampleFormat, ToF32};
+use super::convert::{SampleFormat, ToF32};
 use super::device::{
     ActiveFormat, CaptureHost, DeviceInfo, DeviceSelector, InputStream, StreamPrefs,
     SupportedFormat,
@@ -232,7 +232,6 @@ impl CaptureHost for CpalHost {
             stream,
             active,
             error_slot,
-            started: false,
         }))
     }
 }
@@ -282,7 +281,6 @@ struct CpalStream {
     stream: cpal::Stream,
     active: ActiveFormat,
     error_slot: Arc<Mutex<Option<String>>>,
-    started: bool,
 }
 
 impl InputStream for CpalStream {
@@ -291,7 +289,6 @@ impl InputStream for CpalStream {
             device: "stream".into(),
             reason: e.to_string(),
         })?;
-        self.started = true;
         Ok(())
     }
 
@@ -299,7 +296,6 @@ impl InputStream for CpalStream {
         // Pause, never drop: stopping must be idempotent and safe to call
         // after a device error.
         let _ = self.stream.pause();
-        self.started = false;
         Ok(())
     }
 
@@ -313,12 +309,4 @@ impl InputStream for CpalStream {
             .ok()
             .and_then(|slot| slot.as_ref().map(|m| AudioError::DeviceError(m.clone())))
     }
-}
-
-// The 24-bit raw helpers are part of the shared conversion API; reference
-// them here so the module documents the full mapping surface.
-#[allow(unused)]
-fn _conversion_surface() {
-    let _ = convert::i24_raw_to_f32;
-    let _ = convert::u24_raw_to_f32;
 }

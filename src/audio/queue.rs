@@ -58,7 +58,7 @@ pub struct QueueStats {
 
 /// Lock-free SPSC ring of mono `f32` frames. See the module docs.
 pub struct AudioQueue {
-    buf: UnsafeCell<Box<[f32]>>,
+    buf: Box<[UnsafeCell<f32>]>,
     /// Power-of-two capacity in frames.
     cap: usize,
     mask: u64,
@@ -75,11 +75,12 @@ pub struct AudioQueue {
 }
 
 // SAFETY: single-producer/single-consumer discipline. The producer only
-// advances `head` and writes frames in `[tail, head)`; the consumer only
-// advances `tail` and reads frames in `[tail, head)`. The two never touch
-// the same slots: accesses are ordered by acquire/release pairs on the
-// head/tail atomics. All other fields are atomic or immutable.
-unsafe impl Send for AudioQueue {}
+// advances `head` and writes slots in the free region; the consumer only
+// advances `tail` and reads published slots. The two never access the same
+// cell concurrently: accesses are ordered by acquire/release pairs on the
+// head/tail atomics. Each sample is independently wrapped in UnsafeCell;
+// all other fields are atomic or immutable. Moving the queue is safe because
+// no callback retains a pointer beyond its operation.
 unsafe impl Sync for AudioQueue {}
 
 impl AudioQueue {
@@ -89,7 +90,10 @@ impl AudioQueue {
         assert!(capacity_frames > 0, "capacity must be non-zero");
         let cap = capacity_frames.next_power_of_two();
         Arc::new(Self {
-            buf: UnsafeCell::new(vec![0.0f32; cap].into_boxed_slice()),
+            buf: (0..cap)
+                .map(|_| UnsafeCell::new(0.0f32))
+                .collect::<Vec<_>>()
+                .into_boxed_slice(),
             cap,
             mask: (cap - 1) as u64,
             head: AtomicU64::new(0),
@@ -123,13 +127,13 @@ impl AudioQueue {
         let accepted = frames.len().min(free);
         let dropped = frames.len() - accepted;
 
-        // SAFETY: see the impl-level comment; the producer owns writes in
-        // the free region `[head, head+accepted)`, which the consumer
-        // cannot touch before `head` is published with Release below.
-        let buf = unsafe { &mut *self.buf.get() };
+        // SAFETY: see the impl-level comment. Each slot has its own
+        // UnsafeCell, and the SPSC indices plus acquire/release hand-off
+        // guarantee the consumer cannot read these cells until head is
+        // published below.
         for (i, &s) in frames[..accepted].iter().enumerate() {
             let idx = (head.wrapping_add(i as u64) & self.mask) as usize;
-            buf[idx] = s;
+            unsafe { *self.buf[idx].get() = s };
         }
         self.head
             .store(head.wrapping_add(accepted as u64), Ordering::Release);
@@ -150,12 +154,13 @@ impl AudioQueue {
         let head = self.head.load(Ordering::Acquire);
         let avail = head.wrapping_sub(tail) as usize;
         let n = out.len().min(avail);
-        // SAFETY: the consumer owns reads in `[tail, tail+n)`, published by
-        // the producer's Release store on `head`.
-        let buf = unsafe { &*self.buf.get() };
+        // SAFETY: the consumer owns reads in `[tail, tail+n)`, published
+        // by the producer's Release store on `head`. Each slot has its own
+        // UnsafeCell and the producer cannot reuse these cells until tail is
+        // published below.
         for (i, d) in out[..n].iter_mut().enumerate() {
             let idx = (tail.wrapping_add(i as u64) & self.mask) as usize;
-            *d = buf[idx];
+            *d = unsafe { *self.buf[idx].get() };
         }
         self.tail
             .store(tail.wrapping_add(n as u64), Ordering::Release);

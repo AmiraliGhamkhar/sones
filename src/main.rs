@@ -64,6 +64,20 @@ fn main() -> ExitCode {
         None => {}
     }
 
+    // Hold one process-wide instance for the interactive application lifetime.
+    // CLI utility modes above remain independently invocable.
+    let _instance_guard = match sones::app::single_instance::SingleInstance::acquire() {
+        Ok(Some(guard)) => guard,
+        Ok(None) => {
+            eprintln!("sones is already running for this user");
+            return ExitCode::SUCCESS;
+        }
+        Err(err) => {
+            eprintln!("cannot acquire the single-instance guard: {err}");
+            return ExitCode::FAILURE;
+        }
+    };
+
     // Config first (its level configures logging); parse errors go to stderr
     // directly because logging is not up yet.
     let config = match Config::load(None) {
@@ -146,9 +160,15 @@ fn transcribe(path: &str) -> ExitCode {
     let t1 = Instant::now();
     let chunk = 8000; // 0.5 s of 16 kHz mono
     let mut events = 0usize;
+    let mut first_partial_ms: Option<f64> = None;
     for frame in samples.chunks(chunk) {
         match session.push(frame) {
             Ok(batch) => {
+                if first_partial_ms.is_none()
+                    && batch.iter().any(|event| matches!(event, sones::asr::AsrEvent::Partial { .. }))
+                {
+                    first_partial_ms = Some(t1.elapsed().as_secs_f64() * 1e3);
+                }
                 events += batch.len();
                 transcript.extend(batch);
             }
@@ -158,16 +178,18 @@ fn transcribe(path: &str) -> ExitCode {
             }
         }
     }
-    match session.finalize() {
+    let finalize_started = Instant::now();
+    let finalize_ms = match session.finalize() {
         Ok(batch) => {
             events += batch.len();
             transcript.extend(batch);
+            finalize_started.elapsed().as_secs_f64() * 1e3
         }
         Err(err) => {
             eprintln!("fatal: {err}");
             return ExitCode::FAILURE;
         }
-    }
+    };
     transcript.finish();
     let decode_ms = t1.elapsed().as_secs_f64() * 1e3;
 
@@ -197,8 +219,11 @@ fn transcribe(path: &str) -> ExitCode {
 
     // Text-free measurements (no transcript content in logs).
     let seconds = samples.len() as f64 / 16_000.0;
+    let first_partial = first_partial_ms
+        .map(|ms| format!("{ms:.0} ms"))
+        .unwrap_or_else(|| "n/a".into());
     eprintln!(
-        "models: {load_ms:.0} ms load (languages: {}); audio: {seconds:.2} s from {} ({} Hz, {} ch); decode: {decode_ms:.0} ms (RTF {:.2}); events: {events}; result: {}",
+        "models: {load_ms:.0} ms load (languages: {}); audio: {seconds:.2} s from {} ({} Hz, {} ch); decode: {decode_ms:.0} ms (RTF {:.2}); first_partial: {first_partial}; finalization: {finalize_ms:.0} ms; events: {events}; result: {}",
         languages.join(", "),
         path,
         info.sample_rate,
