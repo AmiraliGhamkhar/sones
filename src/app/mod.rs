@@ -6,7 +6,11 @@
 //! requested. Teardown order is fixed and observable in tests:
 //! stop accepting audio → finalize session (flush engine) → report.
 
+/// Application-level subsystem composition and worker lifecycle.
+pub mod composition;
 pub mod shutdown;
+/// Single-instance process guard.
+pub mod single_instance;
 
 use std::time::Duration;
 

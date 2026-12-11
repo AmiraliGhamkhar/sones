@@ -26,6 +26,13 @@ use sones::injection::{
 struct MockPlatform {
     /// What capture/query return.
     focus_now: Result<CurrentFocus, RefuseReason>,
+    /// Optional stale capture result, used to model focus changing between
+    /// the capture and verification Win32 calls.
+    capture_override: Option<FocusTarget>,
+    /// Optional focus value returned after the first live query (e.g. a
+    /// foreground switch between clipboard write and Ctrl+V).
+    focus_after_first_query: Option<Result<CurrentFocus, RefuseReason>>,
+    focus_queries: usize,
     /// Whether captured window handles still exist.
     target_alive: bool,
     /// Units SendInput reports as delivered.
@@ -44,6 +51,8 @@ struct MockPlatform {
     writes: Vec<String>,
     /// Recorded restores.
     restores: Vec<ClipboardSnapshot>,
+    /// Forced failure while restoring the clipboard.
+    restore_err: Option<RefuseReason>,
     /// Forced failure of the paste keystroke.
     paste_err: Option<RefuseReason>,
     /// Extra sequence bumps during send_paste (user copies during paste).
@@ -58,6 +67,9 @@ impl MockPlatform {
     fn new(focus_now: Result<CurrentFocus, RefuseReason>) -> Self {
         Self {
             focus_now,
+            capture_override: None,
+            focus_after_first_query: None,
+            focus_queries: 0,
             target_alive: true,
             send_units: usize::MAX,
             send_err: None,
@@ -75,6 +87,7 @@ impl MockPlatform {
             write_err: None,
             writes: Vec::new(),
             restores: Vec::new(),
+            restore_err: None,
             paste_err: None,
             bump_on_paste: 0,
             pastes: 0,
@@ -86,19 +99,25 @@ impl MockPlatform {
 impl InjectionPlatform for MockPlatform {
     fn capture_focus(&mut self) -> Result<(FocusTarget, CurrentFocus), RefuseReason> {
         let now = self.query_focus()?;
-        Ok((
+        let target = self.capture_override.clone().unwrap_or_else(|| {
             make_target(
                 now.foreground,
                 now.focus,
                 42,
                 &now.focus_class,
                 self.now_ms(),
-            ),
-            now,
-        ))
+            )
+        });
+        Ok((target, now))
     }
 
     fn query_focus(&mut self) -> Result<CurrentFocus, RefuseReason> {
+        self.focus_queries += 1;
+        if self.focus_queries > 1 {
+            if let Some(focus) = &self.focus_after_first_query {
+                return focus.clone();
+            }
+        }
         self.focus_now.clone()
     }
 
@@ -143,6 +162,9 @@ impl InjectionPlatform for MockPlatform {
         _sequence_after_our_write: u32,
     ) -> Result<(), RefuseReason> {
         self.restores.push(snapshot.clone());
+        if let Some(err) = &self.restore_err {
+            return Err(err.clone());
+        }
         self.sequence += 1;
         Ok(())
     }
@@ -490,6 +512,22 @@ fn capture_refuses_unsupported_control() {
 }
 
 #[test]
+fn capture_rejects_focus_moving_between_capture_and_verification() {
+    let current = edit_current(1, 2);
+    let mut mock = MockPlatform::new(Ok(current));
+    mock.capture_override = Some(make_target(1, 3, 42, "Edit", 0));
+    let mut inj = injector(mock, default_config());
+
+    assert_eq!(
+        inj.capture_target(),
+        Err(RefuseReason::FocusChanged {
+            expected: 3,
+            actual: 2,
+        })
+    );
+}
+
+#[test]
 fn target_becoming_read_only_is_refused_at_commit() {
     let captured = edit_current(1, 2);
     let target = target_of(&captured);
@@ -529,7 +567,7 @@ fn foreign_clipboard_formats_refuse_destructive_replacement() {
             },
         ],
         text: Some("user data".into()),
-        preserved_data: vec![],
+        preserved_data: vec![(13, vec![117, 0])],
     };
     assert_eq!(
         decide_fallback(&snapshot, 7),
@@ -549,6 +587,23 @@ fn preservable_snapshot_passes_fallback_gate() {
         preserved_data: vec![(13, vec![117, 0])],
     };
     assert_eq!(decide_fallback(&snapshot, 7), Ok(()));
+}
+
+#[test]
+fn clipboard_snapshot_with_missing_preserved_bytes_is_refused() {
+    let snapshot = ClipboardSnapshot {
+        sequence: 7,
+        formats: vec![ClipboardFormatEntry {
+            format: 13,
+            capability: FormatCapability::PreservedAsMemory,
+        }],
+        text: Some("user data".into()),
+        preserved_data: vec![],
+    };
+    assert_eq!(
+        decide_fallback(&snapshot, 7),
+        Err(RefuseReason::ForeignClipboardFormats { formats: vec![13] })
+    );
 }
 
 #[test]
@@ -580,6 +635,60 @@ fn fallback_preserves_and_restores_existing_text() {
         inj.platform().restores[0].text,
         Some("user data".to_string()),
         "the user's clipboard text must be restored"
+    );
+}
+
+#[test]
+fn focus_change_after_clipboard_write_refuses_paste_and_restores_clipboard() {
+    let current = edit_current(1, 2);
+    let target = target_of(&current);
+    let mut mock = MockPlatform::new(Ok(current));
+    mock.send_err = Some(RefuseReason::SendInputFailed {
+        delivered_units: 0,
+        planned_units: 4,
+    });
+    mock.focus_after_first_query = Some(Ok(edit_current(1, 3)));
+    let mut inj = injector(mock, fallback_config());
+
+    let report = inj.commit(&target, "safe");
+
+    assert_eq!(
+        report.failure,
+        Some(RefuseReason::FocusChanged {
+            expected: 2,
+            actual: 3,
+        })
+    );
+    assert_eq!(report.recovered_text, "safe");
+    assert_eq!(inj.platform().pastes, 0, "Ctrl+V must not be sent");
+    assert_eq!(report.clipboard_restore, Some(RestoreAction::Restore));
+    assert_eq!(inj.platform().restores.len(), 1);
+}
+
+#[test]
+fn clipboard_restore_failure_is_reported_even_after_successful_paste() {
+    let current = edit_current(1, 2);
+    let target = target_of(&current);
+    let mut mock = MockPlatform::new(Ok(current));
+    mock.send_err = Some(RefuseReason::SendInputFailed {
+        delivered_units: 0,
+        planned_units: 4,
+    });
+    mock.restore_err = Some(RefuseReason::ClipboardWriteFailed {
+        detail: "simulated restore failure".into(),
+    });
+    let mut inj = injector(mock, fallback_config());
+
+    let report = inj.commit(&target, "safe");
+
+    assert!(report.fully_delivered(), "text was pasted: {report:?}");
+    assert_eq!(report.recovered_text, "");
+    assert_eq!(report.clipboard_restore, Some(RestoreAction::Failed));
+    assert_eq!(
+        report.clipboard_restore_error,
+        Some(RefuseReason::ClipboardRestoreFailed {
+            detail: "clipboard write failed: simulated restore failure".into(),
+        })
     );
 }
 
@@ -793,20 +902,31 @@ fn partial_sendinput_recovers_exact_undelivered_tail() {
 }
 
 #[test]
-fn partial_sendinput_falls_back_for_the_remainder_only() {
+fn partial_sendinput_does_not_automatically_retry_an_uncertain_tail() {
     let current = edit_current(1, 2);
     let target = target_of(&current);
     let mut mock = MockPlatform::new(Ok(current));
-    mock.send_units = 2; // of 4
+    mock.send_units = 2; // short result of 4 UTF-16 units
     let mut inj = injector(mock, fallback_config());
     let report = inj.commit(&target, "سلام");
-    assert!(report.fully_delivered(), "{report:?}");
-    assert_eq!(report.delivered_text, "سلام");
-    assert_eq!(
-        inj.platform().writes,
-        vec!["ام".to_string()],
-        "only the undelivered tail is pasted"
-    );
+    assert_eq!(report.delivered_text, "سل");
+    assert_recovered(&report, "ام", &inj);
+    assert_eq!(report.tried, vec![Delivery::SendInput]);
+    assert!(inj.platform().writes.is_empty(), "must not auto-paste after partial OS insertion");
+}
+
+#[test]
+fn partial_sendinput_inside_surrogate_pair_is_not_automatically_replayed() {
+    let current = edit_current(1, 2);
+    let target = target_of(&current);
+    let mut mock = MockPlatform::new(Ok(current));
+    mock.send_units = 2; // A and the high surrogate of the following emoji
+    let mut inj = injector(mock, fallback_config());
+    let report = inj.commit(&target, "A😀B");
+    assert_eq!(report.delivered_text, "A");
+    assert_recovered(&report, "😀B", &inj);
+    assert_eq!(report.tried, vec![Delivery::SendInput]);
+    assert!(inj.platform().writes.is_empty());
 }
 
 // ---------------------------------------------------------------------------

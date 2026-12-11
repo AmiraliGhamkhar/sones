@@ -1,0 +1,636 @@
+//! Composition root for the live dictation path.
+//!
+//! `ApplicationCore` owns the capture adapter, dictation controller, medical
+//! text pipeline, focus/injection adapter and recovery persistence. It is
+//! driven by [`ApplicationService`] on a worker thread; the renderer only
+//! exchanges bounded actions and snapshots through `UiMailbox`.
+
+use std::sync::Arc;
+use std::sync::mpsc::{Receiver, TryRecvError};
+use std::thread::{self, JoinHandle};
+use std::time::Duration;
+
+use crate::asr::{AsrEngine, EngineConfig, NullEngine};
+use crate::asr::model_assets::ModelCapabilities;
+use crate::audio::{CaptureConfig, CaptureHost, CaptureSession, DeviceSelector, ShutdownPolicy};
+use crate::config::Config;
+use crate::dictation::{
+    DictationController, DictationSpec, EouPolicy, MonotonicClock, StopPolicy,
+    engine_factory,
+};
+use crate::error::{AudioError, Error};
+use crate::injection::injector::{CommitReport, InjectionPlatform, Injector, InjectorConfig};
+use crate::injection::recovery_store::RecoveryStore;
+use crate::injection::{FocusTarget, RefuseReason, TargetDescriptor};
+use crate::processing::{NormalizeOptions, Pipeline};
+use crate::ui::floating::{UiAction, UiMailbox, UiSnapshot, error_message_fa};
+
+/// Result of one explicit stop. Text is held for the UI only and never logged.
+#[derive(Debug, Clone)]
+pub struct StopOutcome {
+    /// Final committed transcript after deterministic normalization/rules.
+    pub finalized_text: String,
+    /// Delivery report, when there was text to deliver or recover.
+    pub delivery: Option<CommitReport>,
+}
+
+/// Owns the application subsystems and enforces one active dictation episode.
+pub struct ApplicationCore<H: CaptureHost, P: InjectionPlatform> {
+    config: Config,
+    host: H,
+    controller: DictationController,
+    capture: Option<CaptureSession>,
+    injector: Injector<P>,
+    pipeline: Pipeline,
+    recovery_store: RecoveryStore,
+    persisted_recovery_count: usize,
+    target: Option<FocusTarget>,
+    target_capture_error: Option<RefuseReason>,
+    microphone_available: bool,
+    microphone_names: Vec<String>,
+    last_error_fa: Option<String>,
+    last_outcome: Option<StopOutcome>,
+    inspection_open: bool,
+    recovery_inspection_open: bool,
+    recovery_preview: Vec<String>,
+}
+
+impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
+    /// Build the complete core from validated local configuration and an
+    /// already-created platform audio/injection adapter.
+    pub fn new(
+        config: Config,
+        engine_factory: crate::dictation::EngineFactory,
+        capabilities: ModelCapabilities,
+        host: H,
+        platform: P,
+        recovery_store: RecoveryStore,
+    ) -> Result<Self, Error> {
+        config.validate()?;
+        let pipeline = Pipeline::new(
+            NormalizeOptions {
+                digits: config.processing.digit_style(),
+            },
+            config.processing.enable_context_dependent_terms,
+        )?;
+        let spec = DictationSpec {
+            engine_factory,
+            queue_capacity_frames: (config.audio.queue_capacity_ms as usize)
+                .saturating_mul(16)
+                .max(1),
+            eou_policy: match config.session.eou_policy.as_str() {
+                "record" => EouPolicy::Record,
+                "auto-stop" => EouPolicy::AutoStop,
+                _ => EouPolicy::Signal,
+            },
+            eou_min_p: config.session.eou_min_p,
+            silence_fallback_ms: config.session.silence_fallback_ms,
+            force_silence_fallback: config.session.force_silence_fallback,
+            capabilities,
+            transcript_max_words: config.session.transcript_max_words,
+            clock: Arc::new(MonotonicClock::new()),
+        };
+        let injector = Injector::new(
+            platform,
+            InjectorConfig {
+                strategy: config.injection.strategy(),
+                clipboard_fallback: config.injection.clipboard_fallback,
+                ..InjectorConfig::default()
+            },
+        );
+        let mut core = Self {
+            config,
+            host,
+            controller: DictationController::new(spec),
+            capture: None,
+            injector,
+            pipeline,
+            recovery_store,
+            persisted_recovery_count: 0,
+            target: None,
+            target_capture_error: None,
+            microphone_available: false,
+            microphone_names: Vec::new(),
+            last_error_fa: None,
+            last_outcome: None,
+            inspection_open: false,
+            recovery_inspection_open: false,
+            recovery_preview: Vec::new(),
+        };
+        core.refresh_microphone();
+        Ok(core)
+    }
+
+    /// Local-model constructor used by application startup. TinyASR assets
+    /// are loaded once and never fetched from a network.
+    pub fn from_local_config(
+        config: Config,
+        host: H,
+        platform: P,
+        recovery_store: RecoveryStore,
+    ) -> Result<Self, Error> {
+        config.validate()?;
+        let engine_config = EngineConfig::from_config(&config);
+        let (factory, capabilities) = if config.asr.engine == "null" {
+            let language = config.app.language.clone();
+            let factory: crate::dictation::EngineFactory =
+                Arc::new(move || Ok(Box::new(NullEngine::new(&language)) as Box<dyn AsrEngine>));
+            (factory, ModelCapabilities { eou_head: false })
+        } else {
+            let models = crate::asr::tiny::AsrModels::load(&engine_config)?;
+            let capabilities = models.capabilities();
+            (engine_factory(models, engine_config), capabilities)
+        };
+        Self::new(config, factory, capabilities, host, platform, recovery_store)
+    }
+
+    /// Current microphone availability for UI status.
+    pub fn microphone_available(&self) -> bool {
+        self.microphone_available
+    }
+
+    /// Begin listening. Repeated Start while active is a no-op. The focus
+    /// target is captured before the episode; if unsupported/unavailable,
+    /// later finalized text is parked for explicit recovery instead.
+    pub fn start(&mut self) -> Result<(), Error> {
+        if self.capture.is_some() {
+            return Ok(());
+        }
+        let state = self.controller.status().state;
+        if state == crate::dictation::DictationState::RecoverableError {
+            self.controller.resume()?;
+        } else if state.can_start() {
+            self.target = None;
+            self.target_capture_error = None;
+            self.last_outcome = None;
+            match self.injector.capture_target() {
+                Ok(target) => self.target = Some(target),
+                Err(reason) => self.target_capture_error = Some(reason),
+            }
+            self.controller.start()?;
+        } else {
+            // Starting/listening/finalizing are idempotent from the UI.
+            return Ok(());
+        }
+
+        let capture_config = CaptureConfig::from_audio(&self.config.audio);
+        match crate::audio::start_capture(&self.host, &capture_config) {
+            Ok(capture) => {
+                self.capture = Some(capture);
+                self.microphone_available = true;
+                self.last_error_fa = None;
+                self.last_outcome = None;
+                Ok(())
+            }
+            Err(err) => {
+                self.microphone_available = false;
+                self.last_error_fa = Some(error_message_fa(&err.to_string()).to_string());
+                if self.controller.status().state.can_stop() {
+                    let _ = self.controller.stop(StopPolicy::Discard);
+                }
+                Err(Error::Audio(err))
+            }
+        }
+    }
+
+    /// Move queued capture frames into the controller. This is called by the
+    /// service thread, never by an audio callback or rendering callback.
+    pub fn pump_audio(&mut self) -> Result<usize, Error> {
+        let Some(capture) = self.capture.as_ref() else {
+            return Ok(0);
+        };
+        if let Some(err) = capture.poll_error() {
+            let message = err.to_string();
+            self.controller.note_audio_loss(&message);
+            self.last_error_fa = Some(error_message_fa(&message).to_string());
+            self.microphone_available = false;
+            self.drain_and_close_capture()?;
+            return Err(Error::Audio(err));
+        }
+        let status = self.controller.status();
+        if !status.worker_alive
+            && matches!(
+                status.state,
+                crate::dictation::DictationState::Starting
+                    | crate::dictation::DictationState::Listening
+                    | crate::dictation::DictationState::RecoverableError
+                    | crate::dictation::DictationState::FatalError
+            )
+        {
+            let detail = status
+                .last_error
+                .clone()
+                .unwrap_or_else(|| "unexpected ASR worker termination".into());
+            if status.state.accepts_audio() {
+                self.controller.note_worker_failure(&detail);
+            }
+            self.last_error_fa = Some(error_message_fa(&detail).into());
+            self.drain_and_close_capture()?;
+            return Err(Error::Session(crate::error::SessionError::WorkerFailed(detail)));
+        }
+        let queue = capture.queue().clone();
+        let mut block = [0.0f32; 2048];
+        let mut total = 0;
+        loop {
+            let count = queue.pop(&mut block);
+            if count == 0 {
+                break;
+            }
+            self.controller.push_audio(&block[..count]);
+            total += count;
+        }
+        Ok(total)
+    }
+
+    /// Idempotently stop, finalize, post-process, and attempt one guarded
+    /// injection into the target captured at Start. No focus restoration or
+    /// background-HWND injection is attempted.
+    pub fn stop(&mut self) -> Result<StopOutcome, Error> {
+        if let Some(outcome) = self.last_outcome.clone() {
+            if self.controller.status().state == crate::dictation::DictationState::Stopped {
+                self.persisted_recovery_count = self
+                    .recovery_store
+                    .append_new(self.injector.recovery(), self.persisted_recovery_count)
+                    .map_err(Error::Io)?;
+                return Ok(outcome);
+            }
+        }
+        if self.controller.status().state == crate::dictation::DictationState::Idle {
+            return Ok(StopOutcome {
+                finalized_text: String::new(),
+                delivery: None,
+            });
+        }
+        self.drain_and_close_capture()?;
+        let stop_policy = if self.config.session.shutdown == ShutdownPolicy::Discard {
+            StopPolicy::Discard
+        } else {
+            StopPolicy::Finalize
+        };
+        self.controller.stop(stop_policy)?;
+        let transcript = self.controller.transcript();
+        let committed = join_words(&transcript.committed);
+        let final_text = if self.config.processing.enabled {
+            self.pipeline.process(&committed).text
+        } else {
+            committed
+        };
+
+        let delivery = if final_text.is_empty() {
+            None
+        } else if let Some(target) = self.target.as_ref() {
+            Some(self.injector.commit(target, &final_text))
+        } else {
+            let reason = self
+                .target_capture_error
+                .clone()
+                .unwrap_or(RefuseReason::NoForegroundWindow);
+            let now = self.injector.platform_mut().now_ms();
+            self.injector.recovery_mut().push(
+                &final_text,
+                reason,
+                &TargetDescriptor {
+                    foreground: 0,
+                    focus: 0,
+                    class: "unavailable".into(),
+                },
+                now,
+            );
+            None
+        };
+        if delivery.as_ref().is_some_and(|report| {
+            !report.fully_delivered() || report.clipboard_restore_error.is_some()
+        }) {
+            self.last_error_fa = Some(error_message_fa("injection failure").into());
+        }
+        let outcome = StopOutcome {
+            finalized_text: final_text,
+            delivery,
+        };
+        // Cache before disk I/O: a persistence error must never make a
+        // repeated Stop inject the same finalized text a second time.
+        self.last_outcome = Some(outcome.clone());
+        self.target = None;
+        match self
+            .recovery_store
+            .append_new(self.injector.recovery(), self.persisted_recovery_count)
+        {
+            Ok(count) => self.persisted_recovery_count = count,
+            Err(err) => {
+                self.last_error_fa = Some(error_message_fa(&err.to_string()).into());
+                return Err(Error::Io(err));
+            }
+        }
+        Ok(outcome)
+    }
+
+    /// Snapshot for UI: transcript strings remain separate, and the view
+    /// never blocks on session activity.
+    pub fn ui_snapshot(&self) -> UiSnapshot {
+        let transcript = self.controller.transcript();
+        let status = self.controller.status();
+        let mut error_fa = self.last_error_fa.clone();
+        if error_fa.is_none() {
+            if let Some(detail) = status.last_error {
+                error_fa = Some(error_message_fa(&detail).to_string());
+            }
+        }
+        UiSnapshot {
+            state: status.state,
+            microphone_available: self.microphone_available,
+            microphone_name: self.config.audio.device.clone(),
+            overlay_position: (
+                self.config.ui.position_x.unwrap_or(24),
+                self.config.ui.position_y.unwrap_or(24),
+            ),
+            high_contrast: self.config.ui.high_contrast,
+            available_microphones: self.microphone_names.clone(),
+            finalized_text: join_words(&transcript.committed),
+            provisional_text: join_words(&transcript.provisional),
+            error_fa,
+            inspect_text: self.inspection_open,
+            inspect_recovery: self.recovery_inspection_open,
+            recovery_text: if self.recovery_inspection_open {
+                self.recovery_preview.join("\n\n")
+            } else {
+                String::new()
+            },
+        }
+    }
+
+    /// Explicit recovery review; never replays text.
+    pub fn review_recovery(&self) -> std::io::Result<Vec<String>> {
+        let mut persisted = self.recovery_store.review()?;
+        // In-memory recovery is authoritative and may include a failure that
+        // occurred before persistence completed. Avoid duplicating matching
+        // entries already on disk.
+        for entry in self
+            .injector
+            .recovery()
+            .entries()
+            .iter()
+            .skip(self.persisted_recovery_count)
+        {
+            persisted.push(entry.text.clone());
+        }
+        Ok(persisted)
+    }
+
+    /// Open/refresh the recovery review panel after an explicit user action.
+    pub fn open_recovery_review(&mut self) -> std::io::Result<()> {
+        self.recovery_preview = self.review_recovery()?;
+        self.recovery_inspection_open = true;
+        Ok(())
+    }
+
+    /// Copy reviewed recovery text to the clipboard. This is an explicit
+    /// user-requested copy and intentionally replaces clipboard contents;
+    /// it does not paste or inject into any application.
+    pub fn copy_recovery_to_clipboard(&mut self) -> Result<(), Error> {
+        let entries = self.review_recovery()?;
+        let text = entries.join("\n");
+        self.injector
+            .copy_text_to_clipboard(&text)
+            .map_err(|err| Error::Platform(format!("recovery clipboard copy failed: {err}")))
+    }
+
+    /// Explicit clear action removes both local recovery text and memory.
+    pub fn clear_recovery(&mut self) -> std::io::Result<()> {
+        self.injector.recovery_mut().take_all();
+        self.persisted_recovery_count = 0;
+        self.recovery_preview.clear();
+        self.recovery_store.clear()
+    }
+
+    /// Update the inspection-panel state from a UI action.
+    pub fn toggle_inspection(&mut self) {
+        self.inspection_open = !self.inspection_open;
+    }
+
+    /// Save the floating-window position to the local TOML preferences.
+    pub fn persist_overlay_position(&mut self, x: i32, y: i32) -> Result<(), Error> {
+        if !(-100_000..=100_000).contains(&x) || !(-100_000..=100_000).contains(&y) {
+            return Err(Error::Platform("overlay position outside validated range".into()));
+        }
+        self.config.ui.position_x = Some(x);
+        self.config.ui.position_y = Some(y);
+        self.save_preferences()
+    }
+
+    /// Select the default device or a currently enumerated microphone and
+    /// persist that preference locally.
+    pub fn select_microphone(&mut self, name: &str) -> Result<(), Error> {
+        if self.capture.is_some() {
+            return Err(Error::Platform(
+                "stop dictation before changing the microphone".into(),
+            ));
+        }
+        if !name.eq_ignore_ascii_case("default") {
+            let devices = self.host.devices()?;
+            if !devices.iter().any(|device| device.name == name) {
+                return Err(Error::Audio(AudioError::DeviceNotFound(name.to_string())));
+            }
+        }
+        self.config.audio.device = if name.eq_ignore_ascii_case("default") {
+            "default".into()
+        } else {
+            name.into()
+        };
+        self.refresh_microphone();
+        self.save_preferences()
+    }
+
+    /// Save the high-contrast preference locally.
+    pub fn set_high_contrast(&mut self, enabled: bool) -> Result<(), Error> {
+        self.config.ui.high_contrast = enabled;
+        self.save_preferences()
+    }
+
+    fn save_preferences(&self) -> Result<(), Error> {
+        let path = std::env::var_os("SONES_CONFIG")
+            .map(std::path::PathBuf::from)
+            .unwrap_or_else(crate::config::default_config_path);
+        self.config.save_to(&path)
+    }
+
+    /// Available input devices for a settings panel.
+    pub fn microphones(&self) -> Result<Vec<crate::audio::DeviceInfo>, AudioError> {
+        self.host.devices()
+    }
+
+    fn refresh_microphone(&mut self) {
+        let selector = DeviceSelector::from_config(&self.config.audio.device);
+        match self.host.devices() {
+            Ok(devices) => {
+                self.microphone_names = devices.iter().map(|device| device.name.clone()).collect();
+                self.microphone_available = match selector {
+                    DeviceSelector::Default => devices.iter().any(|device| device.is_default),
+                    DeviceSelector::Name(ref name) => devices
+                        .iter()
+                        .any(|device| device.name.eq_ignore_ascii_case(name)),
+                };
+            }
+            Err(_) => {
+                self.microphone_names.clear();
+                self.microphone_available = false;
+            }
+        }
+    }
+
+    fn drain_and_close_capture(&mut self) -> Result<(), Error> {
+        let Some(capture) = self.capture.take() else {
+            return Ok(());
+        };
+        let queue = capture.queue().clone();
+        let stopped = capture.stop();
+        let mut block = [0.0f32; 2048];
+        loop {
+            let count = queue.pop(&mut block);
+            if count == 0 {
+                break;
+            }
+            self.controller.push_audio(&block[..count]);
+        }
+        stopped.map_err(Error::Audio)?;
+        Ok(())
+    }
+}
+
+fn join_words(words: &[crate::asr::Word]) -> String {
+    let mut text = String::new();
+    for word in words {
+        if !text.is_empty() && !word.join {
+            text.push(' ');
+        }
+        text.push_str(&word.text);
+    }
+    text
+}
+
+/// Compose the concrete Windows host from validated local settings and
+/// installed model files. This remains behind the existing `cpal` feature.
+#[cfg(all(windows, feature = "cpal"))]
+pub fn build_windows_core(
+    config: Config,
+) -> Result<ApplicationCore<crate::audio::cpal_host::CpalHost, crate::injection::platform::Win32Platform>, Error> {
+    let recovery = RecoveryStore::in_dir(crate::config::config_dir());
+    ApplicationCore::from_local_config(
+        config,
+        crate::audio::cpal_host::CpalHost::new(),
+        crate::injection::platform::Win32Platform::new(),
+        recovery,
+    )
+}
+
+/// Owns the non-rendering application loop on a dedicated thread. Audio
+/// draining, ASR commands, text processing and injection never run on the UI
+/// thread. The renderer remains free to repaint while Stop finalizes.
+pub struct ApplicationService {
+    mailbox: UiMailbox,
+    worker: Option<JoinHandle<()>>,
+}
+
+impl ApplicationService {
+    /// Launch the core behind the bounded floating-UI mailbox.
+    pub fn spawn<H, P>(
+        mut core: ApplicationCore<H, P>,
+        mailbox: UiMailbox,
+        actions: Receiver<UiAction>,
+    ) -> Result<Self, Error>
+    where
+        H: CaptureHost + Send + 'static,
+        P: InjectionPlatform + Send + 'static,
+    {
+        let worker_mailbox = mailbox.clone();
+        let shutdown = super::shutdown::Shutdown::new();
+        super::install_os_shutdown(shutdown.handle())?;
+        let worker = thread::Builder::new()
+            .name("sones-app-runtime".into())
+            .spawn(move || {
+                let mut closing = false;
+                while !closing {
+                    match actions.try_recv() {
+                        Ok(UiAction::Start) => {
+                            if let Err(err) = core.start() {
+                                core.last_error_fa = Some(error_message_fa(&err.to_string()).into());
+                            }
+                        }
+                        Ok(UiAction::Stop) => {
+                            if let Err(err) = core.stop() {
+                                core.last_error_fa = Some(error_message_fa(&err.to_string()).into());
+                            }
+                        }
+                        Ok(UiAction::ToggleInspection) => core.toggle_inspection(),
+                        Ok(UiAction::SetOverlayPosition { x, y }) => {
+                            if let Err(err) = core.persist_overlay_position(x, y) {
+                                core.last_error_fa = Some(error_message_fa(&err.to_string()).into());
+                            }
+                        }
+                        Ok(UiAction::SelectMicrophone(name)) => {
+                            if let Err(err) = core.select_microphone(&name) {
+                                core.last_error_fa = Some(error_message_fa(&err.to_string()).into());
+                            }
+                        }
+                        Ok(UiAction::SetHighContrast(enabled)) => {
+                            if let Err(err) = core.set_high_contrast(enabled) {
+                                core.last_error_fa = Some(error_message_fa(&err.to_string()).into());
+                            }
+                        }
+                        Ok(UiAction::ReviewRecovery) => {
+                            if let Err(err) = core.open_recovery_review() {
+                                core.last_error_fa = Some(error_message_fa(&err.to_string()).into());
+                            }
+                        }
+                        Ok(UiAction::CopyRecovery) => {
+                            if let Err(err) = core.copy_recovery_to_clipboard() {
+                                core.last_error_fa = Some(error_message_fa(&err.to_string()).into());
+                            }
+                        }
+                        Ok(UiAction::ClearRecovery) => {
+                            if let Err(err) = core.clear_recovery() {
+                                core.last_error_fa = Some(error_message_fa(&err.to_string()).into());
+                            }
+                        }
+                        Ok(UiAction::Close) => closing = true,
+                        Err(TryRecvError::Empty) => {}
+                        Err(TryRecvError::Disconnected) => closing = true,
+                    }
+                    if shutdown.requested() || crate::windows::os_shutdown_requested() {
+                        closing = true;
+                    }
+                    if !closing {
+                        if let Err(err) = core.pump_audio() {
+                            core.last_error_fa = Some(error_message_fa(&err.to_string()).into());
+                        }
+                    }
+                    let _ = worker_mailbox.publish(core.ui_snapshot());
+                    if !closing {
+                        thread::sleep(Duration::from_millis(16));
+                    }
+                }
+                let _ = core.stop();
+                let _ = worker_mailbox.publish(core.ui_snapshot());
+            })?;
+        Ok(Self {
+            mailbox,
+            worker: Some(worker),
+        })
+    }
+
+    /// Request orderly shutdown and join the application service.
+    pub fn shutdown(mut self) {
+        let _ = self.mailbox.post(UiAction::Close);
+        if let Some(worker) = self.worker.take() {
+            let _ = worker.join();
+        }
+    }
+}
+
+impl Drop for ApplicationService {
+    fn drop(&mut self) {
+        let _ = self.mailbox.post(UiAction::Close);
+        if let Some(worker) = self.worker.take() {
+            let _ = worker.join();
+        }
+    }
+}

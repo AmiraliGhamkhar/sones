@@ -1,0 +1,10 @@
+Sones Windows package — third-party notices
+
+RELEASE BLOCKED: this file is a packaging placeholder, not a complete or
+legally reviewed notice bundle. Do not distribute. Before release, replace it
+with the approved notices and full license texts for every shipped dependency
+and every model/runtime asset, plus the Inno Setup compiler/runtime notices
+required by the exact pinned tool license. The current source tree includes
+vendored TinyASR under GPL-3.0-or-later; its license and the model
+redistribution rights are unresolved. Distribution may require corresponding
+source and additional notices. See release-approval.toml and README.md.

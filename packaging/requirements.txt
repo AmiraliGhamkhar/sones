@@ -1,0 +1,2 @@
+# Packaging-host-only tooling; not included in the installed application.
+# Standard library only for the current release gate and staging scripts.

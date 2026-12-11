@@ -2,15 +2,17 @@
 
 Offline Persian/English **medical dictation** for Windows, written entirely in
 Rust. Microphone → on-device speech recognition (TinyASR) → deterministic
-text pipeline → Windows text injection (Phase 3) with a floating overlay.
+text pipeline → guarded Windows text injection. The app is not a medical
+device.
 
-> **Status: Phase 3 — TinyASR integration.** Models load once per process
-> from local assets, one streaming session per dictation handles every
-> engine event (Partial/Commit/Replace/Language/Eou) with committed vs
-> provisional text kept separate; `sones --transcribe` transcribes local
-> recordings fully offline (verified on real speech). GUI and text
-> injection remain unimplemented. The project is a dictation aid, not a
-> medical device.
+> **Status:** TinyASR, deterministic processing/session layers, guarded
+> Windows injection core, and a new application composition/service layer
+> are present. The composition layer has fake-audio/ASR/injection lifecycle
+> tests and local recovery/preferences support. The production floating
+> renderer is still not integrated into the executable, and the foreground
+> invariance acceptance check remains unverified on Windows. The legacy
+> executable startup still uses its null UI/audio source; `sones --transcribe`
+> remains the offline local-recording path.
 
 ## Status
 
@@ -54,11 +56,44 @@ lifecycle runs in automated tests with fake audio and deterministic ASR
 event fixtures** (`tests/dictation_lifecycle.rs`, 17 tests, no models
 required).
 
+**Phase 6 — safe Windows focus and injection core.** `src/injection` captures
+foreground/focused HWNDs before the lab overlay is shown, uses
+`WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW` and `SWP_NOACTIVATE`, revalidates
+foreground/control/class before `SendInput`, and never calls
+`SetForegroundWindow` in the injection path. Unicode input is planned as
+UTF-16 units. Clipboard fallback is sequence-checked, refuses formats without
+preservable data, restores from a snapshot when still safe, and reports
+restore failures; undelivered text enters an explicit recovery buffer and is
+never auto-replayed. Run `sones --injection-lab` on Windows to exercise the
+path with synthetic text. The new composition core wires injection to
+finalized live-session text, but the executable has not yet switched to that
+core and there is no production GUI renderer. `SendInput` still targets the current input destination;
+Win32 cannot make the focus check and input submission atomic, so the code
+revalidates immediately before sending and refuses observed focus changes.
+
+**Phase 8 integration foundation.** `src/app/composition.rs` now composes
+validated local configuration, the dictation controller, CPAL-compatible
+capture, TinyASR/NullEngine factories, the deterministic medical text
+pipeline, focus-checked injection, recovery persistence, and a dedicated
+non-rendering service loop. Start/Stop are idempotent at the composition
+boundary; audio and ASR work stays off the renderer thread. Configurable
+microphone name, ASR thread count/low-CPU mode, endpointing, high contrast,
+and overlay coordinates are represented in validated local TOML. Recovery
+text is stored only after a delivery failure, in
+`%APPDATA%\Sones\recovery.toml` (plain text; treat it as sensitive), and
+is never automatically replayed. Review, explicit clipboard copy (which
+replaces clipboard contents), and clear operations are available in the core.
+The Windows singleton uses a per-session named mutex. **This does not yet
+complete the product integration:** the executable's default startup and
+floating UI renderer are not connected to this service, and neither Windows
+runtime behavior nor end-to-end acceptance has been verified in this
+workspace.
+
 ## Layout
 
 | Path | Purpose |
 |---|---|
-| `src/app` | startup, wiring, main loop, graceful shutdown |
+| `src/app` | legacy startup plus the new application composition/service, graceful shutdown and singleton guard |
 | `src/audio` | capture subsystem: devices, format conversion, mono downmix, resampler, bounded queue, session lifecycle (`--features cpal` for the real host) |
 | `src/asr` | TinyASR integration: model assets + validation, one `AsrModels` per process, streaming session per dictation, transcript assembly |
 | `src/dictation` | **Phase 4** session controller: explicit state machine, ASR worker thread, endpointing policies, bounded transcript, deterministic test fixtures |
@@ -66,7 +101,7 @@ required).
 | `src/processing` | **Phase 5** deterministic medical text pipeline: normalize → terminology (longest-match, guarded) + negation/numeric protection + BiDi views |
 | `data/corrections.toml` | 835 medical terminology rules (ported verbatim from the reference project) |
 | `src/windows` | Win32 entry glue (console control handler) |
-| `src/ui` | UI boundary (egui overlay lands Phase 2) |
+| `src/ui` | thread-safe floating UI contract and nonblocking snapshot/action mailbox; renderer remains to be integrated |
 | `src/license` | third-party license inventory (`sones --licenses`) |
 | `src/config` | TOML config schema, loading, validation |
 | `src/diagnostics` | structured logging (tracing), build info |

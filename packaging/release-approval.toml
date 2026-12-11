@@ -1,0 +1,34 @@
+# Release is intentionally BLOCKED. Do not change these fields without
+# documented legal/product/Windows release approval and matching evidence.
+
+[licensing]
+status = "blocked"
+owner = ""
+approved_utc = ""
+evidence_file = ""
+evidence_sha256 = ""
+# Must cover TinyASR code, every model, applicable copyleft source duties,
+# required attributions/notices, and permission to distribute this installer.
+scope = "TinyASR and model redistribution / GPL obligations unresolved"
+
+[product]
+status = "blocked"
+owner = ""
+approved_utc = ""
+evidence_file = ""
+evidence_sha256 = ""
+# Must include connected production UI/composition and Windows acceptance.
+scope = "production UI and Windows acceptance not completed"
+
+[installer_tool]
+status = "blocked"
+owner = ""
+approved_utc = ""
+evidence_file = ""
+evidence_sha256 = ""
+# Inno Setup 7.1.1 technical requirements and license reviewed from official
+# vendor pages (see packaging/README.md). The release owner must record the
+# applicable use category, any commercial license decision, compiler version,
+# and approval evidence before production use.
+scope = "release-specific Inno Setup use category and terms acknowledgement missing"
+compiler_version = "7.1.1"

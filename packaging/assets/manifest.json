@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "status": "blocked_until_inventory_and_redistribution_approval",
+  "asset_root": "assets",
+  "assets": [],
+  "note": "Populate only after identifying the complete runtime/model asset set and recording redistribution authorization. Each asset entry must contain a relative path and SHA-256. Empty inventory is not a valid release asset set."
+}

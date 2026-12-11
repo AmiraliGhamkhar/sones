@@ -122,8 +122,14 @@ pub struct SessionConfig {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct UiConfig {
-    /// Show the floating overlay (reserved for Phase 2+).
+    /// Show the floating overlay.
     pub overlay: bool,
+    /// Last saved desktop X coordinate, if the user moved the overlay.
+    pub position_x: Option<i32>,
+    /// Last saved desktop Y coordinate, if the user moved the overlay.
+    pub position_y: Option<i32>,
+    /// Prefer a high-contrast overlay palette.
+    pub high_contrast: bool,
 }
 
 /// `[processing]` — deterministic medical text processing.
@@ -266,7 +272,12 @@ impl Default for ProcessingConfig {
 
 impl Default for UiConfig {
     fn default() -> Self {
-        Self { overlay: true }
+        Self {
+            overlay: true,
+            position_x: Some(24),
+            position_y: Some(24),
+            high_contrast: false,
+        }
     }
 }
 
@@ -320,6 +331,20 @@ impl Config {
         // `#[serde(default)]` on every level fills omitted keys from
         // Default::default(); deny_unknown_fields rejects typos.
         toml::from_str(text)
+    }
+
+    /// Save the full validated preference document to a local TOML file.
+    /// The parent directory is created when needed. Transcript/recovery text
+    /// is never written by this method.
+    pub fn save_to(&self, path: &Path) -> crate::Result<()> {
+        self.validate()?;
+        let text = toml::to_string_pretty(self)
+            .map_err(|err| crate::error::Error::Platform(format!("serialize config: {err}")))?;
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::write(path, text)?;
+        Ok(())
     }
 
     /// Check cross-field invariants and documented value ranges.
@@ -441,6 +466,14 @@ impl Config {
                 "must be true when strategy = \"clipboard\"",
             ));
         }
+        for (field, coordinate) in [
+            ("ui.position_x", self.ui.position_x),
+            ("ui.position_y", self.ui.position_y),
+        ] {
+            if coordinate.is_some_and(|value| !(-100_000..=100_000).contains(&value)) {
+                return Err(invalid(field, "coordinate must be between -100000 and 100000"));
+            }
+        }
         Ok(())
     }
 }
@@ -530,6 +563,30 @@ mod tests {
             let cfg = Config::from_toml_str(&format!("[app]\nlanguage = \"{spec}\"\n")).unwrap();
             cfg.validate().unwrap();
         }
+    }
+
+    #[test]
+    fn ui_position_is_validated_and_preferences_round_trip() {
+        let mut config = Config::default();
+        config.ui.position_x = Some(480);
+        config.ui.position_y = Some(120);
+        let dir = std::env::temp_dir().join(format!(
+            "sones-config-test-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        let path = dir.join("config.toml");
+        config.save_to(&path).unwrap();
+        let loaded = Config::from_file(&path).unwrap();
+        assert_eq!(loaded.ui.position_x, Some(480));
+        assert_eq!(loaded.ui.position_y, Some(120));
+        let _ = std::fs::remove_dir_all(dir);
+
+        config.ui.position_x = Some(i32::MAX);
+        assert!(config.validate().is_err());
     }
 
     #[test]

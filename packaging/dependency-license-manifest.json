@@ -1,0 +1,600 @@
+{
+  "schema_version": 1,
+  "status": "inventory_only_not_approved_for_distribution",
+  "source": "Cargo.lock plus exact name/version matches against vendored third_party/*/Cargo.toml and license-named files",
+  "package_count": 46,
+  "packages": [
+    {
+      "name": "alsa",
+      "version": "0.11.0",
+      "vendor_path": "third_party/alsa",
+      "license_expression": "Apache-2.0/MIT",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/alsa/LICENSE-APACHE",
+        "third_party/alsa/LICENSE-MIT"
+      ],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "alsa-sys",
+      "version": "0.4.0",
+      "vendor_path": "third_party/alsa-sys",
+      "license_expression": "MIT",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/alsa-sys/LICENSE"
+      ],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "bitflags",
+      "version": "2.13.2",
+      "vendor_path": "third_party/bitflags",
+      "license_expression": "MIT OR Apache-2.0",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/bitflags/LICENSE-APACHE",
+        "third_party/bitflags/LICENSE-MIT"
+      ],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "cfg-if",
+      "version": "1.0.5",
+      "vendor_path": "third_party/cfg-if",
+      "license_expression": "MIT OR Apache-2.0",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/cfg-if/LICENSE-APACHE",
+        "third_party/cfg-if/LICENSE-MIT"
+      ],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "cpal",
+      "version": "0.18.2",
+      "vendor_path": "third_party/cpal",
+      "license_expression": "Apache-2.0",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/cpal/LICENSE"
+      ],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "dasp_sample",
+      "version": "0.11.0",
+      "vendor_path": "third_party/dasp_sample",
+      "license_expression": "MIT OR Apache-2.0",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "lazy_static",
+      "version": "1.5.0",
+      "vendor_path": "third_party/lazy_static",
+      "license_expression": "MIT OR Apache-2.0",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/lazy_static/LICENSE-APACHE",
+        "third_party/lazy_static/LICENSE-MIT"
+      ],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "libc",
+      "version": "0.2.191",
+      "vendor_path": "third_party/libc",
+      "license_expression": "MIT OR Apache-2.0",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/libc/LICENSE-APACHE",
+        "third_party/libc/LICENSE-MIT"
+      ],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "once_cell",
+      "version": "1.21.4",
+      "vendor_path": "third_party/once_cell",
+      "license_expression": "MIT OR Apache-2.0",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/once_cell/LICENSE-APACHE",
+        "third_party/once_cell/LICENSE-MIT"
+      ],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "pin-project-lite",
+      "version": "0.2.19",
+      "vendor_path": "third_party/pin-project-lite",
+      "license_expression": "Apache-2.0 OR MIT",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/pin-project-lite/LICENSE-APACHE",
+        "third_party/pin-project-lite/LICENSE-MIT"
+      ],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "proc-macro2",
+      "version": "1.0.107",
+      "vendor_path": "third_party/proc-macro2",
+      "license_expression": "MIT OR Apache-2.0",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/proc-macro2/LICENSE-APACHE",
+        "third_party/proc-macro2/LICENSE-MIT"
+      ],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "quote",
+      "version": "1.0.47",
+      "vendor_path": "third_party/quote",
+      "license_expression": "MIT OR Apache-2.0",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/quote/LICENSE-APACHE",
+        "third_party/quote/LICENSE-MIT"
+      ],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "serde",
+      "version": "1.0.229",
+      "vendor_path": "third_party/serde",
+      "license_expression": "MIT OR Apache-2.0",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/serde/LICENSE-APACHE",
+        "third_party/serde/LICENSE-MIT"
+      ],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "serde_core",
+      "version": "1.0.229",
+      "vendor_path": "third_party/serde_core",
+      "license_expression": "MIT OR Apache-2.0",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/serde_core/LICENSE-APACHE",
+        "third_party/serde_core/LICENSE-MIT"
+      ],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "serde_derive",
+      "version": "1.0.229",
+      "vendor_path": "third_party/serde_derive",
+      "license_expression": "MIT OR Apache-2.0",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/serde_derive/LICENSE-APACHE",
+        "third_party/serde_derive/LICENSE-MIT"
+      ],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "serde_spanned",
+      "version": "1.1.3",
+      "vendor_path": "third_party/serde_spanned",
+      "license_expression": "MIT OR Apache-2.0",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/serde_spanned/LICENSE-APACHE",
+        "third_party/serde_spanned/LICENSE-MIT"
+      ],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "sharded-slab",
+      "version": "0.1.7",
+      "vendor_path": "third_party/sharded-slab",
+      "license_expression": "MIT",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/sharded-slab/LICENSE"
+      ],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "sones",
+      "version": "0.1.0",
+      "vendor_path": null,
+      "license_expression": null,
+      "license_file": null,
+      "vendored": false,
+      "license_text_files": [],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "syn",
+      "version": "2.0.119",
+      "vendor_path": "third_party/syn2",
+      "license_expression": "MIT OR Apache-2.0",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/syn2/LICENSE-APACHE",
+        "third_party/syn2/LICENSE-MIT"
+      ],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "syn",
+      "version": "3.0.10",
+      "vendor_path": "third_party/syn",
+      "license_expression": "MIT OR Apache-2.0",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/syn/LICENSE-APACHE",
+        "third_party/syn/LICENSE-MIT"
+      ],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "thiserror",
+      "version": "2.0.21",
+      "vendor_path": "third_party/thiserror",
+      "license_expression": "MIT OR Apache-2.0",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/thiserror/LICENSE-APACHE",
+        "third_party/thiserror/LICENSE-MIT"
+      ],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "thiserror-impl",
+      "version": "2.0.21",
+      "vendor_path": "third_party/thiserror-impl",
+      "license_expression": "MIT OR Apache-2.0",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/thiserror-impl/LICENSE-APACHE",
+        "third_party/thiserror-impl/LICENSE-MIT"
+      ],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "thread_local",
+      "version": "1.1.10",
+      "vendor_path": "third_party/thread_local",
+      "license_expression": "MIT OR Apache-2.0",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/thread_local/LICENSE-APACHE",
+        "third_party/thread_local/LICENSE-MIT"
+      ],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "tinyasr",
+      "version": "0.1.0",
+      "vendor_path": "third_party/tinyasr",
+      "license_expression": "GPL-3.0-or-later",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/tinyasr/LICENSE"
+      ],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "tinyvec",
+      "version": "1.13.3",
+      "vendor_path": "third_party/tinyvec",
+      "license_expression": "Zlib OR Apache-2.0 OR MIT",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/tinyvec/LICENSE-APACHE.md",
+        "third_party/tinyvec/LICENSE-MIT.md",
+        "third_party/tinyvec/LICENSE-ZLIB.md"
+      ],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "toml",
+      "version": "1.2.3+spec-1.1.0",
+      "vendor_path": "third_party/toml",
+      "license_expression": "MIT OR Apache-2.0",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/toml/LICENSE-APACHE",
+        "third_party/toml/LICENSE-MIT"
+      ],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "toml_datetime",
+      "version": "1.1.3+spec-1.1.0",
+      "vendor_path": "third_party/toml_datetime",
+      "license_expression": "MIT OR Apache-2.0",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/toml_datetime/LICENSE-APACHE",
+        "third_party/toml_datetime/LICENSE-MIT"
+      ],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "toml_parser",
+      "version": "1.1.7+spec-1.1.0",
+      "vendor_path": "third_party/toml_parser",
+      "license_expression": "MIT OR Apache-2.0",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/toml_parser/LICENSE-APACHE",
+        "third_party/toml_parser/LICENSE-MIT"
+      ],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "toml_writer",
+      "version": "1.2.0+spec-1.1.0",
+      "vendor_path": "third_party/toml_writer",
+      "license_expression": "MIT OR Apache-2.0",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/toml_writer/LICENSE-APACHE",
+        "third_party/toml_writer/LICENSE-MIT"
+      ],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "tracing",
+      "version": "0.1.44",
+      "vendor_path": "third_party/tracing",
+      "license_expression": "MIT",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/tracing/LICENSE"
+      ],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "tracing-core",
+      "version": "0.1.36",
+      "vendor_path": "third_party/tracing-core",
+      "license_expression": "MIT",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/tracing-core/LICENSE"
+      ],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "tracing-subscriber",
+      "version": "0.3.23",
+      "vendor_path": "third_party/tracing-subscriber",
+      "license_expression": "MIT",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/tracing-subscriber/LICENSE"
+      ],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "unicode-ident",
+      "version": "1.0.27",
+      "vendor_path": "third_party/unicode-ident",
+      "license_expression": "(MIT OR Apache-2.0) AND Unicode-3.0",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/unicode-ident/LICENSE-APACHE",
+        "third_party/unicode-ident/LICENSE-MIT",
+        "third_party/unicode-ident/LICENSE-UNICODE"
+      ],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "unicode-normalization",
+      "version": "0.1.24",
+      "vendor_path": "third_party/unicode-normalization",
+      "license_expression": "MIT/Apache-2.0",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/unicode-normalization/LICENSE-APACHE",
+        "third_party/unicode-normalization/LICENSE-MIT"
+      ],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "windows",
+      "version": "0.62.0",
+      "vendor_path": "third_party/windows",
+      "license_expression": "MIT OR Apache-2.0",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/windows/license-apache-2.0",
+        "third_party/windows/license-mit"
+      ],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "windows-collections",
+      "version": "0.3.0",
+      "vendor_path": "third_party/windows-collections",
+      "license_expression": "MIT OR Apache-2.0",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/windows-collections/license-apache-2.0",
+        "third_party/windows-collections/license-mit"
+      ],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "windows-core",
+      "version": "0.62.0",
+      "vendor_path": "third_party/windows-core",
+      "license_expression": "MIT OR Apache-2.0",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/windows-core/license-apache-2.0",
+        "third_party/windows-core/license-mit"
+      ],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "windows-future",
+      "version": "0.3.0",
+      "vendor_path": "third_party/windows-future",
+      "license_expression": "MIT OR Apache-2.0",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/windows-future/license-apache-2.0",
+        "third_party/windows-future/license-mit"
+      ],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "windows-implement",
+      "version": "0.60.0",
+      "vendor_path": "third_party/windows-implement",
+      "license_expression": "MIT OR Apache-2.0",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/windows-implement/license-apache-2.0",
+        "third_party/windows-implement/license-mit"
+      ],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "windows-interface",
+      "version": "0.59.1",
+      "vendor_path": "third_party/windows-interface",
+      "license_expression": "MIT OR Apache-2.0",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/windows-interface/license-apache-2.0",
+        "third_party/windows-interface/license-mit"
+      ],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "windows-link",
+      "version": "0.2.0",
+      "vendor_path": "third_party/windows-link",
+      "license_expression": "MIT OR Apache-2.0",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/windows-link/license-apache-2.0",
+        "third_party/windows-link/license-mit"
+      ],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "windows-numerics",
+      "version": "0.3.0",
+      "vendor_path": "third_party/windows-numerics",
+      "license_expression": "MIT OR Apache-2.0",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/windows-numerics/license-apache-2.0",
+        "third_party/windows-numerics/license-mit"
+      ],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "windows-result",
+      "version": "0.4.0",
+      "vendor_path": "third_party/windows-result",
+      "license_expression": "MIT OR Apache-2.0",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/windows-result/license-apache-2.0",
+        "third_party/windows-result/license-mit"
+      ],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "windows-strings",
+      "version": "0.5.0",
+      "vendor_path": "third_party/windows-strings",
+      "license_expression": "MIT OR Apache-2.0",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/windows-strings/license-apache-2.0",
+        "third_party/windows-strings/license-mit"
+      ],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "windows-threading",
+      "version": "0.2.0",
+      "vendor_path": "third_party/windows-threading",
+      "license_expression": "MIT OR Apache-2.0",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/windows-threading/license-apache-2.0",
+        "third_party/windows-threading/license-mit"
+      ],
+      "review_status": "pending_legal_review"
+    },
+    {
+      "name": "winnow",
+      "version": "1.0.5",
+      "vendor_path": "third_party/winnow",
+      "license_expression": "MIT",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/winnow/LICENSE-MIT"
+      ],
+      "review_status": "pending_legal_review"
+    }
+  ],
+  "known_gaps": [
+    "dasp_sample declares MIT OR Apache-2.0 but no license-named text file was found in its vendored directory.",
+    "The root sones package has no declared license field and the repository has no root LICENSE file.",
+    "TinyASR/model redistribution, attribution, and corresponding-source duties require a separate legal review; this inventory does not grant distribution permission."
+  ],
+  "notice": "Mechanical inventory only. It covers lockfile entries, including packages that may be target/feature conditional; not an SBOM, license conclusion, or legal approval."
+}

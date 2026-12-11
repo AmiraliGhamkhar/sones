@@ -377,6 +377,18 @@ impl DictationController {
         }
     }
 
+    /// Mark an exited ASR worker as fatal. Unlike an audio-device error,
+    /// this cannot be resumed because no worker remains to consume frames.
+    pub fn note_worker_failure(&self, reason: &str) {
+        if let Ok(mut core) = self.shared.core.lock() {
+            core.last_error = Some(reason.to_string());
+            core.state = DictationState::FatalError;
+        }
+        self.shared
+            .state_code
+            .store(DictationState::FatalError.code(), Ordering::Release);
+    }
+
     /// Leave [`DictationState::RecoverableError`] and continue listening.
     pub fn resume(&mut self) -> Result<(), SessionError> {
         let state = self.state();
@@ -430,12 +442,23 @@ impl DictationController {
             queue: Arc::clone(&self.queue),
             cmd_rx,
         };
-        self.worker = Some(
-            std::thread::Builder::new()
-                .name("sones-asr".into())
-                .spawn(move || worker.run())
-                .map_err(|e| SessionError::WorkerFailed(format!("spawn: {e}")))?,
-        );
+        self.worker = match std::thread::Builder::new()
+            .name("sones-asr".into())
+            .spawn(move || worker.run())
+        {
+            Ok(worker) => Some(worker),
+            Err(err) => {
+                let reason = format!("spawn: {err}");
+                if let Ok(mut core) = self.shared.core.lock() {
+                    core.last_error = Some(reason.clone());
+                    core.state = DictationState::FatalError;
+                }
+                self.shared
+                    .state_code
+                    .store(DictationState::FatalError.code(), Ordering::Release);
+                return Err(SessionError::WorkerFailed(reason));
+            }
+        };
         Ok(())
     }
 

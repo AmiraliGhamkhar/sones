@@ -1,4 +1,5 @@
 /target
+/dist/
 *.pdb
 # Runtime ASR assets (never committed; provisioned separately, pinned in CI).
 /models/

@@ -72,8 +72,9 @@ impl Default for InjectorConfig {
     }
 }
 
-/// What one [`Injector::commit`] did (visible failure/recovery state —
-/// acceptance criterion).
+/// What one [`Injector::commit`] did (visible delivery and clipboard status).
+/// Callers must surface `clipboard_restore_error` even when the dictated text
+/// itself was successfully delivered.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CommitReport {
     /// UTF-16 units planned for the whole text.
@@ -90,6 +91,9 @@ pub struct CommitReport {
     pub failure: Option<RefuseReason>,
     /// Clipboard restoration outcome (only when the clipboard path ran).
     pub clipboard_restore: Option<RestoreAction>,
+    /// Restoration error, if the clipboard path could not put the original
+    /// formats back. Never suppress this: callers should show it to the user.
+    pub clipboard_restore_error: Option<RefuseReason>,
 }
 
 impl CommitReport {
@@ -102,6 +106,7 @@ impl CommitReport {
             tried: Vec::new(),
             failure: None,
             clipboard_restore: None,
+            clipboard_restore_error: None,
         }
     }
 
@@ -209,6 +214,18 @@ impl<P: InjectionPlatform> Injector<P> {
         &self.recovery
     }
 
+    /// Copy recovery text to the OS clipboard after an explicit user action.
+    /// This intentionally replaces clipboard contents; it never pastes or
+    /// injects the text into a focused application.
+    pub fn copy_text_to_clipboard(&mut self, text: &str) -> Result<(), RefuseReason> {
+        if text.is_empty() {
+            return Ok(());
+        }
+        let snapshot = self.platform.clipboard_snapshot()?;
+        self.platform.clipboard_write_text(&snapshot, text)?;
+        Ok(())
+    }
+
     /// Mutable recovery buffer access (explicit user take/replay actions).
     pub fn recovery_mut(&mut self) -> &mut RecoveryBuffer {
         &mut self.recovery
@@ -225,6 +242,9 @@ impl<P: InjectionPlatform> Injector<P> {
     /// (requirement 15).
     pub fn capture_target(&mut self) -> Result<FocusTarget, RefuseReason> {
         let (target, current) = self.platform.capture_focus()?;
+        // Capture and query are separate Win32 calls. If focus moved between
+        // them, do not hand out a target assembled from mismatched snapshots.
+        revalidate(&target, &current)?;
         classify_target(&current, &self.config.extra_target_classes)?;
         Ok(target)
     }
@@ -264,6 +284,7 @@ impl<P: InjectionPlatform> Injector<P> {
         }
 
         let mut delivered_units = 0usize;
+        let mut partial_send = false;
         let mut last_failure: Option<RefuseReason> = None;
         if self.config.strategy != Strategy::ClipboardOnly {
             // (9) Unicode SendInput is the primary strategy.
@@ -275,6 +296,11 @@ impl<P: InjectionPlatform> Injector<P> {
                     return report;
                 }
                 Ok(units) => {
+                    // A short SendInput result may have emitted an event
+                    // inside a UTF-16 character (or left a key-up uncertain).
+                    // Do not automatically paste/replay after any partial OS
+                    // insertion: the actual delivered suffix is ambiguous.
+                    partial_send = true;
                     delivered_units = units;
                     last_failure = Some(RefuseReason::SendInputFailed {
                         delivered_units: units,
@@ -297,9 +323,12 @@ impl<P: InjectionPlatform> Injector<P> {
         let remaining = &text[delivered_bytes..];
 
         // (11) Clipboard paste only as a controlled fallback.
-        if self.config.strategy != Strategy::SendInputOnly && self.config.clipboard_fallback {
+        if !partial_send
+            && self.config.strategy != Strategy::SendInputOnly
+            && self.config.clipboard_fallback
+        {
             report.tried.push(Delivery::ClipboardPaste);
-            match self.clipboard_fallback(target, remaining) {
+            match self.clipboard_fallback(target, remaining, &mut report) {
                 Ok(restore) => {
                     // The remainder was pasted: everything landed.
                     report.delivered_units = planned_count;
@@ -349,43 +378,48 @@ impl<P: InjectionPlatform> Injector<P> {
         &mut self,
         target: &FocusTarget,
         remaining: &str,
-    ) -> Result<RestoreAction, RefuseReason> {
+        report: &mut CommitReport,
+    ) -> Result<(), RefuseReason> {
         let snapshot = self.platform.clipboard_snapshot()?;
         // (13, 14) — refuse non-preservable formats and raced copies.
         decide_fallback(&snapshot, self.platform.clipboard_sequence())?;
-        // (14) — the write adapter re-checks the sequence right before
+        // (14) — the write adapter re-checks the sequence immediately before
         // EmptyClipboard; the return value is the sequence after our write.
         let seq_after = self.platform.clipboard_write_text(&snapshot, remaining)?;
         // (8) — one more revalidation before the paste keystrokes land.
         if let Err(reason) = self.revalidate_now(target) {
-            // Put the user's clipboard back before reporting the refusal.
-            let _ = self.restore_if_untouched(&snapshot, seq_after);
+            self.restore_if_untouched(&snapshot, seq_after, report);
             return Err(reason);
         }
         if let Err(reason) = self.platform.send_paste() {
-            // The paste failed: put the user's clipboard back (guarded)
-            // before surfacing the failure.
-            let _ = self.restore_if_untouched(&snapshot, seq_after);
+            // The paste failed: restore when still safe, and surface any
+            // restoration failure independently from the text-delivery error.
+            self.restore_if_untouched(&snapshot, seq_after, report);
             return Err(reason);
         }
-        Ok(self.restore_if_untouched(&snapshot, seq_after))
+        self.restore_if_untouched(&snapshot, seq_after, report);
+        Ok(())
     }
 
     fn restore_if_untouched(
         &mut self,
         snapshot: &ClipboardSnapshot,
         seq_after: u32,
-    ) -> RestoreAction {
+        report: &mut CommitReport,
+    ) {
         match decide_restore(seq_after, self.platform.clipboard_sequence()) {
-            RestoreAction::Restore => {
-                match self.platform.clipboard_restore(snapshot, seq_after) {
-                    Ok(()) => RestoreAction::Restore,
-                    // The restore's internal guard saw new content: report
-                    // the skip so the state stays visible.
-                    Err(_) => RestoreAction::Skip,
+            RestoreAction::Restore => match self.platform.clipboard_restore(snapshot, seq_after) {
+                Ok(()) => report.clipboard_restore = Some(RestoreAction::Restore),
+                Err(reason) => {
+                    let visible = RefuseReason::ClipboardRestoreFailed {
+                        detail: reason.to_string(),
+                    };
+                    report.clipboard_restore = Some(RestoreAction::Failed);
+                    report.clipboard_restore_error = Some(visible);
                 }
-            }
-            RestoreAction::Skip => RestoreAction::Skip,
+            },
+            RestoreAction::Skip => report.clipboard_restore = Some(RestoreAction::Skip),
+            RestoreAction::Failed => unreachable!("decide_restore never returns Failed"),
         }
     }
 
