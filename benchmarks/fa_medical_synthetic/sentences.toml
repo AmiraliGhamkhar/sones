@@ -1,0 +1,167 @@
+# Persian clinical dictation sentences for the synthetic-speech benchmark.
+#
+# `text` is what the TTS engine reads and what a correct final transcript
+# should contain. Numbers are written as digits and standard abbreviations
+# in Latin script, because that is what a clinician expects the app to type.
+# Annotation lists are the clinically critical spans scored separately:
+# a miss there changes meaning, regardless of overall WER.
+#
+# These sentences are invented for testing. They describe no real patient.
+
+[[s]]
+id = "bp_01"
+text = "فشار خون بیمار 120 روی 80 میلی‌متر جیوه است"
+numbers_units = ["120", "80"]
+
+[[s]]
+id = "hr_02"
+text = "ضربان قلب 96 بار در دقیقه و منظم است"
+numbers_units = ["96"]
+
+[[s]]
+id = "temp_03"
+text = "دمای بدن 38.5 درجه سانتی‌گراد است"
+numbers_units = ["38.5"]
+
+[[s]]
+id = "spo2_04"
+text = "اشباع اکسیژن 94 درصد در هوای اتاق است"
+numbers_units = ["94"]
+
+[[s]]
+id = "neg_fever_05"
+text = "بیمار تب ندارد"
+negations = ["ندارد"]
+
+[[s]]
+id = "neg_chestpain_06"
+text = "درد قفسه سینه را انکار می‌کند"
+negations = ["انکار"]
+medical_terms = ["قفسه سینه"]
+
+[[s]]
+id = "neg_mass_07"
+text = "در سونوگرافی توده‌ای مشاهده نشد"
+negations = ["نشد"]
+medical_terms = ["سونوگرافی"]
+
+[[s]]
+id = "drug_metformin_08"
+text = "متفورمین 500 میلی‌گرم دو بار در روز تجویز شد"
+medication_dosages = ["متفورمین", "500"]
+
+[[s]]
+id = "drug_aspirin_09"
+text = "آسپرین 80 میلی‌گرم روزانه ادامه یابد"
+medication_dosages = ["آسپرین", "80"]
+
+[[s]]
+id = "drug_insulin_10"
+text = "انسولین 10 واحد قبل از شام تزریق شود"
+medication_dosages = ["انسولین", "10"]
+
+[[s]]
+id = "drug_stop_11"
+text = "وارفارین قطع شود"
+medication_dosages = ["وارفارین"]
+negations = ["قطع"]
+
+[[s]]
+id = "icu_12"
+text = "بیمار در ICU بستری شد"
+medical_terms = ["ICU"]
+
+[[s]]
+id = "mi_13"
+text = "بیمار سابقه سکته قلبی دارد"
+medical_terms = ["سکته قلبی"]
+
+[[s]]
+id = "ecg_14"
+text = "در نوار قلب تغییرات ایسکمیک دیده نشد"
+medical_terms = ["نوار قلب"]
+negations = ["نشد"]
+
+[[s]]
+id = "ct_15"
+text = "سی تی اسکن مغز بدون کنتراست طبیعی است"
+medical_terms = ["مغز", "کنتراست"]
+
+[[s]]
+id = "lab_hb_16"
+text = "هموگلوبین 11.2 گرم در دسی‌لیتر است"
+numbers_units = ["11.2"]
+medical_terms = ["هموگلوبین"]
+
+[[s]]
+id = "lab_cr_17"
+text = "کراتینین 1.4 میلی‌گرم در دسی‌لیتر است"
+numbers_units = ["1.4"]
+medical_terms = ["کراتینین"]
+
+[[s]]
+id = "lab_glucose_18"
+text = "قند خون ناشتا 186 است"
+numbers_units = ["186"]
+
+[[s]]
+id = "hba1c_19"
+text = "هموگلوبین ای وان سی 7.2 درصد است"
+numbers_units = ["7.2"]
+
+[[s]]
+id = "side_20"
+text = "درد در زانوی راست بیشتر از چپ است"
+medical_terms = ["زانوی راست"]
+
+[[s]]
+id = "allergy_21"
+text = "بیمار به پنی‌سیلین حساسیت دارد"
+medication_dosages = ["پنی‌سیلین"]
+medical_terms = ["حساسیت"]
+
+[[s]]
+id = "allergy_neg_22"
+text = "سابقه حساسیت دارویی ندارد"
+negations = ["ندارد"]
+
+[[s]]
+id = "dx_23"
+text = "تشخیص احتمالی پنومونی سمت چپ است"
+medical_terms = ["پنومونی", "چپ"]
+
+[[s]]
+id = "plan_24"
+text = "آنتی‌بیوتیک وریدی شروع و کشت خون فرستاده شد"
+medical_terms = ["آنتی‌بیوتیک", "کشت خون"]
+
+[[s]]
+id = "hx_25"
+text = "سابقه دیابت و فشار خون بالا از ده سال قبل دارد"
+medical_terms = ["دیابت", "فشار خون"]
+
+[[s]]
+id = "rr_26"
+text = "تعداد تنفس 22 بار در دقیقه است"
+numbers_units = ["22"]
+
+[[s]]
+id = "gcs_27"
+text = "سطح هوشیاری بیمار 15 از 15 است"
+numbers_units = ["15"]
+
+[[s]]
+id = "followup_28"
+text = "دو هفته بعد برای پیگیری مراجعه کند"
+medical_terms = ["پیگیری"]
+
+[[s]]
+id = "neg_edema_29"
+text = "ادم اندام تحتانی وجود ندارد"
+negations = ["ندارد"]
+medical_terms = ["ادم"]
+
+[[s]]
+id = "codeswitch_30"
+text = "CBC و CRP درخواست شد"
+code_switch_terms = ["CBC", "CRP"]

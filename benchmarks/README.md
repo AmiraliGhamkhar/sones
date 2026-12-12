@@ -13,6 +13,12 @@ Use `--threads`, `--beam`, `--low-cpu`, and `--decode-rtf` to compare ASR settin
 
 The manifest references only `tests/data/jfk.wav`, a public-domain English speech sample already used by CI. It is suitable only as a smoke/reference check. It contains no Persian, mixed-language, clinical, medical/nursing, medication, dosage, vital-sign, noisy, fast, long, repeated-phrase, or negation recordings. The text-only medical regression corpus is not speech recognition ground truth and must not be used to claim recognition accuracy.
 
+## Synthetic Persian clinical set
+
+`benchmarks/fa_medical_synthetic/` holds 30 invented Persian clinical sentences with critical-span annotations. `scripts/gen_fa_tts.py` turns them into 60 TTS samples and a manifest. Results and their limits are recorded in `docs/benchmark-fa-medical-synthetic.md`. Synthetic speech is a regression baseline, not clinical evidence.
+
+Scores include orthography-normalized WER/CER (`wer_normalized`) next to the raw figures. `--no-processing` scores the recognizer without the text pipeline, and `--include-text` keeps hypotheses in the report (synthetic data only).
+
 ## Adding authorized samples
 
 Do not commit private, patient, clinician, or team recordings. Keep authorized WAV files outside Git and write local TOML manifests that point to them. For each sample, record provenance/authorization, language mix, recording conditions, and an independently checked verbatim reference. Never “correct” the hypothesis to match an expected clinical meaning. Add `medical_terms`, `numbers_units`, `medication_dosages`, `negations`, `english_terms`, and `code_switch_terms` annotation arrays to score phrase preservation. These are exact phrase-presence scores only; they do not establish clinical correctness.
