@@ -7,6 +7,13 @@
 
 /// Floating-interface snapshots, direction helpers and nonblocking mailbox.
 pub mod floating;
+/// Global start/stop hotkey parsing.
+pub mod hotkey;
+/// Overlay geometry and button decisions (platform independent).
+pub mod layout;
+/// Native Win32 no-activate overlay renderer.
+#[cfg(windows)]
+pub mod overlay;
 
 use std::collections::VecDeque;
 

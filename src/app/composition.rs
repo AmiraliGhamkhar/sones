@@ -391,6 +391,13 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
         Ok(())
     }
 
+    /// Close the recovery review panel and drop the in-memory preview copy.
+    /// Stored recovery entries are left untouched.
+    pub fn close_recovery_review(&mut self) {
+        self.recovery_inspection_open = false;
+        self.recovery_preview.clear();
+    }
+
     /// Copy reviewed recovery text to the clipboard. This is an explicit
     /// user-requested copy and intentionally replaces clipboard contents;
     /// it does not paste or inject into any application.
@@ -600,6 +607,7 @@ impl ApplicationService {
                                     Some(error_message_fa(&err.to_string()).into());
                             }
                         }
+                        Ok(UiAction::CloseRecoveryReview) => core.close_recovery_review(),
                         Ok(UiAction::CopyRecovery) => {
                             if let Err(err) = core.copy_recovery_to_clipboard() {
                                 core.last_error_fa =

@@ -53,17 +53,77 @@ fn main() -> ExitCode {
         }
         Some("--help") | Some("-h") => {
             println!(
-                "sones — offline medical dictation\n\nUSAGE:\n    sones [--help | --version | --licenses | --devices | --transcribe <file.wav> | --injection-lab]\n\nCONFIG:\n    SONES_CONFIG=<path> or the platform config dir; see config/default.toml\n\nTRANSCRIBE:\n    Loads the local ASR models once (no network), runs a streaming\n    recognition session over a local WAV recording and prints the final\n    transcript to stdout. Measurements go to stderr.\n\nINJECTION LAB (Windows only):\n    Interactive Win32 test utility for SYNTHETIC text only: exercises\n    focus capture, no-activate overlay behavior, SendInput/clipboard\n    injection and the recovery buffer. Never injects real transcripts."
+                "sones — offline medical dictation\n\nUSAGE:\n    sones [--help | --version | --licenses | --devices | --transcribe <file.wav> | --injection-lab | --headless]\n\nDEFAULT (no arguments, Windows):\n    Starts the dictation app: a small always-on-top overlay that never\n    takes focus. Put the cursor where the text should go, press the\n    hotkey (ui.hotkey, default Ctrl+Alt+Space) or the overlay's Start\n    button, speak, then press it again to stop. The final text is typed\n    into the window that had focus when you started; if that window is\n    gone or changed, the text is kept for review under \"Recovery\".\n\nCONFIG:\n    SONES_CONFIG=<path> or the platform config dir; see config/default.toml\n\nTRANSCRIBE:\n    Loads the local ASR models once (no network), runs a streaming\n    recognition session over a local WAV recording and prints the final\n    transcript to stdout. Measurements go to stderr.\n\nINJECTION LAB (Windows only):\n    Interactive Win32 test utility for SYNTHETIC text only: exercises\n    focus capture, no-activate overlay behavior, SendInput/clipboard\n    injection and the recovery buffer. Never injects real transcripts."
             );
             return ExitCode::SUCCESS;
         }
+        Some("--headless") => return run_headless(),
         Some(other) => {
             eprintln!("unknown argument: {other} (try --help)");
             return ExitCode::from(2);
         }
         None => {}
     }
+    run_interactive()
+}
 
+/// Default mode. On a Windows build with audio (`cpal`) this is the real
+/// desktop app: overlay, global hotkey, microphone, ASR and injection.
+/// Elsewhere there is no interactive product, so it explains that instead
+/// of silently running a no-op loop.
+fn run_interactive() -> ExitCode {
+    #[cfg(all(windows, feature = "cpal"))]
+    {
+        let _instance_guard = match acquire_instance() {
+            Ok(Some(guard)) => guard,
+            Ok(None) => return ExitCode::SUCCESS,
+            Err(code) => return code,
+        };
+        let config = match Config::load(None) {
+            Ok(config) => config,
+            Err(err) => {
+                eprintln!("fatal: {err}");
+                return ExitCode::FAILURE;
+            }
+        };
+        diagnostics::init_from_name(&config.log.level);
+        match sones::app::desktop::run(config) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(err) => {
+                tracing::error!(error = %err, "fatal");
+                eprintln!("fatal: {err}");
+                ExitCode::FAILURE
+            }
+        }
+    }
+    #[cfg(not(all(windows, feature = "cpal")))]
+    {
+        eprintln!(
+            "the interactive dictation app needs a Windows build with the `cpal` feature; \
+             use --transcribe, --devices or --headless here (see --help)"
+        );
+        ExitCode::from(2)
+    }
+}
+
+#[cfg(all(windows, feature = "cpal"))]
+fn acquire_instance() -> Result<Option<sones::app::single_instance::SingleInstance>, ExitCode> {
+    match sones::app::single_instance::SingleInstance::acquire() {
+        Ok(Some(guard)) => Ok(Some(guard)),
+        Ok(None) => {
+            eprintln!("sones is already running for this user");
+            Ok(None)
+        }
+        Err(err) => {
+            eprintln!("cannot acquire the single-instance guard: {err}");
+            Err(ExitCode::FAILURE)
+        }
+    }
+}
+
+/// `--headless`: the pre-overlay session loop with a no-op UI, kept for
+/// diagnostics. It never captures a microphone or injects text.
+fn run_headless() -> ExitCode {
     // Hold one process-wide instance for the interactive application lifetime.
     // CLI utility modes above remain independently invocable.
     let _instance_guard = match sones::app::single_instance::SingleInstance::acquire() {
