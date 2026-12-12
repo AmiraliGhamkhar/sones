@@ -7,6 +7,8 @@ edition = "2024"
 rust-version = "1.87"
 description = "Offline Persian/English medical dictation for Windows (native Rust)."
 publish = false
+license = "GPL-3.0-or-later"
+repository = "https://github.com/AmiraliGhamkhar/sones"
 
 [lib]
 name = "sones"

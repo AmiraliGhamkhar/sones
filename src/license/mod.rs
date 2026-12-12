@@ -6,15 +6,14 @@
 //! [`copyleft_components`] lists everything that constrains how the built
 //! binary may be distributed.
 //!
-//! ## Distribution warning (from the Phase 0 audit)
+//! ## Distribution
 //!
-//! The ASR engine `tinyasr` — code **and** model files — is
-//! **GPL-3.0-or-later**. Linking it into the binary (which this crate does)
-//! means distributing the binary requires licensing the complete
-//! corresponding source of the application under GPL-3.0-or-later too, or
-//! obtaining written permission from the copyright holder. Closed-source
-//! distribution is a release blocker until that is resolved (Phase 0,
-//! blocker B1). This module records the facts; it is not legal advice.
+//! The ASR engine `tinyasr` (code **and** model files) is
+//! **GPL-3.0-or-later** and is linked into the binary, so Sones itself is
+//! licensed GPL-3.0-or-later (`LICENSE`). Whoever distributes the binary
+//! must ship these notices with it and offer the complete corresponding
+//! source. The release workflow does both. This module records the facts;
+//! it is not legal advice.
 
 /// A third-party component used by this application.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -31,10 +30,11 @@ pub struct Notice {
     pub reason: &'static str,
 }
 
-/// License of this application's own code. The final choice is recorded in
-/// the repository root (`LICENSE`); until then all rights are reserved and
-/// the GPL obligations of [`tinyasr`] still apply to any distribution.
-pub const APP_LICENSE: &str = "see LICENSE in the repository root (pending; Phase 0 blocker B7)";
+/// License of this application's own code (`LICENSE` in the repository
+/// root). GPL-3.0-or-later is required to distribute the binary because the
+/// compiled-in TinyASR engine and its models are GPL-3.0-or-later.
+pub const APP_LICENSE: &str =
+    "GPL-3.0-or-later (see LICENSE; source: https://github.com/AmiraliGhamkhar/sones)";
 
 /// Runtime model assets loaded at deployment time (not compiled into the
 /// binary, but distributed alongside it — their licenses travel with them).
@@ -421,6 +421,18 @@ pub fn report() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn app_license_matches_the_repository() {
+        assert!(APP_LICENSE.starts_with(env!("CARGO_PKG_LICENSE")));
+        let license = include_str!("../../LICENSE");
+        assert!(license.contains("GNU GENERAL PUBLIC LICENSE"));
+        assert!(license.contains("Version 3, 29 June 2007"));
+        // Every copyleft component is compatible with the app's own license.
+        for n in copyleft_components() {
+            assert!(n.license.contains("GPL-3.0"), "{}", n.component);
+        }
+    }
 
     #[test]
     fn every_notice_is_complete() {
