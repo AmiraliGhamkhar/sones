@@ -22,6 +22,20 @@ use crate::injection::RefuseReason;
 /// `CF_UNICODETEXT` clipboard format id.
 pub const CF_UNICODETEXT: u32 = 13;
 
+/// Upper bound on clipboard bytes copied into one snapshot. A clipboard
+/// holding more than this (for example a large copied file's contents) is
+/// not copied into memory: the affected format is marked
+/// [`FormatCapability::CannotPreserve`], so the clipboard fallback is
+/// refused and the user's clipboard is left untouched.
+pub const MAX_SNAPSHOT_BYTES: usize = 16 * 1024 * 1024;
+
+/// Whether a format of `size` bytes still fits the snapshot budget after
+/// `used` bytes were already copied.
+pub fn fits_snapshot_budget(used: usize, size: usize) -> bool {
+    used.checked_add(size)
+        .is_some_and(|total| total <= MAX_SNAPSHOT_BYTES)
+}
+
 /// Whether one existing clipboard format can be preserved across our write.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FormatCapability {
@@ -315,9 +329,9 @@ pub mod win32 {
         matches!(format, 1 | 4..=8 | 10..=13 | 15..=17)
     }
 
-    fn copy_out(handle: HANDLE) -> Option<Vec<u8>> {
+    fn copy_out(handle: HANDLE, used: usize) -> Option<Vec<u8>> {
         let size = unsafe { GlobalSize(HGLOBAL(handle.0)) };
-        if size == 0 {
+        if size == 0 || !super::fits_snapshot_budget(used, size) {
             return None;
         }
         let ptr = unsafe { GlobalLock(HGLOBAL(handle.0)) };
@@ -346,6 +360,7 @@ pub mod win32 {
         let mut formats = Vec::new();
         let mut text = None;
         let mut preserved_data = Vec::new();
+        let mut copied = 0usize;
         let mut format = 0u32;
         loop {
             unsafe { SetLastError(WIN32_ERROR(0)) };
@@ -365,7 +380,8 @@ pub mod win32 {
                 if let Ok(handle) = unsafe { GetClipboardData(format) } {
                     if handle.0.is_null() {
                         // Delayed rendering: we cannot copy the bytes out now.
-                    } else if let Some(bytes) = copy_out(handle) {
+                    } else if let Some(bytes) = copy_out(handle, copied) {
+                        copied += bytes.len();
                         capability = FormatCapability::PreservedAsMemory;
                         if format == CF_UNICODETEXT {
                             let units: Vec<u16> = bytes

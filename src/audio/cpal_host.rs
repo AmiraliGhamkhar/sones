@@ -294,9 +294,23 @@ impl InputStream for CpalStream {
 
     fn stop(&mut self) -> Result<(), AudioError> {
         // Pause, never drop: stopping must be idempotent and safe to call
-        // after a device error.
-        let _ = self.stream.pause();
-        Ok(())
+        // after a device error. A pause failure after the device already
+        // reported an error is expected (the device is gone). Any other
+        // failure is reported, because the microphone may still be open.
+        match self.stream.pause() {
+            Ok(()) => Ok(()),
+            Err(err) => {
+                if self.poll_error().is_some() {
+                    tracing::debug!(error = %err, "pause after device error");
+                    Ok(())
+                } else {
+                    tracing::warn!(error = %err, "audio stream pause failed");
+                    Err(AudioError::DeviceError(format!(
+                        "stream pause failed: {err}"
+                    )))
+                }
+            }
+        }
     }
 
     fn active_format(&self) -> ActiveFormat {

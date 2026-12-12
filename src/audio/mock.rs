@@ -89,6 +89,8 @@ pub struct MockFailures {
     pub start: Option<String>,
     /// Report this device error via `poll_error()` after start.
     pub runtime: Option<String>,
+    /// Fail `InputStream::stop()` with this message (after flushing).
+    pub stop: Option<String>,
 }
 
 /// Scripted capture host. See the module docs.
@@ -172,6 +174,7 @@ impl CaptureHost for MockHost {
             started: false,
             start_failure: self.failures.start.clone(),
             runtime_error: self.failures.runtime.clone(),
+            stop_failure: self.failures.stop.clone(),
         }))
     }
 }
@@ -184,6 +187,7 @@ struct MockStream {
     started: bool,
     start_failure: Option<String>,
     runtime_error: Option<String>,
+    stop_failure: Option<String>,
 }
 
 impl MockStream {
@@ -222,7 +226,10 @@ impl InputStream for MockStream {
             self.started = false;
             self.pipeline().finish();
         }
-        Ok(())
+        match &self.stop_failure {
+            Some(msg) => Err(AudioError::DeviceError(msg.clone())),
+            None => Ok(()),
+        }
     }
 
     fn active_format(&self) -> ActiveFormat {

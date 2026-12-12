@@ -68,6 +68,8 @@ pub mod lab;
 /// Win32 implementation of [`injector::InjectionPlatform`] (Windows only).
 #[cfg(windows)]
 pub mod platform;
+/// DPAPI at-rest protection for recovery text.
+pub mod protect;
 /// Recoverable buffer for undelivered text (requirements 16, 17).
 pub mod recovery;
 /// Explicit, local-only persistence for pending recovery text.

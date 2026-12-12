@@ -505,6 +505,26 @@ pub fn config_dir() -> PathBuf {
     }
 }
 
+/// Machine-local data directory for state that must not roam with the
+/// user profile (pending recovery text): `%LOCALAPPDATA%\\Sones` on
+/// Windows, `$XDG_DATA_HOME/sones` elsewhere.
+pub fn local_data_dir() -> PathBuf {
+    #[cfg(windows)]
+    {
+        std::env::var_os("LOCALAPPDATA")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from("."))
+            .join("Sones")
+    }
+    #[cfg(not(windows))]
+    {
+        std::env::var_os("XDG_DATA_HOME")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from(".").join(".local").join("share"))
+            .join("sones")
+    }
+}
+
 /// A relative `path` that does not exist under the working directory but
 /// does exist under `base` is returned joined to `base`; anything else
 /// (absolute, empty, present in the working directory, or missing in both
