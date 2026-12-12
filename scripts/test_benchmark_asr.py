@@ -14,7 +14,9 @@ class MetricsTests(unittest.TestCase):
         self.assertEqual(
             benchmark.error_counts("Dose 5 mg", "Dose 5 mg"),
             {"word_errors": 0, "reference_words": 3, "character_errors": 0,
-             "reference_characters": 9},
+             "reference_characters": 9, "word_errors_normalized": 0,
+             "reference_words_normalized": 3, "character_errors_normalized": 0,
+             "reference_characters_normalized": 9},
         )
 
     def test_unicode_nfkc_and_casefold_are_applied(self):
@@ -50,6 +52,27 @@ class MetricsTests(unittest.TestCase):
     def test_missing_clinical_annotations_are_not_scored_as_perfect(self):
         scores = benchmark.score_annotations("text", {})
         self.assertEqual(scores["medical_terms"], {"correct": 0, "total": 0})
+
+    def test_persian_normalization_ignores_orthography_not_meaning(self):
+        n = benchmark.normalize_fa
+        self.assertEqual(n("میلی\u200cگرم"), n("میلیگرم"))
+        self.assertEqual(n("كي"), n("کی"))
+        self.assertEqual(n("۱۲۰ روی ۸۰."), "120 روی 80")
+        self.assertEqual(n("دما ۳۸٫۵ است"), "دما 38.5 است")
+        self.assertEqual(n("BP 120/80, ok"), "bp 120/80 ok")
+        self.assertNotEqual(n("120"), n("12"))
+        counts = benchmark.error_counts("بیمار تب ندارد", "بیمار تب ندارد.")
+        self.assertEqual(counts["word_errors"], 1)
+        self.assertEqual(counts["word_errors_normalized"], 0)
+        counts = benchmark.error_counts("بیمار تب ندارد", "بیمار تب دارد")
+        self.assertEqual(counts["word_errors_normalized"], 1)
+
+    def test_phrase_hits_are_whole_tokens(self):
+        sample = {"numbers_units": ["80"]}
+        self.assertEqual(benchmark.score_annotations("قند 180", sample)["numbers_units"],
+                         {"correct": 0, "total": 1})
+        self.assertEqual(benchmark.score_annotations("فشار 120 روی 80.", sample)["numbers_units"],
+                         {"correct": 1, "total": 1})
 
 
 if __name__ == "__main__":

@@ -74,6 +74,9 @@ pub fn normalize_with(text: &str, options: &NormalizeOptions) -> String {
     // 5) Whitespace runs (line count is preserved: only 3+ newlines collapse).
     out = collapse_whitespace_runs(&out);
 
+    // 5b) Spoken decimals («۳۸ ممیز پنج دهم» -> 38.5); fails closed.
+    out = crate::processing::spoken_numbers::join_spoken_decimals(&out, options.digits);
+
     // 6) Punctuation spacing (skipped around digit contexts).
     out = fix_punctuation_spacing(&out);
 

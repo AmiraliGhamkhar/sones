@@ -42,6 +42,45 @@ def canonical(text: str) -> str:
     return " ".join(unicodedata.normalize("NFKC", text).casefold().split())
 
 
+_FA_CHAR_MAP = str.maketrans({
+    "\u064a": "\u06cc",  # Arabic yeh -> Persian yeh
+    "\u0649": "\u06cc",  # alef maksura -> Persian yeh
+    "\u0643": "\u06a9",  # Arabic kaf -> Persian keheh
+    "\u0640": None,       # tatweel
+    "\u200c": None,       # ZWNJ: spelling variant, not a word boundary
+    "\u200d": None,
+    "\u200e": None,
+    "\u200f": None,
+    **{chr(0x06F0 + d): str(d) for d in range(10)},  # Persian digits
+    **{chr(0x0660 + d): str(d) for d in range(10)},  # Arabic-Indic digits
+})
+
+
+def normalize_fa(text: str) -> str:
+    """Orthographic normalization for Persian scoring.
+
+    On top of :func:`canonical`: unify Arabic/Persian yeh and kaf, drop
+    tatweel and zero-width joiners, map Persian/Arabic digits to ASCII and
+    remove punctuation. These differences do not change meaning, so they
+    are not counted as recognition errors in the normalized metrics.
+    Clinically meaningful differences (words, numbers, units) still count.
+    """
+    text = unicodedata.normalize("NFKC", text).casefold().translate(_FA_CHAR_MAP)
+    text = text.replace("\u066b", ".").replace("\u066c", "")  # Arabic decimal/thousands
+    kept = []
+    for i, ch in enumerate(text):
+        between_digits = 0 < i < len(text) - 1 and text[i - 1].isdigit() and text[i + 1].isdigit()
+        if ch in "./" and between_digits:
+            # "38.5" and "120/80" carry meaning: keep them intact.
+            kept.append(ch)
+        elif unicodedata.category(ch).startswith("P"):
+            kept.append(" ")
+        else:
+            kept.append(ch)
+    text = "".join(kept)
+    return " ".join(text.split())
+
+
 def edit_distance(left: list[Any], right: list[Any]) -> int:
     previous = list(range(len(right) + 1))
     for i, a in enumerate(left, 1):
@@ -57,16 +96,27 @@ def error_counts(reference: str, hypothesis: str) -> dict[str, int]:
     ref = canonical(reference)
     hyp = canonical(hypothesis)
     ref_words, hyp_words = ref.split(), hyp.split()
+    nref, nhyp = normalize_fa(reference), normalize_fa(hypothesis)
     return {
         "word_errors": edit_distance(ref_words, hyp_words),
         "reference_words": len(ref_words),
         "character_errors": edit_distance(list(ref), list(hyp)),
         "reference_characters": len(ref),
+        "word_errors_normalized": edit_distance(nref.split(), nhyp.split()),
+        "reference_words_normalized": len(nref.split()),
+        "character_errors_normalized": edit_distance(list(nref), list(nhyp)),
+        "reference_characters_normalized": len(nref),
     }
 
 
 def phrase_hit(hypothesis: str, phrase: str) -> bool:
-    return canonical(phrase) in canonical(hypothesis)
+    # Whole-token match after Persian normalization, so "80" does not hit
+    # inside "180" and spelling variants (ZWNJ, yeh/kaf) still match.
+    needle = normalize_fa(phrase).split()
+    haystack = normalize_fa(hypothesis).split()
+    if not needle:
+        return False
+    return any(haystack[i:i + len(needle)] == needle for i in range(len(haystack) - len(needle) + 1))
 
 
 def score_annotations(hypothesis: str, sample: dict[str, Any]) -> dict[str, dict[str, int]]:
@@ -178,6 +228,8 @@ def run_one(binary: Path, project_root: Path, sample: dict[str, Any], timeout: i
         config.write(f"beam = {settings['beam']}\nthreads = {settings['threads']}\n")
         config.write(f"low_cpu = {str(settings['low_cpu']).lower()}\n")
         config.write(f"decode_rtf = {settings['decode_rtf']}\n")
+        if not settings.get("processing", True):
+            config.write("\n[processing]\nenabled = false\n")
         config_path = Path(config.name)
     env = os.environ.copy()
     env["SONES_CONFIG"] = str(config_path)
@@ -224,6 +276,7 @@ def run_one(binary: Path, project_root: Path, sample: dict[str, Any], timeout: i
         "id": sample["id"], "categories": sample.get("categories", []),
         "authorization": sample["authorization"], "provenance": sample["provenance"],
         **errors, "annotations": annotation,
+        **({"hypothesis": stdout, "reference": sample["reference"]} if settings.get("include_text") else {}),
         "model_load_ms": load_ms,
         "decode_ms": float(decode_ms), "rtf": float(rtf),
         "first_partial_ms": None if first_partial == "n/a" else float(first_partial.removesuffix(" ms")),
@@ -251,6 +304,8 @@ def aggregate(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "cer": char_errors / reference_chars if reference_chars else None,
         "word_errors": word_errors, "reference_words": reference_words,
         "character_errors": char_errors, "reference_characters": reference_chars,
+        "wer_normalized": _ratio(rows, "word_errors_normalized", "reference_words_normalized"),
+        "cer_normalized": _ratio(rows, "character_errors_normalized", "reference_characters_normalized"),
         "annotation_phrase_recall": {
             key: (v["correct"] / v["total"] if v["total"] else None) for key, v in categories.items()
         },
@@ -264,6 +319,11 @@ def aggregate(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "max_cpu_seconds": max((r["cpu_seconds"] for r in rows if r["cpu_seconds"] is not None), default=None),
         "audio_drops": None,
     }
+
+
+def _ratio(rows: list[dict[str, Any]], num: str, den: str) -> float | None:
+    total = sum(row[den] for row in rows)
+    return sum(row[num] for row in rows) / total if total else None
 
 
 def _mean(values: list[float | None]) -> float | None:
@@ -359,12 +419,17 @@ def main() -> int:
     parser.add_argument("--beam", type=int, default=4, choices=range(1, 17))
     parser.add_argument("--low-cpu", action="store_true")
     parser.add_argument("--decode-rtf", type=float, default=0.1)
+    parser.add_argument("--no-processing", action="store_true",
+                        help="score raw recognizer output (text pipeline disabled)")
+    parser.add_argument("--include-text", action="store_true",
+                        help="store reference and hypothesis text in the report (synthetic data only)")
     args = parser.parse_args()
     if not 0.01 <= args.decode_rtf <= 2.0:
         parser.error("--decode-rtf must be between 0.01 and 2.0")
     settings = {
         "threads": args.threads, "beam": args.beam,
         "low_cpu": args.low_cpu, "decode_rtf": args.decode_rtf,
+        "processing": not args.no_processing, "include_text": args.include_text,
     }
     root = args.project_root.resolve()
     binary = (args.binary if args.binary.is_absolute() else root / args.binary).resolve()

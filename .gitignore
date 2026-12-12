@@ -5,3 +5,5 @@
 /models/
 # Optional language-test recordings (licensed assets provisioned locally).
 /tests/data/lang/
+__pycache__/
+/benchmarks/fa_medical_synthetic/wav/

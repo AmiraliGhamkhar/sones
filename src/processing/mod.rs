@@ -34,6 +34,8 @@ pub mod fst;
 pub mod negation;
 pub mod normalize;
 pub mod numbers;
+/// Spoken decimals («۳۸ ممیز پنج دهم») joined into written ones (38.5).
+pub mod spoken_numbers;
 pub mod terminology;
 
 use std::time::Instant;
