@@ -253,10 +253,14 @@ fn skip_or_harness(name: &str) -> Option<Harness> {
         }
     };
     if !harness.force_focus() {
-        eprintln!(
+        let message = format!(
             "SKIP {name}: no input desktop available (SetForegroundWindow failed) — \
              environment cannot run SendInput tests"
         );
+        if std::env::var_os("SONES_REQUIRE_INPUT_DESKTOP").is_some_and(|v| v == "1") {
+            panic!("{message} (SONES_REQUIRE_INPUT_DESKTOP=1 forbids skipping)");
+        }
+        eprintln!("{message}");
         return None;
     }
     Some(harness)

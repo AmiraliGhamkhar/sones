@@ -239,14 +239,25 @@ impl RecoveryStore {
 }
 
 /// Overwrite a file with zeros, flush it, then delete it.
+///
+/// The file is first renamed to a unique name. On Windows, `DeleteFile`
+/// only marks a file delete-pending while another process (an antivirus
+/// scanner, the search indexer) still has it open, and the old name stays
+/// visible until then. Renaming first frees the store's name at once, so a
+/// following read never sees the zeroed, half-deleted file.
 fn scrub_file(path: &Path) -> std::io::Result<()> {
-    let len = match std::fs::metadata(path) {
-        Ok(metadata) => metadata.len(),
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
+    let doomed = path.with_extension(format!("scrub-{}-{nanos}", std::process::id()));
+    match std::fs::rename(path, &doomed) {
+        Ok(()) => {}
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => return Ok(()),
         Err(err) => return Err(err),
-    };
+    }
+    let len = std::fs::metadata(&doomed)?.len();
     {
-        let mut file = std::fs::OpenOptions::new().write(true).open(path)?;
+        let mut file = std::fs::OpenOptions::new().write(true).open(&doomed)?;
         let zeros = vec![0u8; 64 * 1024];
         let mut left = len;
         while left > 0 {
@@ -256,7 +267,12 @@ fn scrub_file(path: &Path) -> std::io::Result<()> {
         }
         file.sync_all()?;
     }
-    std::fs::remove_file(path)
+    if let Err(err) = std::fs::remove_file(&doomed) {
+        // Already zeroed and no longer under the store's name; a delete
+        // that the OS completes later is not an error for the caller.
+        tracing::warn!(error = %err, "scrubbed recovery file could not be removed yet");
+    }
+    Ok(())
 }
 
 #[cfg(unix)]
