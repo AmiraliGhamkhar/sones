@@ -18,13 +18,13 @@ impl SingleInstance {
     pub fn acquire() -> std::io::Result<Option<Self>> {
         #[cfg(windows)]
         {
-            use windows::Win32::Foundation::{
-                CloseHandle, ERROR_ALREADY_EXISTS, GetLastError,
-            };
+            use windows::Win32::Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GetLastError};
             use windows::Win32::System::Threading::CreateMutexW;
             use windows::core::PCWSTR;
 
-            let name: Vec<u16> = "Local\\Sones.Dictation.Singleton\0".encode_utf16().collect();
+            let name: Vec<u16> = "Local\\Sones.Dictation.Singleton\0"
+                .encode_utf16()
+                .collect();
             let handle = unsafe { CreateMutexW(None, false, PCWSTR(name.as_ptr())) }
                 .map_err(|err| std::io::Error::other(format!("CreateMutexW failed: {err}")))?;
             if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {

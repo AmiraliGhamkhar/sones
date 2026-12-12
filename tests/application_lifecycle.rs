@@ -4,7 +4,8 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use sones::asr::{AsrEngine, AsrEvent};
+use sones::app::composition::ApplicationCore;
+use sones::asr::AsrEvent;
 use sones::audio::convert::SampleFormat;
 use sones::audio::device::{ActiveFormat, DeviceInfo};
 use sones::audio::mock::{MockDevice, MockFailures, MockHost, MockTape};
@@ -15,7 +16,6 @@ use sones::injection::focus::{make_current, make_target};
 use sones::injection::recovery_store::RecoveryStore;
 use sones::injection::unicode::UnicodeEvent;
 use sones::injection::{CurrentFocus, FocusTarget, InjectionPlatform, RefuseReason, WindowId};
-use sones::app::composition::ApplicationCore;
 
 #[derive(Clone)]
 struct FakeInjection {
@@ -111,12 +111,19 @@ fn host_with_audio() -> MockHost {
     )
 }
 
-fn core(focus: CurrentFocus) -> (
+/// Every `SendInput` batch the fake platform received, in order.
+type SentLog = Arc<Mutex<Vec<Vec<UnicodeEvent>>>>;
+
+/// The core under test plus handles the test uses to observe and steer it:
+/// the sent-input log, the mutable focus, and the recovery directory.
+type CoreFixture = (
     ApplicationCore<MockHost, FakeInjection>,
-    Arc<Mutex<Vec<Vec<UnicodeEvent>>>>,
+    SentLog,
     Arc<Mutex<CurrentFocus>>,
     std::path::PathBuf,
-) {
+);
+
+fn core(focus: CurrentFocus) -> CoreFixture {
     let sent = Arc::new(Mutex::new(Vec::new()));
     let shared_focus = Arc::new(Mutex::new(focus));
     let mut config = Config::default();
@@ -131,7 +138,10 @@ fn core(focus: CurrentFocus) -> (
             .as_nanos()
     ));
     let script = ScriptedEngine::builder()
-        .on_frames(1600, vec![AsrEvent::Committed(vec![word("hello", 0.0, 0.3)])])
+        .on_frames(
+            1600,
+            vec![AsrEvent::Committed(vec![word("hello", 0.0, 0.3)])],
+        )
         .build_factory(&["en"]);
     let core = ApplicationCore::new(
         config,
@@ -195,4 +205,3 @@ fn focus_change_parks_text_locally_and_never_sends_to_new_target() {
     assert!(app.review_recovery().unwrap().is_empty());
     let _ = std::fs::remove_dir_all(dir);
 }
-

@@ -471,7 +471,10 @@ impl Config {
             ("ui.position_y", self.ui.position_y),
         ] {
             if coordinate.is_some_and(|value| !(-100_000..=100_000).contains(&value)) {
-                return Err(invalid(field, "coordinate must be between -100000 and 100000"));
+                return Err(invalid(
+                    field,
+                    "coordinate must be between -100000 and 100000",
+                ));
             }
         }
         Ok(())

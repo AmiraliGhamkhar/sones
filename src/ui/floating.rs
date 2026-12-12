@@ -5,7 +5,8 @@
 //! mailbox and nonblocking snapshot access let a UI repaint without waiting
 //! for worker or capture activity.
 
-use std::sync::{Arc, RwLock, SyncSender, TryLockError, TrySendError, mpsc};
+use std::sync::mpsc::{SyncSender, TrySendError};
+use std::sync::{Arc, RwLock, TryLockError, mpsc};
 
 use crate::dictation::state::DictationState;
 
@@ -92,7 +93,12 @@ pub enum UiAction {
     /// Toggle the text inspection panel.
     ToggleInspection,
     /// Persist the new overlay screen coordinate.
-    SetOverlayPosition { x: i32, y: i32 },
+    SetOverlayPosition {
+        /// Screen X coordinate of the overlay's top-left corner, in pixels.
+        x: i32,
+        /// Screen Y coordinate of the overlay's top-left corner, in pixels.
+        y: i32,
+    },
     /// Select a listed microphone by exact device name, or "default".
     SelectMicrophone(String),
     /// Save the high-contrast preference.
@@ -162,7 +168,10 @@ impl UiMailbox {
 
     /// Copy the latest frame data without blocking the renderer.
     pub fn try_snapshot(&self) -> Option<UiSnapshot> {
-        self.snapshot.try_read().ok().map(|snapshot| snapshot.clone())
+        self.snapshot
+            .try_read()
+            .ok()
+            .map(|snapshot| snapshot.clone())
     }
 }
 
@@ -170,9 +179,15 @@ impl UiMailbox {
 /// Unknown details are intentionally not exposed verbatim in the overlay.
 pub fn error_message_fa(detail: &str) -> &'static str {
     let normalized = detail.to_ascii_lowercase();
-    if normalized.contains("device") || normalized.contains("microphone") || normalized.contains("audio") {
+    if normalized.contains("device")
+        || normalized.contains("microphone")
+        || normalized.contains("audio")
+    {
         "دسترسی به میکروفون قطع شد. دستگاه را بررسی کنید و دوباره تلاش کنید."
-    } else if normalized.contains("model") || normalized.contains("engine") || normalized.contains("recognition") {
+    } else if normalized.contains("model")
+        || normalized.contains("engine")
+        || normalized.contains("recognition")
+    {
         "راه‌اندازی بازشناسی گفتار ناموفق بود. تنظیمات مدل را بررسی کنید."
     } else {
         "مشکلی پیش آمد. متن ثبت‌شده حفظ شده است؛ دوباره تلاش کنید."
@@ -185,8 +200,14 @@ mod tests {
 
     #[test]
     fn mixed_text_direction_tracks_first_strong_character() {
-        assert_eq!(text_direction("  فارسی and English"), TextDirection::RightToLeft);
-        assert_eq!(text_direction("English و فارسی"), TextDirection::LeftToRight);
+        assert_eq!(
+            text_direction("  فارسی and English"),
+            TextDirection::RightToLeft
+        );
+        assert_eq!(
+            text_direction("English و فارسی"),
+            TextDirection::LeftToRight
+        );
         assert_eq!(text_direction(" 123 …"), TextDirection::Auto);
     }
 

@@ -89,7 +89,13 @@ pub fn decide_fallback(
         }
     }
     for (format, _) in &snapshot.preserved_data {
-        if snapshot.formats.iter().filter(|entry| entry.format == *format).count() != 1 {
+        if snapshot
+            .formats
+            .iter()
+            .filter(|entry| entry.format == *format)
+            .count()
+            != 1
+        {
             foreign.push(*format);
         }
     }
@@ -140,17 +146,17 @@ pub mod win32 {
     use windows::Win32::Foundation::{
         GetLastError, GlobalFree, HANDLE, HGLOBAL, HINSTANCE, SetLastError, WIN32_ERROR,
     };
-    use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::System::DataExchange::{
         CloseClipboard, EmptyClipboard, EnumClipboardFormats, GetClipboardData,
         GetClipboardSequenceNumber, OpenClipboard, SetClipboardData,
     };
+    use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+    use windows::Win32::System::Memory::{
+        GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock,
+    };
     use windows::Win32::UI::WindowsAndMessaging::{
         CreateWindowExW, DestroyWindow, WINDOW_EX_STYLE, WINDOW_STYLE, WS_EX_NOACTIVATE,
         WS_EX_TOOLWINDOW, WS_POPUP,
-    };
-    use windows::Win32::System::Memory::{
-        GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock,
     };
 
     use super::{
@@ -225,8 +231,10 @@ pub mod win32 {
     impl ClipboardGuard {
         fn open() -> Result<Self, RefuseReason> {
             let owner = clipboard_owner()?;
-            unsafe { OpenClipboard(Some(owner)) }.map_err(|e| RefuseReason::ClipboardUnavailable {
-                detail: e.to_string(),
+            unsafe { OpenClipboard(Some(owner)) }.map_err(|e| {
+                RefuseReason::ClipboardUnavailable {
+                    detail: e.to_string(),
+                }
             })?;
             Ok(Self)
         }
@@ -395,9 +403,8 @@ pub mod win32 {
         // SetClipboardData accepts ownership.
         let mut units: Vec<u16> = text.encode_utf16().collect();
         units.push(0);
-        let bytes = unsafe {
-            core::slice::from_raw_parts(units.as_ptr() as *const u8, units.len() * 2)
-        };
+        let bytes =
+            unsafe { core::slice::from_raw_parts(units.as_ptr() as *const u8, units.len() * 2) };
         let mut text_block = GlobalBlock::from_bytes(bytes)?;
         let open = ClipboardGuard::open()?;
         // Re-run the preservation policy while holding the clipboard lock;
@@ -423,7 +430,9 @@ pub mod win32 {
                 drop(open);
                 let rollback = restore(snapshot, sequence_after_empty);
                 let detail = match rollback {
-                    Ok(()) => format!("SetClipboardData failed: {error}; original clipboard restored"),
+                    Ok(()) => {
+                        format!("SetClipboardData failed: {error}; original clipboard restored")
+                    }
                     Err(restore_error) => format!(
                         "SetClipboardData failed: {error}; original clipboard restore failed: {restore_error}"
                     ),

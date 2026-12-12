@@ -165,7 +165,9 @@ fn transcribe(path: &str) -> ExitCode {
         match session.push(frame) {
             Ok(batch) => {
                 if first_partial_ms.is_none()
-                    && batch.iter().any(|event| matches!(event, sones::asr::AsrEvent::Partial { .. }))
+                    && batch
+                        .iter()
+                        .any(|event| matches!(event, sones::asr::AsrEvent::Partial { .. }))
                 {
                     first_partial_ms = Some(t1.elapsed().as_secs_f64() * 1e3);
                 }

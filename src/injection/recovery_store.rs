@@ -50,7 +50,11 @@ impl RecoveryStore {
     /// backup. Empty buffers remove the file; call only when that behavior is
     /// intended (normal app updates should use [`Self::append_new`]).
     pub fn persist(&self, recovery: &RecoveryBuffer) -> std::io::Result<()> {
-        let entries = recovery.entries().iter().map(|entry| entry.text.clone()).collect();
+        let entries = recovery
+            .entries()
+            .iter()
+            .map(|entry| entry.text.clone())
+            .collect();
         self.write_entries(entries)
     }
 
@@ -84,8 +88,7 @@ impl RecoveryStore {
                 "recovery entry limit exceeded",
             ));
         }
-        let text = toml::to_string(&RecoveryDocument { entries })
-            .map_err(std::io::Error::other)?;
+        let text = toml::to_string(&RecoveryDocument { entries }).map_err(std::io::Error::other)?;
         if text.len() as u64 > MAX_RECOVERY_BYTES {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::InvalidData,
@@ -186,7 +189,10 @@ mod tests {
             10,
         );
         store.persist(&buffer).unwrap();
-        assert_eq!(store.review().unwrap(), vec!["synthetic pending phrase".to_string()]);
+        assert_eq!(
+            store.review().unwrap(),
+            vec!["synthetic pending phrase".to_string()]
+        );
         store.clear().unwrap();
         assert!(store.review().unwrap().is_empty());
         let _ = std::fs::remove_dir_all(dir);
@@ -202,7 +208,11 @@ mod tests {
         buffer.push(
             "new phrase",
             RefuseReason::NoForegroundWindow,
-            &TargetDescriptor { foreground: 0, focus: 0, class: "none".into() },
+            &TargetDescriptor {
+                foreground: 0,
+                focus: 0,
+                class: "none".into(),
+            },
             11,
         );
         assert_eq!(store.append_new(&buffer, 0).unwrap(), 1);
