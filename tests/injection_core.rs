@@ -1089,3 +1089,57 @@ fn recovery_never_replays_without_a_commit_call() {
     assert!(inj.platform().sent.is_empty());
     assert!(inj.platform().writes.is_empty());
 }
+
+#[test]
+fn clipboard_snapshot_budget_is_enforced_without_overflow() {
+    use sones::injection::clipboard::{MAX_SNAPSHOT_BYTES, fits_snapshot_budget};
+    assert!(fits_snapshot_budget(0, MAX_SNAPSHOT_BYTES));
+    assert!(!fits_snapshot_budget(1, MAX_SNAPSHOT_BYTES));
+    assert!(!fits_snapshot_budget(usize::MAX, 1));
+    assert!(fits_snapshot_budget(10, 20));
+}
+
+#[test]
+fn long_text_is_sent_in_char_aligned_chunks_and_stops_when_focus_moves() {
+    use sones::injection::injector::SEND_CHUNK_EVENTS;
+    // 40 Persian letters + 10 non-BMP emoji (surrogate pairs) = 60 units.
+    let text = format!("{}{}", "س".repeat(40), "😀".repeat(10));
+    let current = edit_current(10, 11);
+    let target = target_of(&current);
+
+    // Focus stays put: everything is delivered, chunk by chunk, and no
+    // chunk splits a character's events.
+    let mut inj = injector(MockPlatform::new(Ok(current.clone())), default_config());
+    let report = inj.commit(&target, &text);
+    assert!(report.fully_delivered());
+    let sent = &inj.platform_mut().sent;
+    assert!(sent.len() > 1, "long text must be chunked");
+    for chunk in sent {
+        assert!(chunk.len() <= SEND_CHUNK_EVENTS);
+        assert!(!chunk.last().unwrap().key_up || chunk.len() % 2 == 0);
+    }
+    let all: Vec<_> = sent.iter().flatten().cloned().collect();
+    assert_eq!(all, sones::injection::unicode::plan_unicode(&text));
+
+    // Focus moves after the first chunk: typing stops and the exact
+    // remainder is parked; nothing is pasted anywhere.
+    let mut mock = MockPlatform::new(Ok(current.clone()));
+    mock.focus_after_first_query = Some(Ok(edit_current(20, 21)));
+    let mut inj = injector(mock, fallback_config());
+    let report = inj.commit(&target, &text);
+    assert_eq!(
+        inj.platform_mut().sent.len(),
+        1,
+        "stop after the first chunk"
+    );
+    assert_eq!(
+        inj.platform_mut().pastes,
+        0,
+        "never paste into the new focus"
+    );
+    assert!(inj.platform_mut().writes.is_empty());
+    let delivered = report.delivered_text.clone();
+    assert!(!delivered.is_empty());
+    assert_eq!(format!("{delivered}{}", report.recovered_text), text);
+    assert_recovered(&report, &report.recovered_text.clone(), &inj);
+}

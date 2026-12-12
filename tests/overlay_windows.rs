@@ -174,13 +174,24 @@ impl Drop for Target {
     }
 }
 
+/// CI sets `SONES_REQUIRE_INPUT_DESKTOP=1`: there a skip would hide a
+/// missing proof, so it fails instead.
+fn skip(message: String) {
+    if std::env::var_os("SONES_REQUIRE_INPUT_DESKTOP").is_some_and(|v| v == "1") {
+        panic!("{message} (SONES_REQUIRE_INPUT_DESKTOP=1 forbids skipping)");
+    }
+    eprintln!("SKIP {message}");
+}
+
 fn target_or_skip(name: &str) -> Option<Target> {
     let Some(target) = Target::new() else {
-        eprintln!("SKIP {name}: cannot create test windows");
+        skip(format!("{name}: cannot create test windows"));
         return None;
     };
     if !target.focus() {
-        eprintln!("SKIP {name}: no input desktop (SetForegroundWindow failed)");
+        skip(format!(
+            "{name}: no input desktop (SetForegroundWindow failed)"
+        ));
         return None;
     }
     Some(target)
@@ -408,7 +419,7 @@ mod end_to_end {
         let mut overlay = overlay_at(mailbox, 40, 40);
         overlay.show();
         if let Err(e) = overlay.register_hotkey(&Hotkey::parse(TEST_HOTKEY).unwrap()) {
-            eprintln!("SKIP end-to-end: hotkey unavailable: {e}");
+            skip(format!("end-to-end: hotkey unavailable: {e}"));
             return;
         }
         pump(100);

@@ -86,7 +86,7 @@ impl InjectionPlatform for FakeInjection {
     }
 }
 
-fn host_with_audio() -> MockHost {
+fn host_with_failures(failures: MockFailures) -> MockHost {
     let mut tape = MockTape::new();
     // 24,000 mono 48 kHz samples become roughly 8,000 16 kHz frames.
     tape.push_typed(&vec![0.25f32; 24_000]);
@@ -107,7 +107,7 @@ fn host_with_audio() -> MockHost {
             },
             tape,
         }],
-        MockFailures::default(),
+        failures,
     )
 }
 
@@ -124,6 +124,10 @@ type CoreFixture = (
 );
 
 fn core(focus: CurrentFocus) -> CoreFixture {
+    core_with(focus, MockFailures::default())
+}
+
+fn core_with(focus: CurrentFocus, failures: MockFailures) -> CoreFixture {
     let sent = Arc::new(Mutex::new(Vec::new()));
     let shared_focus = Arc::new(Mutex::new(focus));
     let mut config = Config::default();
@@ -147,7 +151,7 @@ fn core(focus: CurrentFocus) -> CoreFixture {
         config,
         script,
         sones::asr::model_assets::ModelCapabilities { eou_head: true },
-        host_with_audio(),
+        host_with_failures(failures),
         FakeInjection {
             current: Arc::clone(&shared_focus),
             sent: Arc::clone(&sent),
@@ -203,5 +207,35 @@ fn focus_change_parks_text_locally_and_never_sends_to_new_target() {
     assert_eq!(app.review_recovery().unwrap(), vec!["hello".to_string()]);
     app.clear_recovery().unwrap();
     assert!(app.review_recovery().unwrap().is_empty());
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn capture_stop_failure_still_finalizes_and_delivers_text() {
+    let focus = make_current(10, 11, "Edit", true, true, 0);
+    let (mut app, sent, _shared_focus, dir) = core_with(
+        focus,
+        MockFailures {
+            stop: Some("synthetic pause failure".into()),
+            ..MockFailures::default()
+        },
+    );
+    app.start().unwrap();
+    for _ in 0..100 {
+        app.pump_audio().unwrap();
+        if app.ui_snapshot().finalized_text == "hello" {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let outcome = app
+        .stop()
+        .expect("a capture stop failure must not abort Stop");
+    assert_eq!(outcome.finalized_text, "hello");
+    assert!(outcome.delivery.as_ref().unwrap().fully_delivered());
+    assert!(!sent.lock().unwrap().is_empty());
+    let snapshot = app.ui_snapshot();
+    assert!(snapshot.error_fa.is_some(), "the failure must be shown");
+    assert!(!snapshot.microphone_available);
     let _ = std::fs::remove_dir_all(dir);
 }

@@ -50,6 +50,40 @@ pub enum Delivery {
     ClipboardPaste,
 }
 
+/// Maximum `SendInput` events per chunk (64 events = 32 UTF-16 units).
+pub const SEND_CHUNK_EVENTS: usize = 64;
+
+/// Why chunked sending stopped early.
+#[derive(Debug)]
+enum ChunkStop {
+    /// Revalidation failed between chunks: focus moved or the target died.
+    FocusMoved { units: usize, reason: RefuseReason },
+    /// `SendInput` itself failed after `units` complete units.
+    Failed { units: usize, reason: RefuseReason },
+}
+
+/// End index (exclusive) of the chunk starting at `start`: at most `max`
+/// events, never splitting one `char`'s events. A single `char` with more
+/// events than `max` still forms one whole chunk.
+fn chunk_end(planned: &[UnicodeEvent], start: usize, max: usize) -> usize {
+    let limit = (start + max.max(1)).min(planned.len());
+    if limit == planned.len() {
+        return limit;
+    }
+    let mut end = limit;
+    while end > start && planned[end].source == planned[end - 1].source {
+        end -= 1;
+    }
+    if end == start {
+        // One char larger than the chunk: take it whole.
+        end = limit;
+        while end < planned.len() && planned[end].source == planned[end - 1].source {
+            end += 1;
+        }
+    }
+    end
+}
+
 /// Injector behavior knobs (built from the `[injection]` config section).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InjectorConfig {
@@ -289,13 +323,24 @@ impl<P: InjectionPlatform> Injector<P> {
         if self.config.strategy != Strategy::ClipboardOnly {
             // (9) Unicode SendInput is the primary strategy.
             report.tried.push(Delivery::SendInput);
-            match self.platform.send_unicode(&planned) {
+            match self.send_chunked(target, &planned) {
                 Ok(units) if units >= planned_count => {
                     report.delivered_units = planned_count;
                     report.delivered_text = text.to_string();
                     return report;
                 }
-                Ok(units) => {
+                Err(ChunkStop::FocusMoved { units, reason }) => {
+                    // Focus left the target between chunks. Stop typing;
+                    // the exact delivered prefix is known, and the rest must
+                    // not be pasted anywhere (that would be the wrong window).
+                    partial_send = true;
+                    delivered_units = units;
+                    last_failure = Some(reason);
+                }
+                Err(ChunkStop::Failed { units: 0, reason }) => {
+                    last_failure = Some(reason);
+                }
+                Err(ChunkStop::Failed { units, .. }) | Ok(units) => {
                     // A short SendInput result may have emitted an event
                     // inside a UTF-16 character (or left a key-up uncertain).
                     // Do not automatically paste/replay after any partial OS
@@ -306,9 +351,6 @@ impl<P: InjectionPlatform> Injector<P> {
                         delivered_units: units,
                         planned_units: planned_count,
                     });
-                }
-                Err(reason) => {
-                    last_failure = Some(reason);
                 }
             }
         } else if !self.config.clipboard_fallback {
@@ -420,6 +462,47 @@ impl<P: InjectionPlatform> Injector<P> {
             RestoreAction::Skip => report.clipboard_restore = Some(RestoreAction::Skip),
             RestoreAction::Failed => unreachable!("decide_restore never returns Failed"),
         }
+    }
+
+    /// Send `planned` in chunks of at most [`SEND_CHUNK_EVENTS`] events,
+    /// split only at `char` boundaries, revalidating the target before every
+    /// chunk after the first. This narrows the unavoidable Win32 window
+    /// between "focus checked" and "keys delivered" from the whole text to
+    /// one short chunk, and stops typing as soon as focus moves.
+    ///
+    /// Returns the number of complete UTF-16 units delivered.
+    fn send_chunked(
+        &mut self,
+        target: &FocusTarget,
+        planned: &[UnicodeEvent],
+    ) -> Result<usize, ChunkStop> {
+        let mut delivered = 0usize;
+        let mut start = 0usize;
+        while start < planned.len() {
+            let end = chunk_end(planned, start, SEND_CHUNK_EVENTS);
+            if start > 0 {
+                if let Err(reason) = self.revalidate_now(target) {
+                    return Err(ChunkStop::FocusMoved {
+                        units: delivered,
+                        reason,
+                    });
+                }
+            }
+            let chunk = &planned[start..end];
+            let want = planned_units(chunk);
+            match self.platform.send_unicode(chunk) {
+                Ok(units) if units >= want => delivered += want,
+                Ok(units) => return Ok(delivered + units),
+                Err(reason) => {
+                    return Err(ChunkStop::Failed {
+                        units: delivered,
+                        reason,
+                    });
+                }
+            }
+            start = end;
+        }
+        Ok(delivered)
     }
 
     /// Record the refusal visibly: recovery entry + report fields.

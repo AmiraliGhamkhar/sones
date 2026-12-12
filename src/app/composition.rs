@@ -508,7 +508,15 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
             }
             self.controller.push_audio(&block[..count]);
         }
-        stopped.map_err(Error::Audio)?;
+        // Never let a capture-teardown failure abort finalization: the
+        // frames already captured were drained above and the transcript must
+        // still be finalized, delivered or parked for recovery. The failure is
+        // surfaced to the user and the log instead.
+        if let Err(err) = stopped {
+            tracing::warn!(error = %err, "audio capture did not stop cleanly");
+            self.microphone_available = false;
+            self.last_error_fa = Some(error_message_fa(&err.to_string()).to_string());
+        }
         Ok(())
     }
 }
@@ -533,7 +541,11 @@ pub fn build_windows_core(
     ApplicationCore<crate::audio::cpal_host::CpalHost, crate::injection::platform::Win32Platform>,
     Error,
 > {
-    let recovery = RecoveryStore::in_dir(crate::config::config_dir());
+    // Pending text is DPAPI-sealed under the machine-local profile; earlier
+    // builds wrote plaintext into the roaming config dir, which is migrated
+    // and scrubbed on first use.
+    let recovery = RecoveryStore::in_dir(crate::config::local_data_dir())
+        .with_legacy_dir(crate::config::config_dir());
     ApplicationCore::from_local_config(
         config,
         crate::audio::cpal_host::CpalHost::new(),
