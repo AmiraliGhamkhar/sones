@@ -147,7 +147,7 @@ pub mod win32 {
         GetLastError, GlobalFree, HANDLE, HGLOBAL, HINSTANCE, SetLastError, WIN32_ERROR,
     };
     use windows::Win32::System::DataExchange::{
-        CloseClipboard, EmptyClipboard, EnumClipboardFormats, GetClipboardData,
+        CloseClipboard, EmptyClipboard, EnumClipboardFormats, GetClipboardData, GetClipboardOwner,
         GetClipboardSequenceNumber, OpenClipboard, SetClipboardData,
     };
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -416,9 +416,23 @@ pub mod win32 {
         match unsafe { SetClipboardData(CF_UNICODETEXT, Some(text_block.clipboard_handle())) } {
             Ok(_) => {
                 text_block.disarm(); // system owns the HGLOBAL now
-                let sequence_after_write = sequence();
+                let sequence_in_lock = sequence();
                 drop(open);
-                Ok(sequence_after_write)
+                // Windows may bump the sequence number again when the
+                // clipboard is closed (observed on Windows Server CI). The
+                // value that later restore checks must be the one after
+                // close. Read it, then confirm we still own the clipboard:
+                // if another program copied in between, return the
+                // in-lock value, which can no longer match, so restore is
+                // skipped and the user's new copy is never overwritten.
+                let sequence_after_close = sequence();
+                let owner = clipboard_owner()?;
+                let still_ours = unsafe { GetClipboardOwner() }.is_ok_and(|now| now == owner);
+                if still_ours {
+                    Ok(sequence_after_close)
+                } else {
+                    Ok(sequence_in_lock)
+                }
             }
             Err(error) => {
                 // EmptyClipboard already removed the prior formats. Re-open
