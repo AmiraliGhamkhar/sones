@@ -126,23 +126,33 @@ fn invalid_model_files_are_rejected_with_reasons() {
     let err = AsrModels::load(&c).unwrap_err();
     assert!(err.to_string().contains("incompatible"), "{err}");
 
-    // Truncated but plausibly typed: the engine itself rejects it.
-    let mut trunc = b"TZF3".to_vec();
-    trunc.resize(2 * 1024 * 1024, 0x2a);
-    std::fs::write(&bad, &trunc).unwrap();
-    let err = AsrModels::load(&c).unwrap_err();
-    assert!(err.to_string().contains("invalid model"), "{err}");
+    // Truncated but plausibly typed: the engine itself rejects it. The
+    // engine opens the real VAD graph first, so this case needs it.
+    if have(&c.vad) {
+        let mut trunc = b"TZF3".to_vec();
+        trunc.resize(2 * 1024 * 1024, 0x2a);
+        std::fs::write(&bad, &trunc).unwrap();
+        let err = AsrModels::load(&c).unwrap_err();
+        assert!(err.to_string().contains("invalid model"), "{err}");
+    } else {
+        eprintln!("SKIP (subcase): truncated-model rejection needs models/silero_vad.onnx");
+    }
 
     // Compressed asset: explicit unpack hint.
     std::fs::write(&bad, [0x1fu8, 0x8b, 0x08, 0, 0, 0, 0, 0]).unwrap();
     let err = AsrModels::load(&c).unwrap_err();
     assert!(err.to_string().contains("gzip"), "{err}");
 
-    // Missing VAD is reported with its path.
+    // Missing VAD is reported with its path. The recognizer model must be
+    // valid for the loader to reach the VAD check.
     let mut c2 = cfg("auto");
-    c2.vad = dir.join("missing.onnx");
-    let err = AsrModels::load(&c2).unwrap_err();
-    assert!(err.to_string().contains("missing.onnx"), "{err}");
+    if have(&c2.model) {
+        c2.vad = dir.join("missing.onnx");
+        let err = AsrModels::load(&c2).unwrap_err();
+        assert!(err.to_string().contains("missing.onnx"), "{err}");
+    } else {
+        eprintln!("SKIP (subcase): missing-VAD reporting needs models/en-fa.tzf");
+    }
 }
 
 // --- session lifecycle + streaming events + finalization --------------

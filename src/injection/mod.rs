@@ -242,7 +242,7 @@ impl core::fmt::Display for RefuseReason {
             Self::ClipboardWriteFailed { detail } => write!(f, "clipboard write failed: {detail}"),
             Self::ClipboardRestoreFailed { detail } => {
                 write!(f, "clipboard restore failed: {detail}")
-            },
+            }
         }
     }
 }

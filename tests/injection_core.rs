@@ -912,7 +912,10 @@ fn partial_sendinput_does_not_automatically_retry_an_uncertain_tail() {
     assert_eq!(report.delivered_text, "سل");
     assert_recovered(&report, "ام", &inj);
     assert_eq!(report.tried, vec![Delivery::SendInput]);
-    assert!(inj.platform().writes.is_empty(), "must not auto-paste after partial OS insertion");
+    assert!(
+        inj.platform().writes.is_empty(),
+        "must not auto-paste after partial OS insertion"
+    );
 }
 
 #[test]

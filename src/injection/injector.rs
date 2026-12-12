@@ -329,11 +329,10 @@ impl<P: InjectionPlatform> Injector<P> {
         {
             report.tried.push(Delivery::ClipboardPaste);
             match self.clipboard_fallback(target, remaining, &mut report) {
-                Ok(restore) => {
+                Ok(()) => {
                     // The remainder was pasted: everything landed.
                     report.delivered_units = planned_count;
                     report.delivered_text = text.to_string();
-                    report.clipboard_restore = Some(restore);
                     return report;
                 }
                 Err(reason) => {

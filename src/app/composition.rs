@@ -10,13 +10,12 @@ use std::sync::mpsc::{Receiver, TryRecvError};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
-use crate::asr::{AsrEngine, EngineConfig, NullEngine};
 use crate::asr::model_assets::ModelCapabilities;
+use crate::asr::{AsrEngine, EngineConfig, NullEngine};
 use crate::audio::{CaptureConfig, CaptureHost, CaptureSession, DeviceSelector, ShutdownPolicy};
 use crate::config::Config;
 use crate::dictation::{
-    DictationController, DictationSpec, EouPolicy, MonotonicClock, StopPolicy,
-    engine_factory,
+    DictationController, DictationSpec, EouPolicy, MonotonicClock, StopPolicy, engine_factory,
 };
 use crate::error::{AudioError, Error};
 use crate::injection::injector::{CommitReport, InjectionPlatform, Injector, InjectorConfig};
@@ -141,7 +140,14 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
             let capabilities = models.capabilities();
             (engine_factory(models, engine_config), capabilities)
         };
-        Self::new(config, factory, capabilities, host, platform, recovery_store)
+        Self::new(
+            config,
+            factory,
+            capabilities,
+            host,
+            platform,
+            recovery_store,
+        )
     }
 
     /// Current microphone availability for UI status.
@@ -226,7 +232,9 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
             }
             self.last_error_fa = Some(error_message_fa(&detail).into());
             self.drain_and_close_capture()?;
-            return Err(Error::Session(crate::error::SessionError::WorkerFailed(detail)));
+            return Err(Error::Session(crate::error::SessionError::WorkerFailed(
+                detail,
+            )));
         }
         let queue = capture.queue().clone();
         let mut block = [0.0f32; 2048];
@@ -410,7 +418,9 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
     /// Save the floating-window position to the local TOML preferences.
     pub fn persist_overlay_position(&mut self, x: i32, y: i32) -> Result<(), Error> {
         if !(-100_000..=100_000).contains(&x) || !(-100_000..=100_000).contains(&y) {
-            return Err(Error::Platform("overlay position outside validated range".into()));
+            return Err(Error::Platform(
+                "overlay position outside validated range".into(),
+            ));
         }
         self.config.ui.position_x = Some(x);
         self.config.ui.position_y = Some(y);
@@ -512,7 +522,10 @@ fn join_words(words: &[crate::asr::Word]) -> String {
 #[cfg(all(windows, feature = "cpal"))]
 pub fn build_windows_core(
     config: Config,
-) -> Result<ApplicationCore<crate::audio::cpal_host::CpalHost, crate::injection::platform::Win32Platform>, Error> {
+) -> Result<
+    ApplicationCore<crate::audio::cpal_host::CpalHost, crate::injection::platform::Win32Platform>,
+    Error,
+> {
     let recovery = RecoveryStore::in_dir(crate::config::config_dir());
     ApplicationCore::from_local_config(
         config,
@@ -552,43 +565,51 @@ impl ApplicationService {
                     match actions.try_recv() {
                         Ok(UiAction::Start) => {
                             if let Err(err) = core.start() {
-                                core.last_error_fa = Some(error_message_fa(&err.to_string()).into());
+                                core.last_error_fa =
+                                    Some(error_message_fa(&err.to_string()).into());
                             }
                         }
                         Ok(UiAction::Stop) => {
                             if let Err(err) = core.stop() {
-                                core.last_error_fa = Some(error_message_fa(&err.to_string()).into());
+                                core.last_error_fa =
+                                    Some(error_message_fa(&err.to_string()).into());
                             }
                         }
                         Ok(UiAction::ToggleInspection) => core.toggle_inspection(),
                         Ok(UiAction::SetOverlayPosition { x, y }) => {
                             if let Err(err) = core.persist_overlay_position(x, y) {
-                                core.last_error_fa = Some(error_message_fa(&err.to_string()).into());
+                                core.last_error_fa =
+                                    Some(error_message_fa(&err.to_string()).into());
                             }
                         }
                         Ok(UiAction::SelectMicrophone(name)) => {
                             if let Err(err) = core.select_microphone(&name) {
-                                core.last_error_fa = Some(error_message_fa(&err.to_string()).into());
+                                core.last_error_fa =
+                                    Some(error_message_fa(&err.to_string()).into());
                             }
                         }
                         Ok(UiAction::SetHighContrast(enabled)) => {
                             if let Err(err) = core.set_high_contrast(enabled) {
-                                core.last_error_fa = Some(error_message_fa(&err.to_string()).into());
+                                core.last_error_fa =
+                                    Some(error_message_fa(&err.to_string()).into());
                             }
                         }
                         Ok(UiAction::ReviewRecovery) => {
                             if let Err(err) = core.open_recovery_review() {
-                                core.last_error_fa = Some(error_message_fa(&err.to_string()).into());
+                                core.last_error_fa =
+                                    Some(error_message_fa(&err.to_string()).into());
                             }
                         }
                         Ok(UiAction::CopyRecovery) => {
                             if let Err(err) = core.copy_recovery_to_clipboard() {
-                                core.last_error_fa = Some(error_message_fa(&err.to_string()).into());
+                                core.last_error_fa =
+                                    Some(error_message_fa(&err.to_string()).into());
                             }
                         }
                         Ok(UiAction::ClearRecovery) => {
                             if let Err(err) = core.clear_recovery() {
-                                core.last_error_fa = Some(error_message_fa(&err.to_string()).into());
+                                core.last_error_fa =
+                                    Some(error_message_fa(&err.to_string()).into());
                             }
                         }
                         Ok(UiAction::Close) => closing = true,

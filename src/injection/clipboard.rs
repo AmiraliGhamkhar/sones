@@ -89,7 +89,13 @@ pub fn decide_fallback(
         }
     }
     for (format, _) in &snapshot.preserved_data {
-        if snapshot.formats.iter().filter(|entry| entry.format == *format).count() != 1 {
+        if snapshot
+            .formats
+            .iter()
+            .filter(|entry| entry.format == *format)
+            .count()
+            != 1
+        {
             foreign.push(*format);
         }
     }
@@ -140,17 +146,16 @@ pub mod win32 {
     use windows::Win32::Foundation::{
         GetLastError, GlobalFree, HANDLE, HGLOBAL, HINSTANCE, SetLastError, WIN32_ERROR,
     };
-    use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::System::DataExchange::{
-        CloseClipboard, EmptyClipboard, EnumClipboardFormats, GetClipboardData,
+        CloseClipboard, EmptyClipboard, EnumClipboardFormats, GetClipboardData, GetClipboardOwner,
         GetClipboardSequenceNumber, OpenClipboard, SetClipboardData,
     };
-    use windows::Win32::UI::WindowsAndMessaging::{
-        CreateWindowExW, DestroyWindow, WINDOW_EX_STYLE, WINDOW_STYLE, WS_EX_NOACTIVATE,
-        WS_EX_TOOLWINDOW, WS_POPUP,
-    };
+    use windows::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows::Win32::System::Memory::{
         GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalSize, GlobalUnlock,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::{
+        CreateWindowExW, DestroyWindow, WINDOW_STYLE, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_POPUP,
     };
 
     use super::{
@@ -225,8 +230,10 @@ pub mod win32 {
     impl ClipboardGuard {
         fn open() -> Result<Self, RefuseReason> {
             let owner = clipboard_owner()?;
-            unsafe { OpenClipboard(Some(owner)) }.map_err(|e| RefuseReason::ClipboardUnavailable {
-                detail: e.to_string(),
+            unsafe { OpenClipboard(Some(owner)) }.map_err(|e| {
+                RefuseReason::ClipboardUnavailable {
+                    detail: e.to_string(),
+                }
             })?;
             Ok(Self)
         }
@@ -395,9 +402,8 @@ pub mod win32 {
         // SetClipboardData accepts ownership.
         let mut units: Vec<u16> = text.encode_utf16().collect();
         units.push(0);
-        let bytes = unsafe {
-            core::slice::from_raw_parts(units.as_ptr() as *const u8, units.len() * 2)
-        };
+        let bytes =
+            unsafe { core::slice::from_raw_parts(units.as_ptr() as *const u8, units.len() * 2) };
         let mut text_block = GlobalBlock::from_bytes(bytes)?;
         let open = ClipboardGuard::open()?;
         // Re-run the preservation policy while holding the clipboard lock;
@@ -410,9 +416,23 @@ pub mod win32 {
         match unsafe { SetClipboardData(CF_UNICODETEXT, Some(text_block.clipboard_handle())) } {
             Ok(_) => {
                 text_block.disarm(); // system owns the HGLOBAL now
-                let sequence_after_write = sequence();
+                let sequence_in_lock = sequence();
                 drop(open);
-                Ok(sequence_after_write)
+                // Windows may bump the sequence number again when the
+                // clipboard is closed (observed on Windows Server CI). The
+                // value that later restore checks must be the one after
+                // close. Read it, then confirm we still own the clipboard:
+                // if another program copied in between, return the
+                // in-lock value, which can no longer match, so restore is
+                // skipped and the user's new copy is never overwritten.
+                let sequence_after_close = sequence();
+                let owner = clipboard_owner()?;
+                let still_ours = unsafe { GetClipboardOwner() }.is_ok_and(|now| now == owner);
+                if still_ours {
+                    Ok(sequence_after_close)
+                } else {
+                    Ok(sequence_in_lock)
+                }
             }
             Err(error) => {
                 // EmptyClipboard already removed the prior formats. Re-open
@@ -423,7 +443,9 @@ pub mod win32 {
                 drop(open);
                 let rollback = restore(snapshot, sequence_after_empty);
                 let detail = match rollback {
-                    Ok(()) => format!("SetClipboardData failed: {error}; original clipboard restored"),
+                    Ok(()) => {
+                        format!("SetClipboardData failed: {error}; original clipboard restored")
+                    }
                     Err(restore_error) => format!(
                         "SetClipboardData failed: {error}; original clipboard restore failed: {restore_error}"
                     ),
