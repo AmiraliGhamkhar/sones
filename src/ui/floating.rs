@@ -105,6 +105,8 @@ pub enum UiAction {
     SetHighContrast(bool),
     /// Open/refresh the explicit local recovery review panel.
     ReviewRecovery,
+    /// Close the recovery review panel without changing stored text.
+    CloseRecoveryReview,
     /// Copy recovery text to the clipboard (explicit action; replaces clipboard).
     CopyRecovery,
     /// Explicitly clear memory and local pending recovery text.
@@ -175,6 +177,35 @@ impl UiMailbox {
     }
 }
 
+/// The action a single start/stop control (button or global hotkey) posts
+/// for the current state: an active episode is stopped, anything else
+/// starts a new one. `Finalizing` maps to `Stop`, which the controller
+/// treats as an idempotent no-op, so a double press never starts a second
+/// episode while the first is still being finalized.
+pub fn toggle_action(state: DictationState) -> UiAction {
+    match state {
+        DictationState::Starting
+        | DictationState::Listening
+        | DictationState::Finalizing
+        | DictationState::RecoverableError => UiAction::Stop,
+        DictationState::Idle | DictationState::Stopped | DictationState::FatalError => {
+            UiAction::Start
+        }
+    }
+}
+
+/// Short Persian status line for the overlay.
+pub fn state_label_fa(state: DictationState) -> &'static str {
+    match state {
+        DictationState::Idle | DictationState::Stopped => "آماده",
+        DictationState::Starting => "در حال آغاز…",
+        DictationState::Listening => "در حال شنیدن",
+        DictationState::Finalizing => "در حال نهایی‌سازی…",
+        DictationState::RecoverableError => "مشکل صدا؛ در حال تلاش دوباره",
+        DictationState::FatalError => "خطا",
+    }
+}
+
 /// Convert known lower-level failures to short, recoverable Persian copy.
 /// Unknown details are intentionally not exposed verbatim in the overlay.
 pub fn error_message_fa(detail: &str) -> &'static str {
@@ -231,6 +262,35 @@ mod tests {
         };
         assert!(mailbox.publish(snapshot.clone()));
         assert_eq!(mailbox.try_snapshot(), Some(snapshot));
+    }
+
+    #[test]
+    fn one_control_toggles_without_double_start() {
+        use DictationState::*;
+        for state in [Idle, Stopped, FatalError] {
+            assert_eq!(toggle_action(state), UiAction::Start, "{state:?}");
+        }
+        for state in [Starting, Listening, Finalizing, RecoverableError] {
+            assert_eq!(toggle_action(state), UiAction::Stop, "{state:?}");
+        }
+    }
+
+    #[test]
+    fn every_state_has_a_persian_label() {
+        use DictationState::*;
+        for state in [
+            Idle,
+            Starting,
+            Listening,
+            Finalizing,
+            Stopped,
+            RecoverableError,
+            FatalError,
+        ] {
+            let label = state_label_fa(state);
+            assert!(!label.is_empty());
+            assert_eq!(text_direction(label), TextDirection::RightToLeft);
+        }
     }
 
     #[test]

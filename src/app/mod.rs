@@ -8,6 +8,9 @@
 
 /// Application-level subsystem composition and worker lifecycle.
 pub mod composition;
+/// Interactive Windows desktop application (overlay + hotkey + live core).
+#[cfg(all(windows, feature = "cpal"))]
+pub mod desktop;
 pub mod shutdown;
 /// Single-instance process guard.
 pub mod single_instance;

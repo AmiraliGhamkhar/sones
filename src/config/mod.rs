@@ -130,6 +130,8 @@ pub struct UiConfig {
     pub position_y: Option<i32>,
     /// Prefer a high-contrast overlay palette.
     pub high_contrast: bool,
+    /// Global start/stop hotkey, e.g. `"Ctrl+Alt+Space"`.
+    pub hotkey: String,
 }
 
 /// `[processing]` — deterministic medical text processing.
@@ -277,6 +279,7 @@ impl Default for UiConfig {
             position_x: Some(24),
             position_y: Some(24),
             high_contrast: false,
+            hotkey: crate::ui::hotkey::DEFAULT_HOTKEY.to_string(),
         }
     }
 }
@@ -477,6 +480,9 @@ impl Config {
                 ));
             }
         }
+        if let Err(err) = crate::ui::hotkey::Hotkey::parse(&self.ui.hotkey) {
+            return Err(invalid("ui.hotkey", &err.to_string()));
+        }
         Ok(())
     }
 }
@@ -496,6 +502,22 @@ pub fn config_dir() -> PathBuf {
             .map(PathBuf::from)
             .unwrap_or_else(|| PathBuf::from(".").join(".config"))
             .join("sones")
+    }
+}
+
+/// A relative `path` that does not exist under the working directory but
+/// does exist under `base` is returned joined to `base`; anything else
+/// (absolute, empty, present in the working directory, or missing in both
+/// places) is returned unchanged so errors still name the configured path.
+pub fn resolve_beside(path: &Path, base: &Path) -> PathBuf {
+    if path.as_os_str().is_empty() || path.is_absolute() || path.exists() {
+        return path.to_path_buf();
+    }
+    let candidate = base.join(path);
+    if candidate.exists() {
+        candidate
+    } else {
+        path.to_path_buf()
     }
 }
 
@@ -544,12 +566,33 @@ mod tests {
     }
 
     #[test]
+    fn relative_paths_resolve_beside_a_base_only_when_missing_locally() {
+        let base = std::env::temp_dir().join(format!("sones-beside-{}", std::process::id()));
+        std::fs::create_dir_all(base.join("models")).unwrap();
+        std::fs::write(base.join("models/only-here.bin"), b"x").unwrap();
+        let rel = Path::new("models/only-here.bin");
+        assert_eq!(resolve_beside(rel, &base), base.join(rel));
+        let missing = Path::new("models/nowhere.bin");
+        assert_eq!(resolve_beside(missing, &base), missing.to_path_buf());
+        assert_eq!(resolve_beside(Path::new(""), &base), PathBuf::new());
+        assert_eq!(
+            resolve_beside(Path::new("Cargo.toml"), &base),
+            PathBuf::from("Cargo.toml")
+        );
+        let _ = std::fs::remove_dir_all(base);
+    }
+
+    #[test]
     fn invalid_values_are_rejected() {
         // Language codes are arbitrary BCP-47-ish tokens now; the engine
         // verifies them against the model at load. Malformed specs fail.
         let cfg = Config::from_toml_str("[app]\nlanguage = \"de!fr\"\n").unwrap();
         let err = cfg.validate().unwrap_err();
         assert!(err.to_string().contains("app.language"), "got: {err}");
+
+        let cfg = Config::from_toml_str("[ui]\nhotkey = \"Shift+A\"\n").unwrap();
+        let err = cfg.validate().unwrap_err();
+        assert!(err.to_string().contains("ui.hotkey"), "got: {err}");
 
         let cfg = Config::from_toml_str("[asr]\nbeam = 0\n").unwrap();
         let err = cfg.validate().unwrap_err();

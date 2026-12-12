@@ -1,0 +1,262 @@
+//! Platform-independent geometry and button logic for the floating overlay.
+//!
+//! The Win32 renderer (`ui::overlay`) only paints what this module decides
+//! and forwards clicks through [`hit_test`] and [`Button::action`], so the
+//! decisions are unit-tested on every platform.
+
+use crate::dictation::state::DictationState;
+use crate::ui::floating::{UiAction, UiSnapshot, toggle_action};
+
+/// Overlay client width in pixels (before DPI scaling).
+pub const WIDTH: i32 = 380;
+/// Overlay client height in pixels (before DPI scaling).
+pub const HEIGHT: i32 = 172;
+/// Height of the draggable header strip.
+pub const HEADER_HEIGHT: i32 = 30;
+/// Number of buttons in the bottom row.
+pub const BUTTONS: usize = 3;
+
+/// A rectangle in overlay client coordinates.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Rect {
+    /// Left edge (inclusive).
+    pub left: i32,
+    /// Top edge (inclusive).
+    pub top: i32,
+    /// Right edge (exclusive).
+    pub right: i32,
+    /// Bottom edge (exclusive).
+    pub bottom: i32,
+}
+
+impl Rect {
+    /// Whether the point lies inside the rectangle.
+    pub fn contains(&self, x: i32, y: i32) -> bool {
+        x >= self.left && x < self.right && y >= self.top && y < self.bottom
+    }
+}
+
+/// Header strip: status line and drag handle.
+pub fn header_rect() -> Rect {
+    Rect {
+        left: 0,
+        top: 0,
+        right: WIDTH,
+        bottom: HEADER_HEIGHT,
+    }
+}
+
+/// Area for finalized (stable) text.
+pub fn final_text_rect() -> Rect {
+    Rect {
+        left: 10,
+        top: HEADER_HEIGHT + 4,
+        right: WIDTH - 10,
+        bottom: HEADER_HEIGHT + 70,
+    }
+}
+
+/// Area for the live provisional hypothesis, visually subordinate.
+pub fn provisional_text_rect() -> Rect {
+    Rect {
+        left: 10,
+        top: HEADER_HEIGHT + 72,
+        right: WIDTH - 10,
+        bottom: HEADER_HEIGHT + 96,
+    }
+}
+
+/// Rectangle of bottom-row button `index` (0-based, left to right).
+pub fn button_rect(index: usize) -> Rect {
+    let gap = 10;
+    let width = (WIDTH - gap * (BUTTONS as i32 + 1)) / BUTTONS as i32;
+    let left = gap + index as i32 * (width + gap);
+    Rect {
+        left,
+        top: HEIGHT - 38,
+        right: left + width,
+        bottom: HEIGHT - 8,
+    }
+}
+
+/// What a pointer press at a client coordinate refers to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Hit {
+    /// The header: start moving the overlay.
+    Drag,
+    /// Bottom-row button by index.
+    Button(usize),
+    /// Nothing interactive.
+    None,
+}
+
+/// Map a client coordinate to the control under it.
+pub fn hit_test(x: i32, y: i32) -> Hit {
+    if header_rect().contains(x, y) {
+        return Hit::Drag;
+    }
+    (0..BUTTONS)
+        .find(|&i| button_rect(i).contains(x, y))
+        .map_or(Hit::None, Hit::Button)
+}
+
+/// Logical overlay buttons.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Button {
+    /// Start or stop dictation, depending on state.
+    Toggle,
+    /// Open the pending-recovery review panel.
+    Review,
+    /// Quit the application.
+    Quit,
+    /// Copy recovery text to the clipboard.
+    Copy,
+    /// First press arms clearing; nothing is deleted yet.
+    ArmClear,
+    /// Second press confirms and clears recovery text.
+    ConfirmClear,
+    /// Leave the recovery review panel.
+    Back,
+}
+
+/// Overlay-local interaction state that is not part of the core snapshot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct LocalState {
+    /// The clear button was pressed once and waits for confirmation.
+    pub clear_armed: bool,
+}
+
+/// The three bottom-row buttons for the current view.
+pub fn buttons(snapshot: &UiSnapshot, local: LocalState) -> [Button; BUTTONS] {
+    if snapshot.inspect_recovery {
+        let clear = if local.clear_armed {
+            Button::ConfirmClear
+        } else {
+            Button::ArmClear
+        };
+        [Button::Copy, clear, Button::Back]
+    } else {
+        [Button::Toggle, Button::Review, Button::Quit]
+    }
+}
+
+impl Button {
+    /// Persian caption for the button in the given state.
+    pub fn label_fa(self, state: DictationState) -> &'static str {
+        match self {
+            Button::Toggle => match toggle_action(state) {
+                UiAction::Stop => "توقف",
+                _ => "شروع",
+            },
+            Button::Review => "متن‌های بازیابی",
+            Button::Quit => "خروج",
+            Button::Copy => "کپی",
+            Button::ArmClear => "پاک کردن",
+            Button::ConfirmClear => "تأیید پاک کردن",
+            Button::Back => "بازگشت",
+        }
+    }
+
+    /// The core action a press sends, and the new local state.
+    /// `ArmClear` sends nothing: deletion always needs a second press.
+    pub fn press(self, state: DictationState) -> (Option<UiAction>, LocalState) {
+        let disarmed = LocalState { clear_armed: false };
+        match self {
+            Button::Toggle => (Some(toggle_action(state)), disarmed),
+            Button::Review => (Some(UiAction::ReviewRecovery), disarmed),
+            Button::Quit => (Some(UiAction::Close), disarmed),
+            Button::Copy => (Some(UiAction::CopyRecovery), disarmed),
+            Button::ArmClear => (None, LocalState { clear_armed: true }),
+            Button::ConfirmClear => (Some(UiAction::ClearRecovery), disarmed),
+            Button::Back => (Some(UiAction::CloseRecoveryReview), disarmed),
+        }
+    }
+}
+
+/// Keep at most `max_chars` characters from the end of `text`, so the
+/// newest dictated words stay visible in the small overlay.
+pub fn tail_chars(text: &str, max_chars: usize) -> &str {
+    let count = text.chars().count();
+    if count <= max_chars {
+        return text;
+    }
+    let skip = count - max_chars;
+    let start = text.char_indices().nth(skip).map_or(0, |(i, _)| i);
+    &text[start..]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn buttons_do_not_overlap_and_fit_inside() {
+        for i in 0..BUTTONS {
+            let r = button_rect(i);
+            assert!(r.left >= 0 && r.right <= WIDTH && r.bottom <= HEIGHT);
+            assert!(r.top >= provisional_text_rect().bottom);
+            if i + 1 < BUTTONS {
+                assert!(r.right < button_rect(i + 1).left);
+            }
+        }
+    }
+
+    #[test]
+    fn hit_test_maps_regions() {
+        assert_eq!(hit_test(5, 5), Hit::Drag);
+        for i in 0..BUTTONS {
+            let r = button_rect(i);
+            assert_eq!(
+                hit_test((r.left + r.right) / 2, (r.top + r.bottom) / 2),
+                Hit::Button(i)
+            );
+        }
+        assert_eq!(hit_test(WIDTH / 2, HEADER_HEIGHT + 20), Hit::None);
+        assert_eq!(hit_test(-1, 5), Hit::None);
+    }
+
+    #[test]
+    fn normal_view_toggles_and_recovery_view_needs_two_presses_to_clear() {
+        let mut snap = UiSnapshot::default();
+        let local = LocalState::default();
+        assert_eq!(
+            buttons(&snap, local),
+            [Button::Toggle, Button::Review, Button::Quit]
+        );
+        assert_eq!(
+            Button::Toggle.press(DictationState::Idle).0,
+            Some(UiAction::Start)
+        );
+        assert_eq!(
+            Button::Toggle.press(DictationState::Listening).0,
+            Some(UiAction::Stop)
+        );
+        assert_eq!(Button::Toggle.label_fa(DictationState::Listening), "توقف");
+
+        snap.inspect_recovery = true;
+        assert_eq!(
+            buttons(&snap, local),
+            [Button::Copy, Button::ArmClear, Button::Back]
+        );
+        let (action, armed) = Button::ArmClear.press(DictationState::Idle);
+        assert_eq!(action, None, "first press must not delete anything");
+        assert!(armed.clear_armed);
+        assert_eq!(
+            buttons(&snap, armed),
+            [Button::Copy, Button::ConfirmClear, Button::Back]
+        );
+        let (action, after) = Button::ConfirmClear.press(DictationState::Idle);
+        assert_eq!(action, Some(UiAction::ClearRecovery));
+        assert!(!after.clear_armed);
+        let (action, after) = Button::Back.press(DictationState::Idle);
+        assert_eq!(action, Some(UiAction::CloseRecoveryReview));
+        assert!(!after.clear_armed, "leaving the panel disarms clearing");
+    }
+
+    #[test]
+    fn tail_keeps_the_newest_characters_on_char_boundaries() {
+        assert_eq!(tail_chars("abc", 5), "abc");
+        assert_eq!(tail_chars("abcdef", 3), "def");
+        assert_eq!(tail_chars("سلام دنیا", 4), "دنیا");
+    }
+}

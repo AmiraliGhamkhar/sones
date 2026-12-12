@@ -205,3 +205,24 @@ jobs:
           Get-Content stats.txt
           if ($LASTEXITCODE -ne 0) { throw "en-lane transcribe exited $LASTEXITCODE" }
           if (-not (Select-String -Path transcript.txt -Pattern "country" -Quiet)) { throw "transcript missing expected words" }
+
+      # Downloadable build for manual testing on a real Windows machine:
+      # the release exe, the default config and the verified local models.
+      - name: Package test build
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory -Force sones-windows-x64 | Out-Null
+          Copy-Item target\release\sones.exe sones-windows-x64\
+          Copy-Item config\default.toml sones-windows-x64\config.example.toml
+          Copy-Item -Recurse models sones-windows-x64\models
+          if (Test-Path LICENSE) { Copy-Item LICENSE sones-windows-x64\ }
+          if (Test-Path THIRD_PARTY_NOTICES.md) { Copy-Item THIRD_PARTY_NOTICES.md sones-windows-x64\ }
+          target\release\sones.exe --licenses | Out-File -Encoding utf8 sones-windows-x64\LICENSES.txt
+
+      - name: Upload test build
+        uses: actions/upload-artifact@v4
+        with:
+          name: sones-windows-x64
+          path: sones-windows-x64
+          retention-days: 14
