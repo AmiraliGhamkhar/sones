@@ -5,14 +5,33 @@ Rust. Microphone → on-device speech recognition (TinyASR) → deterministic
 text pipeline → guarded Windows text injection. The app is not a medical
 device.
 
-> **Status:** TinyASR, deterministic processing/session layers, guarded
-> Windows injection core, and a new application composition/service layer
-> are present. The composition layer has fake-audio/ASR/injection lifecycle
-> tests and local recovery/preferences support. The production floating
-> renderer is still not integrated into the executable, and the foreground
-> invariance acceptance check remains unverified on Windows. The legacy
-> executable startup still uses its null UI/audio source; `sones --transcribe`
-> remains the offline local-recording path.
+> **Status (December 2026):** `sones.exe` with no arguments is the real
+> Windows app: a small always-on-top overlay that never takes focus, a
+> global start/stop hotkey (`Ctrl+Alt+Space` by default), live microphone
+> capture, on-device TinyASR, the medical text pipeline and guarded
+> injection into the window that had focus at Start. Undelivered text is
+> DPAPI-encrypted under `%LOCALAPPDATA%\Sones`. Windows CI proves focus
+> invariance with real `SendInput` clicks/hotkeys and an end-to-end
+> hotkey → dictation → typed-text test. On clean synthetic Persian clinical
+> speech the recognizer reaches about 21 % normalized WER
+> (`docs/benchmark-fa-medical-synthetic.md`). **Clinical accuracy on real
+> clinician speech is not yet measured; review every dictated text before
+> clinical use.**
+
+## How to use (Windows)
+
+1. Download the `sones-windows-x64` build (CI artifact or release zip) and
+   unzip it anywhere; keep `sones.exe` next to the `models` folder.
+2. Run `sones.exe`. The overlay appears at the top-left; drag its header to
+   move it (the position is remembered).
+3. Click into the document where the text should go, press
+   `Ctrl+Alt+Space` (or the overlay's «شروع»), speak, then press it again.
+   The final text is typed into that same field.
+4. If the field closed or focus moved, nothing is typed anywhere else: the
+   text is kept under «متن‌های بازیابی», where it can be copied or cleared.
+
+Settings live in `%APPDATA%\Sones\config.toml` (see `config/default.toml`;
+`ui.hotkey`, microphone, overlay position, high contrast).
 
 ## Status
 
@@ -79,9 +98,10 @@ non-rendering service loop. Start/Stop are idempotent at the composition
 boundary; audio and ASR work stays off the renderer thread. Configurable
 microphone name, ASR thread count/low-CPU mode, endpointing, high contrast,
 and overlay coordinates are represented in validated local TOML. Recovery
-text is stored only after a delivery failure, in
-`%APPDATA%\Sones\recovery.toml` (plain text; treat it as sensitive), and
-is never automatically replayed. Review, explicit clipboard copy (which
+text is stored only after a delivery failure, DPAPI-encrypted for the
+current Windows user in `%LOCALAPPDATA%\Sones\recovery.bin` (plaintext
+files from earlier builds are migrated and scrubbed), and is never
+automatically replayed. Review, explicit clipboard copy (which
 replaces clipboard contents), and clear operations are available in the core.
 The Windows singleton uses a per-session named mutex. **This does not yet
 complete the product integration:** the executable's default startup and
@@ -198,12 +218,14 @@ is checksum-free and fully reproducible. `scripts/vendor_deps.py` re-creates
 `third_party/` from the pins in its `SPECS` list. Dependency rationale (why
 each crate is needed) is documented inline in `Cargo.toml`.
 
-## Licensing (important — Phase 0 blocker B1)
+## License
 
-The ASR engine **tinyasr (code and models) is GPL-3.0-or-later**. Because it
-is linked into the binary, distributing `sones.exe` requires either releasing
-the complete corresponding source under GPL-3.0-or-later or obtaining written
-permission from the tinyasr author. Do not ship closed-source builds until
-this is resolved. Run `sones --licenses` for the full inventory (including
-Silero VAD (MIT) and the YODAS CC-BY attribution that travels with the
-models). This is inventory, not legal advice.
+Sones is free software: you can redistribute it and/or modify it under the
+terms of the **GNU General Public License, version 3 or (at your option) any
+later version** (`LICENSE`). This is required because the ASR engine
+TinyASR, compiled into the binary, and its models are GPL-3.0-or-later.
+Anyone distributing `sones.exe` must also offer the complete corresponding
+source. Every release zip contains `LICENSE`, `THIRD_PARTY_NOTICES.txt`
+(the output of `sones --licenses`: Silero VAD MIT, the YODAS CC-BY
+attribution and all Rust dependencies) and a link to the exact source tag.
+This summary is not legal advice.

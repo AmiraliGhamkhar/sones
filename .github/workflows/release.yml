@@ -1,0 +1,118 @@
+# Release: on a version tag (v*), build the Windows x64 app, package it
+# with its models, license, third-party notices and the complete
+# corresponding source (GPL-3.0-or-later), and publish a DRAFT GitHub
+# release for a human to review and publish.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  SONES_REQUIRE_INPUT_DESKTOP: "1"
+
+jobs:
+  windows-release:
+    name: Windows x64 release
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.97.0"
+          components: rustfmt, clippy
+
+      - name: Check the tag matches Cargo.toml
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          if ("v$version" -ne "${{ github.ref_name }}") { throw "tag ${{ github.ref_name }} != Cargo.toml version v$version" }
+
+      - name: Provision ASR models (pinned rev)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $pin = "8ca4715e57fce38e7e48a3fc2558776dd29b1d53"
+          New-Item -ItemType Directory -Force models | Out-Null
+          foreach ($m in @("en-fa.tzf", "silero_vad.onnx", "tinypar.tpar")) {
+            curl.exe -fsSL -o "$m.gz" "https://raw.githubusercontent.com/dkaraush/tinyasr/$pin/models/$m.gz"
+            if ($LASTEXITCODE -ne 0) { throw "download failed: $m.gz" }
+            python -c "import gzip,sys; open('models/$m','wb').write(gzip.open('$m.gz','rb').read())"
+            if ($LASTEXITCODE -ne 0) { throw "gunzip failed: $m.gz" }
+            Remove-Item "$m.gz"
+          }
+          $expect = @{ 'en-fa.tzf' = 34619127; 'silero_vad.onnx' = 2204103; 'tinypar.tpar' = 809036 }
+          foreach ($m in $expect.Keys) {
+            $len = (Get-Item "models/$m").Length
+            if ($len -ne $expect[$m]) { throw "models/$m size $len != verified $($expect[$m])" }
+          }
+          $tzf = [System.Text.Encoding]::ASCII.GetString([System.IO.File]::ReadAllBytes("models/en-fa.tzf")[0..3])
+          if ($tzf -notlike 'TZF?') { throw "models/en-fa.tzf bad magic: $tzf" }
+          $tpar = [System.Text.Encoding]::ASCII.GetString([System.IO.File]::ReadAllBytes("models/tinypar.tpar")[0..3])
+          if ($tpar -ne 'TPAR') { throw "models/tinypar.tpar bad magic: $tpar" }
+          Get-ChildItem models | Out-String
+
+
+      - name: Test (all features)
+        run: cargo test --all-features --offline
+
+      - name: Build release
+        run: cargo build --release --all-features --offline
+
+      - name: Smoke-run
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          target\release\sones.exe --version
+          target\release\sones.exe --transcribe tests\data\jfk.wav | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "transcribe failed" }
+
+      - name: Package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = "${{ github.ref_name }}"
+          $name = "sones-$tag-windows-x64"
+          New-Item -ItemType Directory -Force $name | Out-Null
+          Copy-Item target\release\sones.exe $name\
+          Copy-Item -Recurse models $name\models
+          Copy-Item LICENSE $name\LICENSE.txt
+          Copy-Item config\default.toml $name\config.example.toml
+          target\release\sones.exe --licenses | Out-File -Encoding utf8 $name\THIRD_PARTY_NOTICES.txt
+          @(
+            "Sones $tag - complete corresponding source (GPL-3.0-or-later):",
+            "https://github.com/${{ github.repository }}/tree/$tag",
+            "The source archive sones-$tag-source.zip is attached to the same release.",
+            "TinyASR models: https://github.com/dkaraush/tinyasr (GPL-3.0-or-later)."
+          ) | Out-File -Encoding utf8 $name\SOURCE.txt
+          @(
+            "راهنمای سریع Sones",
+            "1. sones.exe را کنار پوشه models نگه دارید و اجرا کنید.",
+            "2. داخل متنی که می‌خواهید بنویسید کلیک کنید.",
+            "3. Ctrl+Alt+Space (یا دکمه شروع) را بزنید، صحبت کنید و دوباره بزنید.",
+            "4. اگر پنجره بسته شده یا فوکوس عوض شده باشد، متن در «متن‌های بازیابی» نگه داشته می‌شود.",
+            "هشدار: دقت بالینی روی گفتار واقعی پزشکان هنوز سنجیده نشده است؛ هر متن را پیش از استفاده بالینی بازبینی کنید."
+          ) | Out-File -Encoding utf8 $name\README-fa.txt
+          Compress-Archive -Path $name\* -DestinationPath "$name.zip"
+          git archive --format=zip --prefix="sones-$tag/" -o "sones-$tag-source.zip" $tag
+          Get-FileHash "$name.zip", "sones-$tag-source.zip" -Algorithm SHA256 |
+            ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path -Leaf $_.Path)" } |
+            Out-File -Encoding ascii SHA256SUMS.txt
+          Get-Content SHA256SUMS.txt
+
+      - name: Create draft release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          gh release create $tag --draft --title "Sones $tag" `
+            --notes "Draft build. Review before publishing. Clinical accuracy on real clinician speech is not yet measured." `
+            "sones-$tag-windows-x64.zip" "sones-$tag-source.zip" SHA256SUMS.txt
