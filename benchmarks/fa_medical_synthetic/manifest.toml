@@ -30,6 +30,7 @@ provenance = "Synthetic TTS (fa-IR-DilaraNeural) of an invented sentence; no pat
 authorization = "Synthetic, generated for this repository; no consent required."
 categories = ["synthetic", "voice-f"]
 numbers_units = ["96"]
+term_format = ["HR"]
 
 [[sample]]
 id = "hr_02_m"
@@ -40,6 +41,7 @@ provenance = "Synthetic TTS (fa-IR-FaridNeural) of an invented sentence; no pati
 authorization = "Synthetic, generated for this repository; no consent required."
 categories = ["synthetic", "voice-m"]
 numbers_units = ["96"]
+term_format = ["HR"]
 
 [[sample]]
 id = "temp_03_f"
@@ -70,6 +72,7 @@ provenance = "Synthetic TTS (fa-IR-DilaraNeural) of an invented sentence; no pat
 authorization = "Synthetic, generated for this repository; no consent required."
 categories = ["synthetic", "voice-f"]
 numbers_units = ["94"]
+term_format = ["SpO2"]
 
 [[sample]]
 id = "spo2_04_m"
@@ -80,6 +83,7 @@ provenance = "Synthetic TTS (fa-IR-FaridNeural) of an invented sentence; no pati
 authorization = "Synthetic, generated for this repository; no consent required."
 categories = ["synthetic", "voice-m"]
 numbers_units = ["94"]
+term_format = ["SpO2"]
 
 [[sample]]
 id = "neg_fever_05_f"
@@ -111,6 +115,7 @@ authorization = "Synthetic, generated for this repository; no consent required."
 categories = ["synthetic", "voice-f"]
 medical_terms = ["قفسه سینه"]
 negations = ["انکار"]
+term_format = ["chest"]
 
 [[sample]]
 id = "neg_chestpain_06_m"
@@ -122,6 +127,7 @@ authorization = "Synthetic, generated for this repository; no consent required."
 categories = ["synthetic", "voice-m"]
 medical_terms = ["قفسه سینه"]
 negations = ["انکار"]
+term_format = ["chest"]
 
 [[sample]]
 id = "neg_mass_07_f"
@@ -133,6 +139,7 @@ authorization = "Synthetic, generated for this repository; no consent required."
 categories = ["synthetic", "voice-f"]
 medical_terms = ["سونوگرافی"]
 negations = ["نشد"]
+term_format = ["ultrasound"]
 
 [[sample]]
 id = "neg_mass_07_m"
@@ -144,6 +151,7 @@ authorization = "Synthetic, generated for this repository; no consent required."
 categories = ["synthetic", "voice-m"]
 medical_terms = ["سونوگرافی"]
 negations = ["نشد"]
+term_format = ["ultrasound"]
 
 [[sample]]
 id = "drug_metformin_08_f"
@@ -154,6 +162,7 @@ provenance = "Synthetic TTS (fa-IR-DilaraNeural) of an invented sentence; no pat
 authorization = "Synthetic, generated for this repository; no consent required."
 categories = ["synthetic", "voice-f"]
 medication_dosages = ["متفورمین", "500"]
+term_format = ["BID"]
 
 [[sample]]
 id = "drug_metformin_08_m"
@@ -164,6 +173,7 @@ provenance = "Synthetic TTS (fa-IR-FaridNeural) of an invented sentence; no pati
 authorization = "Synthetic, generated for this repository; no consent required."
 categories = ["synthetic", "voice-m"]
 medication_dosages = ["متفورمین", "500"]
+term_format = ["BID"]
 
 [[sample]]
 id = "drug_aspirin_09_f"
@@ -174,6 +184,7 @@ provenance = "Synthetic TTS (fa-IR-DilaraNeural) of an invented sentence; no pat
 authorization = "Synthetic, generated for this repository; no consent required."
 categories = ["synthetic", "voice-f"]
 medication_dosages = ["آسپرین", "80"]
+term_format = ["aspirin"]
 
 [[sample]]
 id = "drug_aspirin_09_m"
@@ -184,6 +195,7 @@ provenance = "Synthetic TTS (fa-IR-FaridNeural) of an invented sentence; no pati
 authorization = "Synthetic, generated for this repository; no consent required."
 categories = ["synthetic", "voice-m"]
 medication_dosages = ["آسپرین", "80"]
+term_format = ["aspirin"]
 
 [[sample]]
 id = "drug_insulin_10_f"
@@ -236,6 +248,7 @@ provenance = "Synthetic TTS (fa-IR-DilaraNeural) of an invented sentence; no pat
 authorization = "Synthetic, generated for this repository; no consent required."
 categories = ["synthetic", "voice-f"]
 medical_terms = ["ICU"]
+term_format = ["ICU"]
 
 [[sample]]
 id = "icu_12_m"
@@ -246,6 +259,7 @@ provenance = "Synthetic TTS (fa-IR-FaridNeural) of an invented sentence; no pati
 authorization = "Synthetic, generated for this repository; no consent required."
 categories = ["synthetic", "voice-m"]
 medical_terms = ["ICU"]
+term_format = ["ICU"]
 
 [[sample]]
 id = "mi_13_f"
@@ -256,6 +270,7 @@ provenance = "Synthetic TTS (fa-IR-DilaraNeural) of an invented sentence; no pat
 authorization = "Synthetic, generated for this repository; no consent required."
 categories = ["synthetic", "voice-f"]
 medical_terms = ["سکته قلبی"]
+term_format = ["MI"]
 
 [[sample]]
 id = "mi_13_m"
@@ -266,6 +281,7 @@ provenance = "Synthetic TTS (fa-IR-FaridNeural) of an invented sentence; no pati
 authorization = "Synthetic, generated for this repository; no consent required."
 categories = ["synthetic", "voice-m"]
 medical_terms = ["سکته قلبی"]
+term_format = ["MI"]
 
 [[sample]]
 id = "ecg_14_f"
@@ -277,6 +293,7 @@ authorization = "Synthetic, generated for this repository; no consent required."
 categories = ["synthetic", "voice-f"]
 medical_terms = ["نوار قلب"]
 negations = ["نشد"]
+term_format = ["ECG", "ischemic"]
 
 [[sample]]
 id = "ecg_14_m"
@@ -288,6 +305,7 @@ authorization = "Synthetic, generated for this repository; no consent required."
 categories = ["synthetic", "voice-m"]
 medical_terms = ["نوار قلب"]
 negations = ["نشد"]
+term_format = ["ECG", "ischemic"]
 
 [[sample]]
 id = "ct_15_f"
@@ -362,6 +380,7 @@ provenance = "Synthetic TTS (fa-IR-DilaraNeural) of an invented sentence; no pat
 authorization = "Synthetic, generated for this repository; no consent required."
 categories = ["synthetic", "voice-f"]
 numbers_units = ["186"]
+term_format = ["FBS"]
 
 [[sample]]
 id = "lab_glucose_18_m"
@@ -372,6 +391,7 @@ provenance = "Synthetic TTS (fa-IR-FaridNeural) of an invented sentence; no pati
 authorization = "Synthetic, generated for this repository; no consent required."
 categories = ["synthetic", "voice-m"]
 numbers_units = ["186"]
+term_format = ["FBS"]
 
 [[sample]]
 id = "hba1c_19_f"
@@ -382,6 +402,7 @@ provenance = "Synthetic TTS (fa-IR-DilaraNeural) of an invented sentence; no pat
 authorization = "Synthetic, generated for this repository; no consent required."
 categories = ["synthetic", "voice-f"]
 numbers_units = ["7.2"]
+term_format = ["HbA1c"]
 
 [[sample]]
 id = "hba1c_19_m"
@@ -392,6 +413,7 @@ provenance = "Synthetic TTS (fa-IR-FaridNeural) of an invented sentence; no pati
 authorization = "Synthetic, generated for this repository; no consent required."
 categories = ["synthetic", "voice-m"]
 numbers_units = ["7.2"]
+term_format = ["HbA1c"]
 
 [[sample]]
 id = "side_20_f"
@@ -504,6 +526,7 @@ provenance = "Synthetic TTS (fa-IR-DilaraNeural) of an invented sentence; no pat
 authorization = "Synthetic, generated for this repository; no consent required."
 categories = ["synthetic", "voice-f"]
 medical_terms = ["دیابت", "فشار خون"]
+term_format = ["diabetes"]
 
 [[sample]]
 id = "hx_25_m"
@@ -514,6 +537,7 @@ provenance = "Synthetic TTS (fa-IR-FaridNeural) of an invented sentence; no pati
 authorization = "Synthetic, generated for this repository; no consent required."
 categories = ["synthetic", "voice-m"]
 medical_terms = ["دیابت", "فشار خون"]
+term_format = ["diabetes"]
 
 [[sample]]
 id = "rr_26_f"
@@ -524,6 +548,7 @@ provenance = "Synthetic TTS (fa-IR-DilaraNeural) of an invented sentence; no pat
 authorization = "Synthetic, generated for this repository; no consent required."
 categories = ["synthetic", "voice-f"]
 numbers_units = ["22"]
+term_format = ["RR"]
 
 [[sample]]
 id = "rr_26_m"
@@ -534,6 +559,7 @@ provenance = "Synthetic TTS (fa-IR-FaridNeural) of an invented sentence; no pati
 authorization = "Synthetic, generated for this repository; no consent required."
 categories = ["synthetic", "voice-m"]
 numbers_units = ["22"]
+term_format = ["RR"]
 
 [[sample]]
 id = "gcs_27_f"
@@ -585,6 +611,7 @@ authorization = "Synthetic, generated for this repository; no consent required."
 categories = ["synthetic", "voice-f"]
 medical_terms = ["ادم"]
 negations = ["ندارد"]
+term_format = ["lower limb"]
 
 [[sample]]
 id = "neg_edema_29_m"
@@ -596,6 +623,7 @@ authorization = "Synthetic, generated for this repository; no consent required."
 categories = ["synthetic", "voice-m"]
 medical_terms = ["ادم"]
 negations = ["ندارد"]
+term_format = ["lower limb"]
 
 [[sample]]
 id = "codeswitch_30_f"
@@ -606,6 +634,7 @@ provenance = "Synthetic TTS (fa-IR-DilaraNeural) of an invented sentence; no pat
 authorization = "Synthetic, generated for this repository; no consent required."
 categories = ["synthetic", "voice-f"]
 code_switch_terms = ["CBC", "CRP"]
+term_format = ["CBC", "CRP"]
 
 [[sample]]
 id = "codeswitch_30_m"
@@ -616,3 +645,4 @@ provenance = "Synthetic TTS (fa-IR-FaridNeural) of an invented sentence; no pati
 authorization = "Synthetic, generated for this repository; no consent required."
 categories = ["synthetic", "voice-m"]
 code_switch_terms = ["CBC", "CRP"]
+term_format = ["CBC", "CRP"]

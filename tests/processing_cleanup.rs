@@ -213,6 +213,20 @@ fn persian_reduplication_is_kept() {
 }
 
 #[test]
+fn spelled_out_letter_repeats_are_kept() {
+    // «سی سی یو» is CCU: the repeated letter name must survive cleanup so
+    // terminology can match it (Phase 6 corpus regression).
+    assert_eq!(
+        remove_disfluencies("بیمار در سی سی یو بستری شد"),
+        "بیمار در سی سی یو بستری شد"
+    );
+    assert_eq!(run("بیمار در سی سی یو بستری شد"), "بیمار در CCU بستری شد");
+    assert_eq!(remove_disfluencies("C C U"), "C C U");
+    // Ordinary word repeats still collapse.
+    assert_eq!(remove_disfluencies("بیمار بیمار تب دارد"), "بیمار تب دارد");
+}
+
+#[test]
 fn zwnj_words_are_compared_exactly() {
     let text = format!("می{ZWNJ}کند می{ZWNJ}کند");
     assert_eq!(remove_disfluencies(&text), format!("می{ZWNJ}کند"));

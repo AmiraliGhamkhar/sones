@@ -107,6 +107,17 @@ Settings live in `%APPDATA%\Sones\config.toml` (see `config/default.toml`;
 
 ## Status
 
+**v0.2.0-rc.1 — release candidate (Phase 6, quality assurance).** Windows
+CI runs end-to-end live-dictation tests into a standard EDIT, a RichEdit
+control, across two fields (follow-focus) and against password fields
+(`tests/e2e_windows.rs`); a 67-case style regression corpus pins the
+pipeline output and checks every number and negation
+(`tests/style_regression.rs`); the benchmark scores term format against
+annotated spellings (`docs/benchmark-term-format.md`). Real-speech
+evaluation is specified but not yet run (`docs/real-speech-protocol.md`);
+manual Windows checks are in `docs/manual-test-checklist.md`. Changes by
+phase: `CHANGELOG.md`.
+
 **Phase 5 complete — deterministic medical text processing.** `src/processing`
 is the Rust port of the verified text-processing behavior of the reference
 project [deepgram-fa-speech](https://github.com/AmiraliGhamkhar/deepgram-fa-speech)

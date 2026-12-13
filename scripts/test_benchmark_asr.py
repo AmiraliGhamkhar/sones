@@ -74,6 +74,48 @@ class MetricsTests(unittest.TestCase):
         self.assertEqual(benchmark.score_annotations("فشار 120 روی 80.", sample)["numbers_units"],
                          {"correct": 1, "total": 1})
 
+    def test_term_format_is_case_sensitive(self):
+        status = benchmark.term_format_status
+        self.assertEqual(status("بیمار SpO2 94 درصد.", "SpO2"), "exact")
+        self.assertEqual(status("بیمار Spo2 94 درصد.", "SpO2"), "miswritten")
+        self.assertEqual(status("بیمار اکسیژن 94 درصد.", "SpO2"), "missing")
+        self.assertEqual(status("Aspirin 80 میلی‌گرم", "aspirin"), "miswritten")
+        self.assertEqual(status("ادم lower limb وجود ندارد", "lower limb"), "exact")
+        self.assertEqual(status("ادم Lower limb وجود ندارد", "lower limb"), "miswritten")
+        # Whole tokens only: "BID" does not hit inside "BIDS".
+        self.assertEqual(status("BIDS", "BID"), "missing")
+        # Edge punctuation and a ZWNJ-joined Persian suffix do not hide a term.
+        self.assertEqual(status("در (ECG) تغییری نبود", "ECG"), "exact")
+        self.assertEqual(status("در ECG\u200cها تغییری نبود", "ECG"), "exact")
+
+    def test_term_format_counts_and_aggregate(self):
+        sample = {"term_format": ["ECG", "ischemic", "MI"]}
+        counts = benchmark.score_term_format("در ECG تغییرات Ischemic دیده نشد", sample)
+        self.assertEqual(counts, {"exact": 1, "miswritten": 1, "missing": 1, "total": 3})
+        self.assertEqual(benchmark.score_term_format("x", {}),
+                         {"exact": 0, "miswritten": 0, "missing": 0, "total": 0})
+
+    def test_style_violations(self):
+        lint = {"capitalized_words": ["Foley", "Hb"], "capitalized_phrases": ["Morse Fall Scale"],
+                "banned_tokens": ["BD", "QD", "U"]}
+        v = benchmark.style_violations
+        self.assertEqual(v("درد chest و aspirin BID", lint), [])
+        self.assertEqual(v("درد Chest و Aspirin BD", lint), ["Chest", "Aspirin", "BD"])
+        self.assertEqual(v("سوند Foley و Morse Fall Scale", lint), [])
+        # An English-only sentence may start with a capital.
+        self.assertEqual(v("Aspirin was stopped.", lint), [])
+        self.assertEqual(v("Patient takes Aspirin daily.", lint), ["Aspirin"])
+
+    def test_disfluency_counts(self):
+        d = benchmark.disfluency_counts
+        self.assertEqual(d("اِ بیمار بیمار تب ندارد"), {"fillers": 1, "repeats": 1})
+        self.assertEqual(d("um the the patient, uh, is stable"), {"fillers": 2, "repeats": 1})
+        # Numbers, negations, reduplication and letter names are not repeats.
+        self.assertEqual(d("دوز 5 5 میلی‌گرم، نه نه، کم کم بهتر، سی سی یو"),
+                         {"fillers": 0, "repeats": 0})
+        # Punctuation between the words breaks the repeat.
+        self.assertEqual(d("فشار، فشار خون"), {"fillers": 0, "repeats": 0})
+
 
 if __name__ == "__main__":
     unittest.main()

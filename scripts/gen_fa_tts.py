@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SET = ROOT / "benchmarks" / "fa_medical_synthetic"
 VOICES = (("f", "fa-IR-DilaraNeural"), ("m", "fa-IR-FaridNeural"))
 FIELDS = ("medical_terms", "numbers_units", "medication_dosages", "negations",
-          "english_terms", "code_switch_terms")
+          "english_terms", "code_switch_terms", "term_format")
 
 
 def synth(text: str, voice: str, wav: Path) -> None:
