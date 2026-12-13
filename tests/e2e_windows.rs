@@ -296,12 +296,14 @@ fn mock_host() -> MockHost {
     )
 }
 
-/// Words of a sentence, each with a nominal span.
-fn words(text: &str) -> Vec<sones::asr::Word> {
+/// Words of a sentence, each with a nominal span starting at `offset`
+/// seconds. Spans must not repeat across sentences: the controller
+/// de-duplicates committed words by (span, text).
+fn words(text: &str, offset: f32) -> Vec<sones::asr::Word> {
     text.split_whitespace()
         .enumerate()
         .map(|(i, w)| {
-            let start = i as f32 * 0.3;
+            let start = offset + i as f32 * 0.3;
             word(w, start, start + 0.25)
         })
         .collect()
@@ -323,9 +325,9 @@ impl Running {
         config.asr.engine = "null".into();
         config.injection.mode = "live".into();
         let mut script =
-            ScriptedEngine::builder().on_frames(1600, vec![AsrEvent::Committed(words(live))]);
+            ScriptedEngine::builder().on_frames(1600, vec![AsrEvent::Committed(words(live, 0.0))]);
         if let Some(text) = at_stop {
-            script = script.finish_with(vec![AsrEvent::Committed(words(text))]);
+            script = script.finish_with(vec![AsrEvent::Committed(words(text, 5.0))]);
         }
         let engine = script.build_factory(&["fa", "en"]);
         let core = ApplicationCore::new(
