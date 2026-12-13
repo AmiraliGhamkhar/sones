@@ -8,7 +8,7 @@
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::thread::{self, JoinHandle};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use crate::asr::model_assets::ModelCapabilities;
 use crate::asr::{AsrEngine, EngineConfig, NullEngine};
@@ -20,11 +20,17 @@ use crate::dictation::{
 use crate::error::{AudioError, Error};
 use crate::injection::injector::{CommitReport, InjectionPlatform, Injector, InjectorConfig};
 use crate::injection::recovery_store::RecoveryStore;
-use crate::injection::{FocusTarget, RefuseReason, TargetDescriptor};
+use crate::injection::{FocusTarget, RefuseReason, TargetDescriptor, WindowId};
 
 use super::live::{LiveDelivery, compose_segment};
 use crate::processing::{NormalizeOptions, Pipeline};
 use crate::ui::floating::{UiAction, UiMailbox, UiSnapshot, error_message_fa};
+
+/// Minimum spacing between focus probes while sentences are pending
+/// (`follow_focus`, no new sentence). Two consecutive probes must resolve
+/// the same valid field before pending text is typed, so a field that
+/// focus only passes through is never written to.
+const PENDING_PROBE_INTERVAL: Duration = Duration::from_millis(250);
 
 /// Result of one explicit stop. Text is held for the UI only and never logged.
 #[derive(Debug, Clone)]
@@ -60,6 +66,16 @@ pub struct ApplicationCore<H: CaptureHost, P: InjectionPlatform> {
     recovery_preview: Vec<String>,
     live: LiveDelivery,
     live_active: bool,
+    /// follow_focus: composed sentences waiting for a valid text field, in
+    /// order. Never typed out of order; parked for recovery at Stop.
+    pending: Vec<String>,
+    /// follow_focus: focused controls that already received text this
+    /// episode (the first text typed into a new field drops its leading
+    /// separator space).
+    delivered_to: Vec<WindowId>,
+    /// follow_focus: when the pending queue was last probed and which
+    /// valid field (foreground, focus) that probe resolved.
+    pending_probe: Option<(Instant, Option<(WindowId, WindowId)>)>,
 }
 
 impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
@@ -125,6 +141,9 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
             recovery_preview: Vec::new(),
             live: LiveDelivery::new(),
             live_active: false,
+            pending: Vec::new(),
+            delivered_to: Vec::new(),
+            pending_probe: None,
         };
         core.refresh_microphone();
         Ok(core)
@@ -181,6 +200,9 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
             self.last_outcome = None;
             self.live = LiveDelivery::new();
             self.live_active = self.config.injection.live();
+            self.pending.clear();
+            self.delivered_to.clear();
+            self.pending_probe = None;
             match self.injector.capture_target() {
                 Ok(target) => self.target = Some(target),
                 Err(reason) => self.target_capture_error = Some(reason),
@@ -295,6 +317,11 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
             if let Err(err) = self.deliver_live(true) {
                 self.last_error_fa = Some(error_message_fa(&err.to_string()).into());
             }
+            if self.follows_focus() {
+                // Last chance for held sentences; whatever still has no
+                // valid field goes to recovery (never typed elsewhere).
+                self.flush_pending(true);
+            }
             self.live_active = false;
             StopOutcome {
                 finalized_text: self.live.text().to_string(),
@@ -375,7 +402,160 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
         if !self.live_active || self.capture.is_none() {
             return Ok(0);
         }
-        self.deliver_live(false)
+        let delivered = self.deliver_live(false)?;
+        if delivered == 0 && self.follows_focus() && !self.pending.is_empty() {
+            self.retry_pending()?;
+        }
+        Ok(delivered)
+    }
+
+    /// True when live sentences follow the focused field this episode.
+    fn follows_focus(&self) -> bool {
+        self.live_active && self.config.injection.follow_focus()
+    }
+
+    /// follow_focus, no new sentence: re-probe focus at a bounded rate and
+    /// type the pending sentences once the same valid field was seen on two
+    /// consecutive probes.
+    fn retry_pending(&mut self) -> Result<(), Error> {
+        let now = Instant::now();
+        if let Some((at, _)) = self.pending_probe {
+            if now.duration_since(at) < PENDING_PROBE_INTERVAL {
+                return Ok(());
+            }
+        }
+        let seen = self
+            .injector
+            .capture_target()
+            .ok()
+            .map(|target| (target.foreground, target.focus));
+        let previous = self.pending_probe.and_then(|(_, seen)| seen);
+        self.pending_probe = Some((now, seen));
+        if seen.is_some() && seen == previous {
+            self.flush_pending(false);
+            self.persist_recovery()?;
+        }
+        Ok(())
+    }
+
+    fn persist_recovery(&mut self) -> Result<(), Error> {
+        let count = self
+            .recovery_store
+            .append_new(self.injector.recovery(), self.persisted_recovery_count)
+            .map_err(Error::Io)?;
+        self.persisted_recovery_count = count;
+        Ok(())
+    }
+
+    /// follow_focus: resolve the field focused right now and type every
+    /// pending sentence there, in order, as one guarded commit (the
+    /// injector revalidates again immediately before SendInput). When no
+    /// valid field has focus the sentences stay pending, or, at Stop, go to
+    /// recovery. Password fields, Sones' own windows, non-text, read-only
+    /// and disabled controls are never valid.
+    fn flush_pending(&mut self, at_stop: bool) {
+        if self.pending.is_empty() {
+            return;
+        }
+        if let Some(reason) = self.live.failure().cloned() {
+            // An earlier delivery failed in a way that is not about focus
+            // (SendInput/clipboard): keep the old sticky rule.
+            self.park_pending(reason);
+            return;
+        }
+        let target = match self.injector.capture_target() {
+            Ok(target) => target,
+            Err(reason) => {
+                if at_stop {
+                    tracing::warn!(
+                        pending = self.pending.len(),
+                        reason = %reason,
+                        "no valid text field at Stop; pending sentences go to recovery"
+                    );
+                    self.park_pending(reason);
+                } else {
+                    tracing::debug!(
+                        pending = self.pending.len(),
+                        reason = %reason,
+                        "no valid text field; sentence held"
+                    );
+                }
+                return;
+            }
+        };
+        let mut text: String = self.pending.concat();
+        if !self.delivered_to.contains(&target.focus) {
+            // First text in this field: no separator before it.
+            text = text.trim_start().to_string();
+        }
+        let recovery_before = self.injector.recovery().len();
+        let report = self.injector.commit(&target, &text);
+        if report.fully_delivered() {
+            self.pending.clear();
+            self.pending_probe = None;
+            self.delivered_to.push(target.focus);
+            if report.clipboard_restore_error.is_some() {
+                self.last_error_fa = Some(error_message_fa("injection failure").into());
+            }
+            self.live.merge(report);
+            return;
+        }
+        let reason = report
+            .failure
+            .clone()
+            .unwrap_or(RefuseReason::TargetDestroyed);
+        if report.delivered_units == 0 && is_target_refusal(&reason) && !at_stop {
+            // Focus moved between resolving and typing; nothing was typed.
+            // Take the text back out of recovery and keep it pending.
+            let parked: Vec<u64> = self.injector.recovery().entries()[recovery_before..]
+                .iter()
+                .map(|entry| entry.id)
+                .collect();
+            for id in parked {
+                self.injector.recovery_mut().take(id);
+            }
+            self.pending_probe = None;
+            return;
+        }
+        // Partially typed, or a delivery failure: the undelivered rest is
+        // already in recovery. Later sentences may still follow focus,
+        // unless delivery itself is failing.
+        tracing::warn!(
+            segment = self.live.segments(),
+            "follow-focus delivery failed; the undelivered rest went to recovery"
+        );
+        if report.delivered_units > 0 {
+            self.delivered_to.push(target.focus);
+        }
+        self.pending.clear();
+        self.pending_probe = None;
+        if !is_target_refusal(&reason) {
+            self.live.fail(reason);
+        }
+        self.last_error_fa = Some(error_message_fa("injection failure").into());
+        self.live.merge(report);
+    }
+
+    /// Move every pending sentence to the recovery buffer.
+    fn park_pending(&mut self, reason: RefuseReason) {
+        if self.pending.is_empty() {
+            return;
+        }
+        let text = self.pending.concat();
+        let parked = text.trim_start();
+        let descriptor = TargetDescriptor {
+            foreground: 0,
+            focus: 0,
+            class: "unavailable".into(),
+        };
+        let now = self.injector.platform_mut().now_ms();
+        self.injector
+            .recovery_mut()
+            .push(parked, reason, &descriptor, now);
+        self.live.note_parked(parked);
+        self.pending.clear();
+        self.pending_probe = None;
+        self.last_error_fa = Some(error_message_fa("injection failure").into());
     }
 
     /// Run the ready (or, with `flush`, all remaining) committed words
@@ -404,6 +584,17 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
             return Ok(0);
         };
         self.live.record(&segment);
+
+        if self.follows_focus() {
+            // Resolve the field focused now; hold the sentence (in order
+            // behind any earlier held ones) when none is valid.
+            self.pending.push(segment);
+            self.flush_pending(flush);
+            if !flush {
+                self.persist_recovery()?;
+            }
+            return Ok(1);
+        }
 
         let sticky = self.live.failure().cloned();
         match (self.target.as_ref(), sticky) {
@@ -486,6 +677,7 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
             finalized_text: join_words(&transcript.committed),
             provisional_text: join_words(&transcript.provisional),
             error_fa,
+            pending_segments: self.pending.len(),
             inspect_text: self.inspection_open,
             inspect_recovery: self.recovery_inspection_open,
             recovery_text: if self.recovery_inspection_open {
@@ -649,6 +841,25 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
         }
         Ok(())
     }
+}
+
+/// Refusals that only mean "this is not a valid field right now" (focus
+/// moved, wrong or protected control), as opposed to a failing delivery
+/// mechanism.
+fn is_target_refusal(reason: &RefuseReason) -> bool {
+    matches!(
+        reason,
+        RefuseReason::NoForegroundWindow
+            | RefuseReason::TargetDestroyed
+            | RefuseReason::ForegroundChanged { .. }
+            | RefuseReason::FocusChanged { .. }
+            | RefuseReason::ClassChanged { .. }
+            | RefuseReason::UnsupportedControl { .. }
+            | RefuseReason::ReadOnlyControl
+            | RefuseReason::ControlDisabled
+            | RefuseReason::PasswordField
+            | RefuseReason::OwnWindow
+    )
 }
 
 fn join_words(words: &[crate::asr::Word]) -> String {

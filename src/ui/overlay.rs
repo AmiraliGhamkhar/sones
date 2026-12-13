@@ -484,13 +484,24 @@ fn paint(hwnd: HWND, state: &State) {
         unsafe {
             SelectObject(hdc, HGDIOBJ(state.font_small.0));
         }
-        draw_text(
-            hdc,
-            layout::tail_chars(&snap.provisional_text, 120),
-            layout::provisional_text_rect(),
-            colors.provisional,
-            DT_SINGLELINE.0 | DT_END_ELLIPSIS.0,
-        );
+        if snap.pending_segments > 0 {
+            // follow_focus: sentences are waiting for a valid text field.
+            draw_text(
+                hdc,
+                &crate::ui::floating::pending_message_fa(snap.pending_segments),
+                layout::provisional_text_rect(),
+                colors.error,
+                DT_SINGLELINE.0 | DT_END_ELLIPSIS.0,
+            );
+        } else {
+            draw_text(
+                hdc,
+                layout::tail_chars(&snap.provisional_text, 120),
+                layout::provisional_text_rect(),
+                colors.provisional,
+                DT_SINGLELINE.0 | DT_END_ELLIPSIS.0,
+            );
+        }
     }
 
     unsafe {

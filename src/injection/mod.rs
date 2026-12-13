@@ -128,6 +128,31 @@ pub struct CurrentFocus {
     pub focus_enabled: bool,
     /// `GWL_STYLE` of the focused control (read-only / disabled bits).
     pub focus_style: i32,
+    /// The focused control is a password field, as reported by the
+    /// platform beyond the `ES_PASSWORD` style bit (e.g. a non-zero
+    /// `EM_GETPASSWORDCHAR`). [`focus::classify_target`] also checks the
+    /// style bit itself, so this is an additional, fail-closed signal.
+    pub focus_password: bool,
+    /// The foreground window (or the focused control) belongs to Sones'
+    /// own user interface (the floating overlay or a lab tool window).
+    /// Sones never types into its own windows.
+    pub own_window: bool,
+}
+
+impl CurrentFocus {
+    /// Mark the focused control as a password field (builder style; used
+    /// by the Win32 query adapter and by tests).
+    pub fn with_password(mut self, password: bool) -> Self {
+        self.focus_password = password;
+        self
+    }
+
+    /// Mark the foreground window as one of Sones' own windows (builder
+    /// style; used by the Win32 query adapter and by tests).
+    pub fn with_own_window(mut self, own: bool) -> Self {
+        self.own_window = own;
+        self
+    }
 }
 
 /// Why a capture or delivery was refused.
@@ -169,6 +194,11 @@ pub enum RefuseReason {
     },
     /// The target control is read-only (`ES_READONLY`).
     ReadOnlyControl,
+    /// The target control is a password field (`ES_PASSWORD` or a
+    /// password character). Dictated text is never typed into one.
+    PasswordField,
+    /// The target is one of Sones' own windows (overlay, lab tool).
+    OwnWindow,
     /// The target control is disabled (`WS_DISABLED`).
     ControlDisabled,
     /// `SendInput` delivered fewer events than planned.
@@ -226,6 +256,8 @@ impl core::fmt::Display for RefuseReason {
                 write!(f, "unsupported input control class {class}")
             }
             Self::ReadOnlyControl => write!(f, "target control is read-only"),
+            Self::PasswordField => write!(f, "target control is a password field"),
+            Self::OwnWindow => write!(f, "target is a Sones window"),
             Self::ControlDisabled => write!(f, "target control is disabled"),
             Self::SendInputFailed {
                 delivered_units,

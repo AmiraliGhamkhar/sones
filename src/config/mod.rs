@@ -174,6 +174,12 @@ pub struct InjectionConfig {
     /// soon as it is committed, append-only) | "on_stop" (everything is
     /// typed once, at Stop).
     pub mode: String,
+    /// Where live sentences go: "follow_focus" (each sentence goes to the
+    /// text field focused when it is ready; invalid targets hold it in a
+    /// pending queue) | "locked" (only the field focused at Start; a focus
+    /// change parks the rest for recovery). On-stop mode always uses the
+    /// field focused at Start.
+    pub target: String,
     /// Delivery strategy: "auto" | "sendinput" | "clipboard".
     pub strategy: String,
     /// Allow the controlled clipboard fallback after SendInput failures.
@@ -184,6 +190,12 @@ impl InjectionConfig {
     /// True when committed sentences are delivered live (`mode = "live"`).
     pub fn live(&self) -> bool {
         self.mode == "live"
+    }
+
+    /// True when live sentences follow the focused text field
+    /// (`target = "follow_focus"`).
+    pub fn follow_focus(&self) -> bool {
+        self.target == "follow_focus"
     }
 
     /// Parsed delivery strategy (`strategy`).
@@ -297,6 +309,7 @@ impl Default for InjectionConfig {
     fn default() -> Self {
         Self {
             mode: "live".into(),
+            target: "follow_focus".into(),
             strategy: "auto".into(),
             clipboard_fallback: true,
         }
@@ -473,6 +486,15 @@ impl Config {
                 ));
             }
         }
+        match self.injection.target.as_str() {
+            "follow_focus" | "locked" => {}
+            other => {
+                return Err(invalid(
+                    "injection.target",
+                    &format!("must be follow_focus|locked, got \"{other}\""),
+                ));
+            }
+        }
         match self.injection.strategy.as_str() {
             "auto" | "sendinput" | "clipboard" => {}
             other => {
@@ -606,6 +628,19 @@ mod tests {
         let cfg = Config::from_toml_str("[injection]\nmode = \"word\"\n").unwrap();
         let err = cfg.validate().unwrap_err();
         assert!(err.to_string().contains("injection.mode"), "{err}");
+    }
+
+    #[test]
+    fn injection_target_defaults_to_follow_focus_and_is_validated() {
+        let cfg = Config::default();
+        assert_eq!(cfg.injection.target, "follow_focus");
+        assert!(cfg.injection.follow_focus());
+        let cfg = Config::from_toml_str("[injection]\ntarget = \"locked\"\n").unwrap();
+        cfg.validate().unwrap();
+        assert!(!cfg.injection.follow_focus());
+        let cfg = Config::from_toml_str("[injection]\ntarget = \"anywhere\"\n").unwrap();
+        let err = cfg.validate().unwrap_err();
+        assert!(err.to_string().contains("injection.target"), "{err}");
     }
 
     #[test]
