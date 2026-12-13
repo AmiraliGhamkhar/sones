@@ -94,6 +94,13 @@ digits = "ascii"
 enable_context_dependent_terms = false
 
 [injection]
+# When dictated text is typed into the target captured at Start:
+#   "live"    - each finished sentence is typed as soon as the recognizer
+#               commits it (append-only: text already typed is never
+#               backspaced or rewritten; partial text stays in the overlay).
+#               Stop types only the last, still-open sentence.
+#   "on_stop" - everything is typed once, at Stop (previous behavior).
+mode = "live"
 # Text injection strategy for committed transcripts (Phase 6):
 #   "auto"       - Unicode SendInput first, controlled clipboard fallback
 #   "sendinput"  - Unicode SendInput only (failures go to the recovery buffer)

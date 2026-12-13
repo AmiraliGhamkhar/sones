@@ -21,6 +21,8 @@ use crate::error::{AudioError, Error};
 use crate::injection::injector::{CommitReport, InjectionPlatform, Injector, InjectorConfig};
 use crate::injection::recovery_store::RecoveryStore;
 use crate::injection::{FocusTarget, RefuseReason, TargetDescriptor};
+
+use super::live::{LiveDelivery, compose_segment};
 use crate::processing::{NormalizeOptions, Pipeline};
 use crate::ui::floating::{UiAction, UiMailbox, UiSnapshot, error_message_fa};
 
@@ -29,8 +31,12 @@ use crate::ui::floating::{UiAction, UiMailbox, UiSnapshot, error_message_fa};
 pub struct StopOutcome {
     /// Final committed transcript after deterministic normalization/rules.
     pub finalized_text: String,
-    /// Delivery report, when there was text to deliver or recover.
+    /// Delivery report, when there was text to deliver or recover. In live
+    /// mode this aggregates every segment delivered during the episode.
     pub delivery: Option<CommitReport>,
+    /// Segments delivered or parked during the episode (live mode; 1 or 0
+    /// in on-stop mode).
+    pub segments: usize,
 }
 
 /// Owns the application subsystems and enforces one active dictation episode.
@@ -52,6 +58,8 @@ pub struct ApplicationCore<H: CaptureHost, P: InjectionPlatform> {
     inspection_open: bool,
     recovery_inspection_open: bool,
     recovery_preview: Vec<String>,
+    live: LiveDelivery,
+    live_active: bool,
 }
 
 impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
@@ -115,6 +123,8 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
             inspection_open: false,
             recovery_inspection_open: false,
             recovery_preview: Vec::new(),
+            live: LiveDelivery::new(),
+            live_active: false,
         };
         core.refresh_microphone();
         Ok(core)
@@ -169,6 +179,8 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
             self.target = None;
             self.target_capture_error = None;
             self.last_outcome = None;
+            self.live = LiveDelivery::new();
+            self.live_active = self.config.injection.live();
             match self.injector.capture_target() {
                 Ok(target) => self.target = Some(target),
                 Err(reason) => self.target_capture_error = Some(reason),
@@ -267,6 +279,7 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
             return Ok(StopOutcome {
                 finalized_text: String::new(),
                 delivery: None,
+                segments: 0,
             });
         }
         self.drain_and_close_capture()?;
@@ -276,6 +289,41 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
             StopPolicy::Finalize
         };
         self.controller.stop(stop_policy)?;
+        let outcome = if self.live_active {
+            // Live mode: earlier sentences were typed already; flush only
+            // the committed words that were not delivered yet.
+            if let Err(err) = self.deliver_live(true) {
+                self.last_error_fa = Some(error_message_fa(&err.to_string()).into());
+            }
+            self.live_active = false;
+            StopOutcome {
+                finalized_text: self.live.text().to_string(),
+                delivery: self.live.report().cloned(),
+                segments: self.live.segments(),
+            }
+        } else {
+            self.stop_deliver_once()
+        };
+        // Cache before disk I/O: a persistence error must never make a
+        // repeated Stop inject the same finalized text a second time.
+        self.last_outcome = Some(outcome.clone());
+        self.target = None;
+        match self
+            .recovery_store
+            .append_new(self.injector.recovery(), self.persisted_recovery_count)
+        {
+            Ok(count) => self.persisted_recovery_count = count,
+            Err(err) => {
+                self.last_error_fa = Some(error_message_fa(&err.to_string()).into());
+                return Err(Error::Io(err));
+            }
+        }
+        Ok(outcome)
+    }
+
+    /// On-stop mode: post-process the whole committed transcript and make
+    /// one guarded injection into the target captured at Start.
+    fn stop_deliver_once(&mut self) -> StopOutcome {
         let transcript = self.controller.transcript();
         let committed = join_words(&transcript.committed);
         let final_text = if self.config.processing.enabled {
@@ -311,25 +359,107 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
         }) {
             self.last_error_fa = Some(error_message_fa("injection failure").into());
         }
-        let outcome = StopOutcome {
+        let segments = usize::from(!final_text.is_empty());
+        StopOutcome {
             finalized_text: final_text,
             delivery,
+            segments,
+        }
+    }
+
+    /// Live mode: deliver every committed sentence that is ready and not yet
+    /// delivered. Called by the service loop after each audio pump; a no-op
+    /// in on-stop mode and outside an active episode. Partial text is never
+    /// typed (it stays in the overlay snapshot).
+    pub fn pump_live(&mut self) -> Result<usize, Error> {
+        if !self.live_active || self.capture.is_none() {
+            return Ok(0);
+        }
+        self.deliver_live(false)
+    }
+
+    /// Run the ready (or, with `flush`, all remaining) committed words
+    /// through the pipeline and deliver them append-only. Returns the
+    /// number of segments delivered or parked.
+    fn deliver_live(&mut self, flush: bool) -> Result<usize, Error> {
+        let boundaries = self.controller.status().utterance_boundaries;
+        let transcript = self.controller.transcript();
+        let words = self.live.take_ready(
+            &transcript.committed,
+            transcript.truncated_words,
+            transcript.provisional.is_empty(),
+            boundaries,
+            flush,
+        );
+        if words.is_empty() {
+            return Ok(0);
+        }
+        let raw = join_words(&words);
+        let processed = if self.config.processing.enabled {
+            self.pipeline.process(&raw).text
+        } else {
+            raw
         };
-        // Cache before disk I/O: a persistence error must never make a
-        // repeated Stop inject the same finalized text a second time.
-        self.last_outcome = Some(outcome.clone());
-        self.target = None;
-        match self
-            .recovery_store
-            .append_new(self.injector.recovery(), self.persisted_recovery_count)
-        {
-            Ok(count) => self.persisted_recovery_count = count,
-            Err(err) => {
-                self.last_error_fa = Some(error_message_fa(&err.to_string()).into());
-                return Err(Error::Io(err));
+        let Some(segment) = compose_segment(&processed, self.live.has_text()) else {
+            return Ok(0);
+        };
+        self.live.record(&segment);
+
+        let sticky = self.live.failure().cloned();
+        match (self.target.as_ref(), sticky) {
+            (Some(target), None) => {
+                let report = self.injector.commit(target, &segment);
+                if !report.fully_delivered() {
+                    let reason = report
+                        .failure
+                        .clone()
+                        .unwrap_or(RefuseReason::TargetDestroyed);
+                    tracing::warn!(
+                        segment = self.live.segments(),
+                        "live delivery failed; later segments go to recovery"
+                    );
+                    self.live.fail(reason);
+                    self.last_error_fa = Some(error_message_fa("injection failure").into());
+                } else if report.clipboard_restore_error.is_some() {
+                    self.last_error_fa = Some(error_message_fa("injection failure").into());
+                }
+                self.live.merge(report);
+            }
+            (target, sticky) => {
+                // No target was captured at Start, or an earlier segment
+                // failed: park this one for explicit recovery, never type it.
+                let reason = sticky.unwrap_or_else(|| {
+                    self.target_capture_error
+                        .clone()
+                        .unwrap_or(RefuseReason::NoForegroundWindow)
+                });
+                let descriptor = match target {
+                    Some(target) => TargetDescriptor::from_target(target),
+                    None => TargetDescriptor {
+                        foreground: 0,
+                        focus: 0,
+                        class: "unavailable".into(),
+                    },
+                };
+                let parked = segment.trim_start();
+                let now = self.injector.platform_mut().now_ms();
+                self.injector
+                    .recovery_mut()
+                    .push(parked, reason.clone(), &descriptor, now);
+                self.live.note_parked(parked);
+                self.live.fail(reason);
             }
         }
-        Ok(outcome)
+        if !flush {
+            // Persist promptly so a crash mid-dictation keeps parked text.
+            // Stop persists after its own flush.
+            let count = self
+                .recovery_store
+                .append_new(self.injector.recovery(), self.persisted_recovery_count)
+                .map_err(Error::Io)?;
+            self.persisted_recovery_count = count;
+        }
+        Ok(1)
     }
 
     /// Snapshot for UI: transcript strings remain separate, and the view
@@ -641,6 +771,9 @@ impl ApplicationService {
                     }
                     if !closing {
                         if let Err(err) = core.pump_audio() {
+                            core.last_error_fa = Some(error_message_fa(&err.to_string()).into());
+                        }
+                        if let Err(err) = core.pump_live() {
                             core.last_error_fa = Some(error_message_fa(&err.to_string()).into());
                         }
                     }

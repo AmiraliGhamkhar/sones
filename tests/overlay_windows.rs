@@ -399,6 +399,8 @@ mod end_to_end {
         let mut config = Config::default();
         config.asr.engine = "null".into();
         config.processing.enabled = false;
+        // This test pins the on-stop mode; live mode is covered below.
+        config.injection.mode = "on_stop".into();
         let engine = ScriptedEngine::builder()
             .on_frames(
                 1600,
@@ -439,6 +441,70 @@ mod end_to_end {
             pump(20);
         }
         assert_eq!(target.text(), "hello", "final text was not typed");
+        assert!(target.still_focused());
+
+        drop(overlay);
+        service.shutdown();
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Live mode: a committed sentence is typed into the EDIT that had
+    /// focus at Start while dictation is still running, and Stop does not
+    /// type it again.
+    #[test]
+    fn live_mode_types_sentence_before_stop_without_duplicates() {
+        let _g = guard();
+        let Some(target) = target_or_skip("end-to-end live") else {
+            return;
+        };
+        let dir = std::env::temp_dir().join(format!("sones-e2e-live-{}", std::process::id()));
+        let mut config = Config::default();
+        config.asr.engine = "null".into();
+        config.processing.enabled = false;
+        config.injection.mode = "live".into();
+        let engine = ScriptedEngine::builder()
+            .on_frames(
+                1600,
+                vec![AsrEvent::Committed(vec![word("hello.", 0.0, 0.3)])],
+            )
+            .build_factory(&["en"]);
+        let core = ApplicationCore::new(
+            config,
+            engine,
+            sones::asr::model_assets::ModelCapabilities { eou_head: true },
+            host(),
+            Win32Platform::new(),
+            RecoveryStore::in_dir(&dir),
+        )
+        .unwrap();
+        let (mailbox, actions) = UiMailbox::new(8);
+        let service = ApplicationService::spawn(core, mailbox.clone(), actions).unwrap();
+        let mut overlay = overlay_at(mailbox, 40, 40);
+        overlay.show();
+        if let Err(e) = overlay.register_hotkey(&Hotkey::parse(TEST_HOTKEY).unwrap()) {
+            skip(format!("end-to-end live: hotkey unavailable: {e}"));
+            return;
+        }
+        pump(100);
+        assert!(target.still_focused());
+
+        assert!(press_test_hotkey());
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while target.text() != "hello." && Instant::now() < deadline {
+            pump(20);
+        }
+        assert_eq!(target.text(), "hello.", "sentence was not typed live");
+        assert!(target.still_focused(), "dictating moved focus");
+
+        assert!(press_test_hotkey());
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while overlay.snapshot().state != sones::dictation::DictationState::Stopped
+            && Instant::now() < deadline
+        {
+            pump(20);
+        }
+        pump(200);
+        assert_eq!(target.text(), "hello.", "Stop typed the sentence again");
         assert!(target.still_focused());
 
         drop(overlay);

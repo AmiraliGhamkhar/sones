@@ -170,6 +170,10 @@ impl ProcessingConfig {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct InjectionConfig {
+    /// When text is delivered: "live" (each finished sentence is typed as
+    /// soon as it is committed, append-only) | "on_stop" (everything is
+    /// typed once, at Stop).
+    pub mode: String,
     /// Delivery strategy: "auto" | "sendinput" | "clipboard".
     pub strategy: String,
     /// Allow the controlled clipboard fallback after SendInput failures.
@@ -177,6 +181,11 @@ pub struct InjectionConfig {
 }
 
 impl InjectionConfig {
+    /// True when committed sentences are delivered live (`mode = "live"`).
+    pub fn live(&self) -> bool {
+        self.mode == "live"
+    }
+
     /// Parsed delivery strategy (`strategy`).
     pub fn strategy(&self) -> crate::injection::Strategy {
         match self.strategy.as_str() {
@@ -287,6 +296,7 @@ impl Default for UiConfig {
 impl Default for InjectionConfig {
     fn default() -> Self {
         Self {
+            mode: "live".into(),
             strategy: "auto".into(),
             clipboard_fallback: true,
         }
@@ -454,6 +464,15 @@ impl Config {
                 ));
             }
         }
+        match self.injection.mode.as_str() {
+            "live" | "on_stop" => {}
+            other => {
+                return Err(invalid(
+                    "injection.mode",
+                    &format!("must be live|on_stop, got \"{other}\""),
+                ));
+            }
+        }
         match self.injection.strategy.as_str() {
             "auto" | "sendinput" | "clipboard" => {}
             other => {
@@ -574,6 +593,19 @@ mod tests {
         assert_eq!(cfg.asr.beam, 4);
         assert_eq!(cfg.audio.block_ms, 80);
         cfg.validate().unwrap();
+    }
+
+    #[test]
+    fn injection_mode_defaults_to_live_and_is_validated() {
+        let cfg = Config::default();
+        assert_eq!(cfg.injection.mode, "live");
+        assert!(cfg.injection.live());
+        let cfg = Config::from_toml_str("[injection]\nmode = \"on_stop\"\n").unwrap();
+        cfg.validate().unwrap();
+        assert!(!cfg.injection.live());
+        let cfg = Config::from_toml_str("[injection]\nmode = \"word\"\n").unwrap();
+        let err = cfg.validate().unwrap_err();
+        assert!(err.to_string().contains("injection.mode"), "{err}");
     }
 
     #[test]

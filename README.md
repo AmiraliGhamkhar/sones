@@ -26,12 +26,32 @@ device.
    move it (the position is remembered).
 3. Click into the document where the text should go, press
    `Ctrl+Alt+Space` (or the overlay's «شروع»), speak, then press it again.
-   The final text is typed into that same field.
+   Each finished sentence is typed into that same field while you are
+   still speaking; Stop types only the last, still-open sentence.
 4. If the field closed or focus moved, nothing is typed anywhere else: the
    text is kept under «متن‌های بازیابی», where it can be copied or cleared.
 
 Settings live in `%APPDATA%\Sones\config.toml` (see `config/default.toml`;
 `ui.hotkey`, microphone, overlay position, high contrast).
+
+### Live injection (`injection.mode`)
+
+- `mode = "live"` (default): as soon as the recognizer commits a finished
+  sentence (or an utterance boundary arrives with no sentence open), only
+  that new segment runs through the medical text pipeline and is typed into
+  the target captured at Start, through the same guarded injector
+  (revalidation right before typing, clipboard fallback rules, recovery).
+  Delivery is **append-only**: typed text is never backspaced or rewritten;
+  a later recognizer rewrite of typed words is logged and flagged only.
+  Partial (not yet final) text is shown in the overlay and never typed.
+  Segments are joined with one space (none before punctuation, no stray
+  ZWNJ at the edges) and a sentence without terminal punctuation gets a
+  closing `.`; numbers and other protected numeric spans are never changed.
+  Once a delivery fails (focus moved, control closed), every later segment
+  of that dictation goes to the recovery list instead of being typed. Stop
+  flushes only the remaining committed text; repeated Stop types nothing.
+- `mode = "on_stop"`: the previous behavior. Everything is processed and
+  typed once, at Stop.
 
 ## Status
 
