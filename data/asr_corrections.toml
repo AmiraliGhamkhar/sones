@@ -1,0 +1,110 @@
+# Stable TinyASR misrecognition corrections (Phase 4).
+#
+# Applied by the deterministic longest-match engine BEFORE the terminology
+# stage (src/processing/mod.rs), with the same guards: numeric spans and
+# negation phrases are never rewritten, and word boundaries are required.
+# A correction only restores the Persian spelling of what was dictated; the
+# terminology stage then applies its own rules to the corrected text.
+#
+# Admission rule: a source is listed only when
+#   * the synthetic benchmark (docs/benchmark-fa-medical-synthetic.md,
+#     benchmarks/fa_medical_synthetic) produced it for the stated reference,
+#   * the source is not a real Persian word (no common word, no negation
+#     word, no route, no unit that could mean another unit), and
+#   * exactly one dictated term can explain it.
+# Rejected candidates (see docs/benchmark-asr-misrecognitions.md): «ولیدی»
+# (route word), «عدم/آدم اندام» («عدم» is a negation word, «آدم» a common
+# word), «میلیتر» (mm vs mL ambiguity), «یه/یک» for ICU, «دسیری‌تر».
+#
+# Schema: same as data/corrections.toml; `evidence` names benchmark samples.
+
+[[rules]]
+from = "همو گلوبین"
+to = "هموگلوبین"
+category = "safe_lexical"
+confidence = "high"
+evidence = "lab_hb_16_f, hba1c_19_f, hba1c_19_m"
+
+[[rules]]
+from = "همو گلوبین ایوانسی"
+to = "هموگلوبین ای وان سی"
+category = "safe_lexical"
+confidence = "high"
+evidence = "hba1c_19_f"
+
+[[rules]]
+from = "هموگلوبین ایوانسی"
+to = "هموگلوبین ای وان سی"
+category = "safe_lexical"
+confidence = "high"
+evidence = "hba1c_19_f (after the split-word fix)"
+
+[[rules]]
+from = "دستیلی\u200Cتر"
+to = "دسی\u200Cلیتر"
+category = "safe_lexical"
+confidence = "high"
+evidence = "lab_hb_16_f, lab_cr_17_f"
+
+[[rules]]
+from = "دستیلیتر"
+to = "دسی\u200Cلیتر"
+category = "safe_lexical"
+confidence = "high"
+evidence = "ZWNJ-less spelling of lab_hb_16_f / lab_cr_17_f"
+
+[[rules]]
+from = "دسیلی\u200Cتر"
+to = "دسی\u200Cلیتر"
+category = "safe_lexical"
+confidence = "high"
+evidence = "lab_cr_17_m"
+
+[[rules]]
+from = "اشبای اکسیژن"
+to = "اشباع اکسیژن"
+category = "safe_lexical"
+confidence = "high"
+evidence = "spo2_04_f"
+
+[[rules]]
+from = "متفرمین"
+to = "متفورمین"
+category = "safe_lexical"
+confidence = "high"
+evidence = "drug_metformin_08_m"
+
+[[rules]]
+from = "پنامونی"
+to = "پنومونی"
+category = "safe_lexical"
+confidence = "high"
+evidence = "dx_23_f"
+
+[[rules]]
+from = "پنمونی"
+to = "پنومونی"
+category = "safe_lexical"
+confidence = "high"
+evidence = "dx_23_m"
+
+[[rules]]
+from = "تهتانی"
+to = "تحتانی"
+category = "safe_lexical"
+confidence = "high"
+evidence = "neg_edema_29_f, neg_edema_29_m"
+
+[[rules]]
+from = "سیتی اسکن"
+to = "سی تی اسکن"
+category = "safe_lexical"
+confidence = "high"
+evidence = "ct_15_f, ct_15_m"
+
+[[rules]]
+from = "پنیسیلین"
+to = "پنی\u200Cسیلین"
+category = "safe_lexical"
+confidence = "high"
+evidence = "allergy_21_f, allergy_21_m"

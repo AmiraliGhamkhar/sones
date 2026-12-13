@@ -109,6 +109,12 @@ digits = "ascii"
 # Persian words only unambiguous with context this system does not have,
 # so they stay off by default. "unsafe" rules can never be enabled.
 enable_context_dependent_terms = false
+# Remove standalone hesitation fillers (Persian «اِم», «اوم», «ممم», «اه»,
+# utterance-initial «خب»; English "um", "uh", lowercase "er") and adjacent
+# exact word repeats («فشار فشار» -> «فشار»). Never touches a number, dose,
+# unit, frequency or negation, nor a word next to one; «نه نه» and Persian
+# reduplication («کم کم», «قطره قطره») are kept.
+remove_fillers = true
 
 [injection]
 # When dictated text is typed into the target captured at Start:
