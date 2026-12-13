@@ -100,6 +100,14 @@ pub fn compose_segment(text: &str, after_previous: bool) -> Option<String> {
     Some(body)
 }
 
+/// True for a whitespace-only pseudo-word, such as the `"\n"`/`"\n\n"`
+/// paragraph breaks the tinypar model inserts in its whole-session
+/// `Replaced` rewrite at Stop. They are layout, not dictated words: they
+/// are never typed and never counted against already-delivered words.
+pub fn is_layout_break(word: &Word) -> bool {
+    word.text.chars().all(char::is_whitespace)
+}
+
 /// Fold one commit report into the session's aggregate report.
 pub fn merge_report(total: &mut Option<CommitReport>, report: CommitReport) {
     match total {
@@ -175,8 +183,28 @@ impl LiveDelivery {
         boundaries: usize,
         flush: bool,
     ) -> Vec<Word> {
+        // Paragraph breaks (tinypar) would shift word offsets and be
+        // mistaken for new words; drop them before any counting.
+        let filtered: Vec<Word>;
+        let committed: &[Word] = if committed.iter().any(is_layout_break) {
+            filtered = committed
+                .iter()
+                .filter(|w| !is_layout_break(w))
+                .cloned()
+                .collect();
+            &filtered
+        } else {
+            committed
+        };
+
         let new_boundary = boundaries > self.boundaries_seen;
-        self.boundaries_seen = self.boundaries_seen.max(boundaries);
+        // A boundary that arrives while a sentence is still open stays
+        // pending until nothing is open: the recognizer may commit the
+        // sentence after the boundary signal (TinyASR finalizes after
+        // 1.6 s of silence; the session fallback can fire earlier).
+        if provisional_empty || flush {
+            self.boundaries_seen = self.boundaries_seen.max(boundaries);
+        }
 
         if self.consumed < truncated {
             // Words were dropped by the bounded transcript before they could
@@ -402,6 +430,38 @@ mod tests {
         // A boundary while a sentence is still open is not enough.
         assert!(live.take_ready(&words, 0, false, 1, false).is_empty());
         assert_eq!(live.take_ready(&words, 0, true, 2, false), words);
+        // Consumed: no further flush without a new boundary.
+        let more = vec![w("hello", 0.0), w("again", 0.5)];
+        assert!(live.take_ready(&more, 0, true, 2, false).is_empty());
+    }
+
+    #[test]
+    fn boundary_during_an_open_sentence_stays_pending() {
+        let mut live = LiveDelivery::new();
+        // Boundary arrives while the sentence is still provisional.
+        assert!(live.take_ready(&[], 0, false, 1, false).is_empty());
+        // The recognizer commits the unpunctuated sentence afterwards.
+        let words = vec![w("hello", 0.0)];
+        assert_eq!(live.take_ready(&words, 0, true, 1, false), words);
+    }
+
+    #[test]
+    fn paragraph_breaks_are_never_delivered_or_miscounted() {
+        let mut live = LiveDelivery::new();
+        let first = vec![w("one.", 0.0), w("two.", 0.5)];
+        assert_eq!(live.take_ready(&first, 0, true, 0, false).len(), 2);
+        // tinypar's Replace at Stop inserts a break before "two." and the
+        // last sentence arrives in the same rewrite.
+        let mut brk = w("\n", 0.5);
+        brk.join = true;
+        let replaced = vec![w("one.", 0.0), brk, w("two.", 0.5), w("three.", 1.0)];
+        assert_eq!(
+            live.take_ready(&replaced, 0, true, 0, true),
+            vec![w("three.", 1.0)]
+        );
+        assert_eq!(live.rewrites(), 0);
+        assert!(is_layout_break(&w("\n\n", 0.0)));
+        assert!(!is_layout_break(&w("x", 0.0)));
     }
 
     #[test]

@@ -63,11 +63,21 @@ impl AsrModels {
             vad: &vad,
         })
         .map_err(|reason| engine_rejection(&cfg.model, reason))?;
-        if !cfg.para.as_os_str().is_empty() {
+        if cfg.para.as_os_str().is_empty() {
+            tracing::info!("tinypar paragraph model disabled (asr.para is empty)");
+        } else if !cfg.para.exists() {
+            // Optional asset: a bundle without it still dictates; say so
+            // loudly instead of failing start-up.
+            tracing::warn!(
+                path = %cfg.para.display(),
+                "tinypar paragraph model not found; paragraph breaks disabled"
+            );
+        } else {
             let para = read_model_file(&cfg.para, ModelKind::Paragraph)?;
             models
                 .set_para(Some(&para))
                 .map_err(|reason| engine_rejection(&cfg.para, reason))?;
+            tracing::info!(path = %cfg.para.display(), "tinypar paragraph model loaded");
         }
         // Worker threads for the engine (requirement: configurable thread
         // count); 1 = calling thread only, the tinyasr default.
@@ -122,11 +132,13 @@ impl AsrModels {
             langs = self.languages.clone();
         }
         let opts = Options {
-            start_lang: requested.first().cloned().unwrap_or_default(),
+            start_lang: start_language(&cfg.start_lang, &requested, &langs),
+            // A real monotonic clock: TinyASR spaces re-decodes by how long
+            // they actually took instead of estimating `decode_rtf` x audio.
+            clock: Some(monotonic_clock()),
             beam: cfg.beam.max(1),
             low_cpu: cfg.low_cpu,
             decode_rtf: cfg.decode_rtf,
-            ..Options::default()
         };
         let refs: Vec<&str> = langs.iter().map(String::as_str).collect();
         let session = Session::new(self.inner, &refs, opts);
@@ -136,6 +148,25 @@ impl AsrModels {
             finished: false,
         })
     }
+}
+
+/// Seconds since the session was opened, from a monotonic clock.
+fn monotonic_clock() -> Box<dyn Fn() -> f64> {
+    let origin = std::time::Instant::now();
+    Box::new(move || origin.elapsed().as_secs_f64())
+}
+
+/// The language TinyASR assumes first: `configured` when it is one of the
+/// allowed languages, else the first requested code, else the first
+/// allowed one (TinyASR's own rule for an empty value).
+fn start_language(configured: &str, requested: &[String], allowed: &[String]) -> String {
+    if let Some(code) = allowed
+        .iter()
+        .find(|l| !configured.is_empty() && l.eq_ignore_ascii_case(configured))
+    {
+        return code.clone();
+    }
+    requested.first().cloned().unwrap_or_default()
 }
 
 /// "fa" | "en" | "fa,en" | "auto" | "" → requested codes (empty = all).
@@ -223,6 +254,7 @@ mod tests {
     fn cfg() -> EngineConfig {
         EngineConfig {
             language: "fa".into(),
+            start_lang: "fa".into(),
             beam: 4,
             threads: 1,
             model: Path::new("/nonexistent/en-fa.tzf").to_path_buf(),
@@ -242,6 +274,26 @@ mod tests {
             }
             other => panic!("expected ModelIo, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn start_language_prefers_an_allowed_configured_code() {
+        let allowed = vec!["en".to_string(), "fa".to_string()];
+        assert_eq!(start_language("fa", &[], &allowed), "fa");
+        assert_eq!(start_language("FA", &[], &allowed), "fa");
+        // Not allowed: fall back to the first requested code.
+        let only_en = vec!["en".to_string()];
+        assert_eq!(start_language("fa", &only_en, &only_en), "en");
+        assert_eq!(start_language("", &[], &allowed), "");
+    }
+
+    #[test]
+    fn the_clock_is_monotonic_and_starts_near_zero() {
+        let clock = monotonic_clock();
+        let a = clock();
+        let b = clock();
+        assert!((0.0..1.0).contains(&a), "{a}");
+        assert!(b >= a);
     }
 
     #[test]

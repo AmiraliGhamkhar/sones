@@ -398,9 +398,13 @@ def repository_metadata(root: Path, binary: Path) -> dict[str, Any]:
         "power_profile": power_profile,
         "asr_configuration": {
             "engine": default_config["asr"]["engine"],
-            "beam": default_config["asr"]["beam"],
-            "threads": default_config["asr"]["threads"],
-            "low_cpu": default_config["asr"]["low_cpu"],
+            # beam/threads/low_cpu come from the profile unless set
+            # explicitly; each run also writes them explicitly.
+            "profile": default_config["asr"].get("profile"),
+            "para": default_config["asr"].get("para"),
+            "beam": default_config["asr"].get("beam"),
+            "threads": default_config["asr"].get("threads"),
+            "low_cpu": default_config["asr"].get("low_cpu"),
             "decode_rtf": default_config["asr"]["decode_rtf"],
             "endpointing": default_config["session"]["eou_policy"],
             "eou_min_p": default_config["session"]["eou_min_p"],

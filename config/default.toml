@@ -35,18 +35,35 @@ engine = "tinyasr"
 model = "models/en-fa.tzf"
 # Silero VAD (v5 or v6) ONNX file.
 vad = "models/silero_vad.onnx"
-# Optional tinypar paragraph/line-break model (.tpar); empty disables it.
-para = ""
-# Beam width of the full-context pass (1 = greedy).
-beam = 4
-# Worker threads for the engine (1 = calling thread only).
-threads = 2
+# tinypar paragraph/line-break model (.tpar). It does not add punctuation
+# (the recognizer does that); at Stop it may insert line/paragraph breaks
+# between sentences of a long dictation (>= 2 sentences, >= 300 chars).
+# Loaded when the file exists; a missing file is skipped with a warning.
+# In live injection mode the breaks are never typed (append-only), so it
+# only shapes on_stop and --transcribe output. Empty disables it.
+para = "models/tinypar.tpar"
+# Speed/quality preset for the engine:
+#   "quality"  - beam 8, one worker thread per physical CPU core
+#   "balanced" - beam 4, 2 threads (default)
+#   "low_end"  - beam 2, 1 thread, low-CPU mode
+# beam / threads / low_cpu below override the preset when uncommented.
+profile = "balanced"
+# Beam width of the full-context pass (1 = greedy, 1..16).
+# beam = 4
+# Worker threads for the engine (1 = calling thread only, 1..64).
+# threads = 2
 # Save CPU in live sessions on low/mid-range devices (TinyASR low-CPU
 # mode: cheaper end-of-turn checks and spaced-out re-decodes).
-low_cpu = false
-# Expected decode real-time factor used to pace re-decodes (0.1 = decode
-# at ~1/10 of real time).
+# low_cpu = false
+# Language assumed first when app.language allows several ("fa,en" or
+# "auto"); ignored when it is not one of them.
+start_lang = "fa"
+# Expected decode real-time factor. Fallback only: Sones passes TinyASR a
+# monotonic clock, so re-decodes are paced by their measured time.
 decode_rtf = 0.1
+# VAD speech thresholds are not configurable here: TinyASR reads them
+# from the model file (TZF7 "vad_on"/"vad_off", default 0.5/0.35) and
+# exposes no override.
 
 [session]
 # Endpointing: how the session controller reacts to end-of-utterance
@@ -59,13 +76,13 @@ decode_rtf = 0.1
 eou_policy = "signal"
 # For "auto-stop": minimum P(finished) that ends the dictation.
 eou_min_p = 0.8
-# Silence fallback in milliseconds. Applied ONLY when the loaded model
-# has no end-of-turn head (auto-detected from the model's tensor names;
-# verified absent in en-fa.tzf) or when force_silence_fallback = true.
-# 1600 ms is not arbitrary: it is TinyASR's sentence-finalization
-# silence for models without an end-of-turn head (verified by
-# measurement in Phase 3 runs).
-silence_fallback_ms = 1600
+# Silence fallback in milliseconds: an utterance boundary is signaled
+# after this long without new audio frames reaching the engine. Applied
+# ONLY when the loaded model has no end-of-turn head (auto-detected from
+# the model's tensor names; verified absent in en-fa.tzf) or when
+# force_silence_fallback = true. Note: TinyASR itself finalizes a sentence
+# after 1.6 s of silence for such models; this value does not change that.
+silence_fallback_ms = 1200
 # Apply the silence fallback even when the model has an end-of-turn head.
 force_silence_fallback = false
 # What Stop does with queued-but-unprocessed audio: "drain" feeds it to
