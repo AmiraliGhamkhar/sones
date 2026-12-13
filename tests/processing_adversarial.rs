@@ -274,7 +274,7 @@ fn shipped_table_loads_with_context_opt_in_without_errors() {
     // whole shipped table cleanly and stay auditable.
     let mut engine = TerminologyEngine::new(NormalizeOptions::default(), true);
     let loaded = engine.load(&builtin_rule_tables().unwrap()).unwrap();
-    assert_eq!(engine.total_rule_count(), 835);
+    assert_eq!(engine.total_rule_count(), 854);
     assert_eq!(loaded.skipped_dangerous, 3);
-    assert_eq!(engine.rule_count(), 835 - 3);
+    assert_eq!(engine.rule_count(), 854 - 3);
 }

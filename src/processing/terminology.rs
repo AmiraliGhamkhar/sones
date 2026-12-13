@@ -296,8 +296,9 @@ impl TerminologyEngine {
     }
 }
 
-/// The built-in rule table (`data/corrections.toml`, 835 rules ported from
-/// the reference repository).
+/// The built-in rule table (`data/corrections.toml`: the 835 rules ported
+/// from the reference repository, style-fixed in Phase 5, minus 3 garbage or
+/// duplicate sources, plus the 22-rule nursing domain set: 854 rules).
 pub const BUILTIN_RULES_TOML: &str = include_str!("../../data/corrections.toml");
 
 /// Parses the built-in rule table into raw rule dicts.

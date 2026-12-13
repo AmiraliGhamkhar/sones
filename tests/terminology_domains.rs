@@ -51,7 +51,7 @@ fn domain_medication_administration() {
     let engine = make_engine(false);
     assert_eq!(
         apply(&engine, "تزریق داخل مفصلی انجام شد"),
-        "Intra-articular injection انجام شد"
+        "intra-articular injection انجام شد"
     );
 }
 
@@ -62,7 +62,7 @@ fn domain_pharmacology() {
     let default_engine = make_engine(false);
     assert_eq!(apply(&default_engine, "قرص داده شد"), "قرص داده شد");
     let opt_in = make_engine(true);
-    assert_eq!(apply(&opt_in, "قرص داده شد"), "Tab داده شد");
+    assert_eq!(apply(&opt_in, "قرص داده شد"), "tab داده شد");
 }
 
 #[test]
@@ -75,8 +75,8 @@ fn domain_iv_therapy() {
 #[test]
 fn domain_wound_care() {
     let engine = make_engine(false);
-    assert_eq!(apply(&engine, "پانسمان شد"), "Dressing شد");
-    assert_eq!(apply(&engine, "بخیه زده شد"), "Suturing زده شد");
+    assert_eq!(apply(&engine, "پانسمان شد"), "dressing شد");
+    assert_eq!(apply(&engine, "بخیه زده شد"), "suturing زده شد");
 }
 
 #[test]
@@ -92,8 +92,8 @@ fn domain_icu_and_emergency_nursing() {
 #[test]
 fn domain_infection_prevention() {
     let engine = make_engine(false);
-    assert_eq!(apply(&engine, "عفونت زخم"), "Infection زخم");
-    assert_eq!(apply(&engine, "پانسمان استریل"), "Sterile dressing");
+    assert_eq!(apply(&engine, "عفونت زخم"), "infection زخم");
+    assert_eq!(apply(&engine, "پانسمان استریل"), "sterile dressing");
 }
 
 #[test]
@@ -104,7 +104,7 @@ fn domain_laboratory_and_specimen_collection() {
     assert_eq!(apply(&engine, "نمونه گرفته شد"), "نمونه گرفته شد");
     // ...and are rewritten only under the reviewed opt-in configuration.
     let opt_in = make_engine(true);
-    assert_eq!(apply(&opt_in, "نمونه گرفته شد"), "Specimen گرفته شد");
+    assert_eq!(apply(&opt_in, "نمونه گرفته شد"), "specimen گرفته شد");
 }
 
 #[test]
@@ -124,8 +124,8 @@ fn domain_cardiology() {
 #[test]
 fn domain_nephrology() {
     let engine = make_engine(false);
-    assert_eq!(apply(&engine, "لگنچه کلیه"), "Renal pelvis");
-    assert_eq!(apply(&engine, "مجرای ادراری"), "Urethra");
+    assert_eq!(apply(&engine, "لگنچه کلیه"), "renal pelvis");
+    assert_eq!(apply(&engine, "مجرای ادراری"), "urethra");
 }
 
 #[test]
@@ -147,8 +147,8 @@ fn domain_pediatrics_is_preserved_not_guessed() {
 #[test]
 fn domain_obstetrics_and_gynecology() {
     let engine = make_engine(false);
-    assert_eq!(apply(&engine, "بارداری تایید شد"), "Pregnancy تایید شد");
-    assert_eq!(apply(&engine, "بارداری خارج رحمی"), "Ectopic pregnancy");
+    assert_eq!(apply(&engine, "بارداری تایید شد"), "pregnancy تایید شد");
+    assert_eq!(apply(&engine, "بارداری خارج رحمی"), "ectopic pregnancy");
 }
 
 #[test]
