@@ -862,9 +862,12 @@ fn is_target_refusal(reason: &RefuseReason) -> bool {
     )
 }
 
+/// Join words for display and delivery. Paragraph-break pseudo-words
+/// (tinypar) are dropped: typing a bare line feed through Unicode
+/// `SendInput` is not a verified way to start a new line in every target.
 fn join_words(words: &[crate::asr::Word]) -> String {
     let mut text = String::new();
-    for word in words {
+    for word in words.iter().filter(|w| !super::live::is_layout_break(w)) {
         if !text.is_empty() && !word.join {
             text.push(' ');
         }

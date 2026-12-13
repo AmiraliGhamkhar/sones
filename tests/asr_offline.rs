@@ -38,6 +38,7 @@ fn have(path: &Path) -> bool {
 fn cfg(language: &str) -> EngineConfig {
     EngineConfig {
         language: language.into(),
+        start_lang: String::new(),
         beam: 4,
         threads: 2,
         model: models_dir().join("en-fa.tzf"),
@@ -257,6 +258,36 @@ fn replace_event_is_handled_when_tinypar_is_loaded() {
     if has_replace {
         assert!(transcript.provisional_text().is_empty());
     }
+}
+
+#[test]
+fn tinypar_loads_when_present_and_a_missing_file_is_skipped() {
+    if models_or_skip().is_none() {
+        return;
+    }
+    // Missing optional paragraph model: start-up continues (warned).
+    let mut missing = cfg("fa");
+    missing.para = models_dir().join("does-not-exist.tpar");
+    AsrModels::load(&missing).expect("a missing tinypar file is not fatal");
+    let para = models_dir().join("tinypar.tpar");
+    if !have(&para) {
+        eprintln!("SKIP: models/tinypar.tpar not provisioned");
+        return;
+    }
+    // Present: loaded and bound (the default configuration path).
+    let mut with_para = cfg("fa");
+    with_para.para = para;
+    let models = AsrModels::load(&with_para).expect("tinypar loads");
+    let mut engine = models.new_session(&with_para).expect("session");
+    engine.push(&vec![0.0f32; 16_000]).expect("push");
+    engine.finish().expect("finish");
+    // A corrupt file is still an error, never silently ignored.
+    let bad = std::env::temp_dir().join(format!("sones-bad-{}.tpar", std::process::id()));
+    std::fs::write(&bad, b"not a tinypar model").unwrap();
+    let mut corrupt = cfg("fa");
+    corrupt.para = bad.clone();
+    assert!(AsrModels::load(&corrupt).is_err());
+    let _ = std::fs::remove_file(bad);
 }
 
 // --- acceptance: offline transcription of a local recording -----------

@@ -77,6 +77,34 @@ Settings live in `%APPDATA%\Sones\config.toml` (see `config/default.toml`;
   receives text; once a delivery fails (focus moved, control closed), every
   later segment of that dictation goes to the recovery list.
 
+### Recognition quality settings (`[asr]`, `[session]`)
+
+- `profile = "balanced"` (default): beam 4, 2 engine threads.
+  `"quality"`: beam 8, one thread per physical CPU core. `"low_end"`:
+  beam 2, 1 thread, TinyASR low-CPU mode. `beam`, `threads` and `low_cpu`
+  written explicitly override the preset. On the synthetic Persian set,
+  beam 8 was not measurably more accurate than beam 4 (20.4 % vs 20.6 %
+  normalized WER) and was about 15 % slower, so the default stays at 4
+  (`docs/benchmark-asr-config.md`).
+- TinyASR always gets a real monotonic clock, so re-decodes are paced by
+  their measured time; `decode_rtf` is only a fallback.
+- `start_lang = "fa"`: the language assumed first when `app.language`
+  allows several.
+- `para = "models/tinypar.tpar"`: loaded when present (a missing file is
+  logged and skipped). tinypar adds paragraph/line breaks between
+  sentences of long dictations at Stop; it does **not** add punctuation
+  (the recognizer does). The app never types these breaks (append-only
+  live delivery, and a bare line feed through Unicode `SendInput` is not a
+  verified new line); they appear in `--transcribe` output only.
+- `[session] silence_fallback_ms = 1200` (was 1600): the session's
+  utterance-boundary signal for models without an end-of-turn head.
+  TinyASR's own sentence finalization (1.6 s of silence for such models)
+  is unchanged; a boundary that arrives before the sentence is committed
+  now stays pending and flushes it as soon as it is committed.
+- VAD on/off thresholds are not configurable: TinyASR takes them from the
+  model file (TZF7 `vad_on`/`vad_off`, default 0.5/0.35) and has no
+  override.
+
 ## Status
 
 **Phase 5 complete — deterministic medical text processing.** `src/processing`
@@ -195,7 +223,7 @@ default-off cargo feature (`cpal`) so test builds stay host-agnostic.
 
 Models are **not** in this repository (runtime assets, never downloaded at
 run time): supply the uncompressed TinyASR files `models/en-fa.tzf` +
-`models/silero_vad.onnx` (and optionally `models/tinypar.tpar`) from
+`models/silero_vad.onnx` (and `models/tinypar.tpar`, loaded by default when present) from
 <https://github.com/dkaraush/tinyasr> at the pinned revision
 `8ca4715e57fce38e7e48a3fc2558776dd29b1d53` (the repo ships `.tzf.gz` —
 unpack to the uncompressed files the engine loads). CI provisions them

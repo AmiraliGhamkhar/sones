@@ -55,9 +55,10 @@
 //! [`SessionStatus`]), `AutoStop` (end the episode when
 //! `P(finished) >= eou_min_p`). A configurable **silence fallback**
 //! exists only for models with **no end-of-turn head** (auto-detected
-//! from the model's tensor names — [`crate::asr::model_assets`]); the
-//! default 1600 ms is TinyASR's measured sentence-finalization silence
-//! for such models, not an arbitrary delay.
+//! from the model's tensor names — [`crate::asr::model_assets`]). It
+//! fires after `silence_fallback_ms` (default 1200 ms) without new audio
+//! frames reaching the engine; TinyASR's own sentence finalization for
+//! such models (1.6 s of silence) is independent of it.
 
 pub mod fixtures;
 pub mod state;

@@ -60,6 +60,9 @@ pub struct EngineConfig {
     /// Language slot to recognize in: one code ("fa"), several ("fa,en"),
     /// or "auto"/"" for every language the model provides.
     pub language: String,
+    /// Language assumed first when several are allowed (empty = the
+    /// first requested one).
+    pub start_lang: String,
     /// Beam width of the full-context pass (1 = greedy).
     pub beam: usize,
     /// Worker threads (1 = calling thread only).
@@ -72,8 +75,9 @@ pub struct EngineConfig {
     pub para: std::path::PathBuf,
     /// Save CPU in live sessions (TinyASR `Options::low_cpu`).
     pub low_cpu: bool,
-    /// Expected decode real-time factor used to pace re-decodes
-    /// (TinyASR `Options::decode_rtf`).
+    /// Expected decode real-time factor (TinyASR `Options::decode_rtf`);
+    /// only used by TinyASR when no clock is passed, and Sones always
+    /// passes one.
     pub decode_rtf: f32,
 }
 
@@ -82,12 +86,13 @@ impl EngineConfig {
     pub fn from_config(config: &Config) -> EngineConfig {
         EngineConfig {
             language: config.app.language.clone(),
-            beam: config.asr.beam,
-            threads: config.asr.threads,
+            start_lang: config.asr.start_lang.clone(),
+            beam: config.asr.effective_beam(),
+            threads: config.asr.effective_threads(),
             model: config.asr.model.clone(),
             vad: config.asr.vad.clone(),
             para: config.asr.para.clone(),
-            low_cpu: config.asr.low_cpu,
+            low_cpu: config.asr.effective_low_cpu(),
             decode_rtf: config.asr.decode_rtf,
         }
     }
@@ -146,6 +151,77 @@ impl AsrEngine for NullEngine {
         self.finished = true;
         Ok(vec![AsrEvent::Committed(Vec::new())])
     }
+}
+
+/// Number of physical CPU cores (used by the `quality` profile).
+///
+/// Windows: counts `RelationProcessorCore` records from
+/// `GetLogicalProcessorInformationEx`. Elsewhere, or if that call fails:
+/// the logical CPU count from the standard library. Always at least 1.
+pub fn physical_cores() -> usize {
+    static CORES: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    *CORES.get_or_init(|| {
+        #[cfg(windows)]
+        if let Some(cores) = windows_physical_cores() {
+            return cores.max(1);
+        }
+        std::thread::available_parallelism()
+            .map(std::num::NonZeroUsize::get)
+            .unwrap_or(1)
+    })
+}
+
+#[cfg(windows)]
+fn windows_physical_cores() -> Option<usize> {
+    // SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX records start with
+    // { Relationship: u32, Size: u32 }; only the header is read.
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetLogicalProcessorInformationEx(
+            relationship: i32,
+            buffer: *mut u8,
+            returned_length: *mut u32,
+        ) -> i32;
+    }
+    const RELATION_PROCESSOR_CORE: i32 = 0;
+    let mut len = 0u32;
+    // SAFETY: a null buffer with length 0 only queries the needed size.
+    unsafe {
+        GetLogicalProcessorInformationEx(RELATION_PROCESSOR_CORE, std::ptr::null_mut(), &mut len)
+    };
+    if len == 0 || len > 1 << 20 {
+        return None;
+    }
+    // u64 storage keeps the records 8-byte aligned.
+    let mut buf = vec![0u64; (len as usize).div_ceil(8)];
+    // SAFETY: `buf` holds at least `len` writable bytes.
+    let ok = unsafe {
+        GetLogicalProcessorInformationEx(
+            RELATION_PROCESSOR_CORE,
+            buf.as_mut_ptr().cast::<u8>(),
+            &mut len,
+        )
+    };
+    if ok == 0 {
+        return None;
+    }
+    let bytes = (len as usize).min(buf.len() * 8);
+    // SAFETY: reinterpreting initialized u64 storage as bytes.
+    let raw = unsafe { std::slice::from_raw_parts(buf.as_ptr().cast::<u8>(), bytes) };
+    let mut offset = 0usize;
+    let mut cores = 0usize;
+    while offset + 8 <= raw.len() {
+        let relationship = u32::from_ne_bytes(raw[offset..offset + 4].try_into().ok()?);
+        let size = u32::from_ne_bytes(raw[offset + 4..offset + 8].try_into().ok()?) as usize;
+        if size == 0 {
+            break;
+        }
+        if relationship == RELATION_PROCESSOR_CORE as u32 {
+            cores += 1;
+        }
+        offset += size;
+    }
+    (cores > 0).then_some(cores)
 }
 
 #[cfg(test)]

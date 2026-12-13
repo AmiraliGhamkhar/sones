@@ -83,17 +83,110 @@ pub struct AsrConfig {
     pub model: PathBuf,
     /// Path to the Silero VAD ONNX file.
     pub vad: PathBuf,
-    /// Optional tinypar model (`.tpar`); empty string disables it.
+    /// tinypar paragraph/line-break model (`.tpar`); empty string disables
+    /// it. When the file does not exist it is skipped with a warning.
     pub para: PathBuf,
-    /// Beam width of the full-context pass (1 = greedy).
-    pub beam: usize,
-    /// Worker threads for the engine (1 = calling thread only).
-    pub threads: usize,
-    /// Save CPU in live sessions (TinyASR low-CPU mode).
-    pub low_cpu: bool,
-    /// Expected decode real-time factor used to pace re-decodes
-    /// (TinyASR `decode_rtf`; 0.1 = decode at ~1/10 of real time).
+    /// Speed/quality preset: "quality" | "balanced" | "low_end". It sets
+    /// `beam`, `threads` and `low_cpu`; each of those keys, when written
+    /// explicitly, overrides the preset.
+    pub profile: String,
+    /// Language assumed first when several are allowed (`app.language` =
+    /// "fa,en" or "auto"); ignored when it is not one of them.
+    pub start_lang: String,
+    /// Beam width of the full-context pass (1 = greedy); `None` = preset.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub beam: Option<usize>,
+    /// Worker threads for the engine (1 = calling thread only); `None` =
+    /// preset.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub threads: Option<usize>,
+    /// Save CPU in live sessions (TinyASR low-CPU mode); `None` = preset.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub low_cpu: Option<bool>,
+    /// Expected decode real-time factor, used by TinyASR to pace
+    /// re-decodes only when no clock is available (Sones always passes a
+    /// monotonic clock, so this is a fallback).
     pub decode_rtf: f32,
+}
+
+/// Engine presets selected by `asr.profile`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AsrProfile {
+    /// Best accuracy: beam 8, one thread per physical core, no low-CPU mode.
+    Quality,
+    /// Default: beam 4, 2 threads, no low-CPU mode.
+    Balanced,
+    /// Weak CPUs: beam 2, 1 thread, low-CPU mode.
+    LowEnd,
+}
+
+/// Values a preset sets.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AsrPreset {
+    /// Beam width of the full-context pass.
+    pub beam: usize,
+    /// Engine worker threads.
+    pub threads: usize,
+    /// TinyASR low-CPU mode.
+    pub low_cpu: bool,
+}
+
+impl AsrProfile {
+    /// Parse `asr.profile`.
+    pub fn parse(name: &str) -> Option<AsrProfile> {
+        match name {
+            "quality" => Some(AsrProfile::Quality),
+            "balanced" => Some(AsrProfile::Balanced),
+            "low_end" => Some(AsrProfile::LowEnd),
+            _ => None,
+        }
+    }
+
+    /// The preset values. `physical_cores` is used by `quality` only.
+    pub fn preset(self, physical_cores: usize) -> AsrPreset {
+        match self {
+            AsrProfile::Quality => AsrPreset {
+                beam: 8,
+                threads: physical_cores.clamp(1, 64),
+                low_cpu: false,
+            },
+            AsrProfile::Balanced => AsrPreset {
+                beam: 4,
+                threads: 2,
+                low_cpu: false,
+            },
+            AsrProfile::LowEnd => AsrPreset {
+                beam: 2,
+                threads: 1,
+                low_cpu: true,
+            },
+        }
+    }
+}
+
+impl AsrConfig {
+    /// The selected preset (unknown names fall back to `balanced`; they
+    /// are rejected by [`Config::validate`]).
+    pub fn preset(&self) -> AsrPreset {
+        AsrProfile::parse(&self.profile)
+            .unwrap_or(AsrProfile::Balanced)
+            .preset(crate::asr::physical_cores())
+    }
+
+    /// Effective beam: the explicit key, else the preset.
+    pub fn effective_beam(&self) -> usize {
+        self.beam.unwrap_or_else(|| self.preset().beam)
+    }
+
+    /// Effective worker threads: the explicit key, else the preset.
+    pub fn effective_threads(&self) -> usize {
+        self.threads.unwrap_or_else(|| self.preset().threads)
+    }
+
+    /// Effective low-CPU mode: the explicit key, else the preset.
+    pub fn effective_low_cpu(&self) -> bool {
+        self.low_cpu.unwrap_or_else(|| self.preset().low_cpu)
+    }
 }
 
 /// `[session]` — dictation session behavior.
@@ -261,10 +354,12 @@ impl Default for AsrConfig {
             engine: "tinyasr".into(),
             model: PathBuf::from("models/en-fa.tzf"),
             vad: PathBuf::from("models/silero_vad.onnx"),
-            para: PathBuf::new(),
-            beam: 4,
-            threads: 2,
-            low_cpu: false,
+            para: PathBuf::from("models/tinypar.tpar"),
+            profile: "balanced".into(),
+            start_lang: "fa".into(),
+            beam: None,
+            threads: None,
+            low_cpu: None,
             decode_rtf: 0.1,
         }
     }
@@ -275,7 +370,7 @@ impl Default for SessionConfig {
         Self {
             eou_policy: "signal".into(),
             eou_min_p: 0.8,
-            silence_fallback_ms: 1600,
+            silence_fallback_ms: 1200,
             force_silence_fallback: false,
             shutdown: crate::audio::ShutdownPolicy::Drain,
             transcript_max_words: 10_000,
@@ -429,11 +524,35 @@ impl Config {
                 ));
             }
         }
-        if self.asr.beam < 1 || self.asr.beam > 16 {
+        if AsrProfile::parse(&self.asr.profile).is_none() {
+            return Err(invalid(
+                "asr.profile",
+                &format!(
+                    "must be quality|balanced|low_end, got \"{}\"",
+                    self.asr.profile
+                ),
+            ));
+        }
+        if self.asr.beam.is_some_and(|beam| !(1..=16).contains(&beam)) {
             return Err(invalid("asr.beam", "must be between 1 and 16"));
         }
-        if self.asr.threads < 1 || self.asr.threads > 64 {
+        if self
+            .asr
+            .threads
+            .is_some_and(|threads| !(1..=64).contains(&threads))
+        {
             return Err(invalid("asr.threads", "must be between 1 and 64"));
+        }
+        if !self
+            .asr
+            .start_lang
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+        {
+            return Err(invalid(
+                "asr.start_lang",
+                "must be one language code (e.g. \"fa\") or empty",
+            ));
         }
         if !(0.01..=2.0).contains(&self.asr.decode_rtf) {
             return Err(invalid("asr.decode_rtf", "must be between 0.01 and 2.0"));
@@ -595,7 +714,11 @@ mod tests {
     fn embedded_defaults_parse_and_validate() {
         let cfg = Config::default();
         assert_eq!(cfg.app.language, "fa");
-        assert_eq!(cfg.asr.beam, 4);
+        assert_eq!(cfg.asr.profile, "balanced");
+        assert_eq!(cfg.asr.effective_beam(), 4);
+        assert_eq!(cfg.asr.start_lang, "fa");
+        assert_eq!(cfg.asr.para, PathBuf::from("models/tinypar.tpar"));
+        assert_eq!(cfg.session.silence_fallback_ms, 1200);
         cfg.validate().expect("defaults are valid");
     }
 
@@ -612,7 +735,7 @@ mod tests {
         let cfg = Config::from_toml_str("[app]\nlanguage = \"en\"\n").unwrap();
         assert_eq!(cfg.app.language, "en");
         // untouched fields keep defaults
-        assert_eq!(cfg.asr.beam, 4);
+        assert_eq!(cfg.asr.effective_beam(), 4);
         assert_eq!(cfg.audio.block_ms, 80);
         cfg.validate().unwrap();
     }
@@ -641,6 +764,67 @@ mod tests {
         let cfg = Config::from_toml_str("[injection]\ntarget = \"anywhere\"\n").unwrap();
         let err = cfg.validate().unwrap_err();
         assert!(err.to_string().contains("injection.target"), "{err}");
+    }
+
+    #[test]
+    fn asr_profiles_set_presets_and_explicit_keys_override_them() {
+        let quality = Config::from_toml_str("[asr]\nprofile = \"quality\"\n").unwrap();
+        quality.validate().unwrap();
+        assert_eq!(quality.asr.effective_beam(), 8);
+        assert_eq!(
+            quality.asr.effective_threads(),
+            crate::asr::physical_cores()
+        );
+        assert!(!quality.asr.effective_low_cpu());
+
+        let balanced = Config::default();
+        assert_eq!(balanced.asr.effective_beam(), 4);
+        assert_eq!(balanced.asr.effective_threads(), 2);
+        assert!(!balanced.asr.effective_low_cpu());
+
+        let low = Config::from_toml_str("[asr]\nprofile = \"low_end\"\n").unwrap();
+        assert_eq!(low.asr.effective_beam(), 2);
+        assert_eq!(low.asr.effective_threads(), 1);
+        assert!(low.asr.effective_low_cpu());
+
+        // Explicit keys win over the preset, including values equal to
+        // another preset's.
+        let mixed =
+            Config::from_toml_str("[asr]\nprofile = \"low_end\"\nbeam = 4\nlow_cpu = false\n")
+                .unwrap();
+        mixed.validate().unwrap();
+        assert_eq!(mixed.asr.effective_beam(), 4);
+        assert_eq!(mixed.asr.effective_threads(), 1);
+        assert!(!mixed.asr.effective_low_cpu());
+
+        let err = Config::from_toml_str("[asr]\nprofile = \"turbo\"\n")
+            .unwrap()
+            .validate()
+            .unwrap_err();
+        assert!(err.to_string().contains("asr.profile"), "{err}");
+        assert_eq!(
+            AsrProfile::Quality.preset(0).threads,
+            1,
+            "at least one thread"
+        );
+    }
+
+    #[test]
+    fn asr_start_lang_is_validated() {
+        let cfg = Config::from_toml_str("[asr]\nstart_lang = \"en\"\n").unwrap();
+        cfg.validate().unwrap();
+        let cfg = Config::from_toml_str("[asr]\nstart_lang = \"fa,en\"\n").unwrap();
+        let err = cfg.validate().unwrap_err();
+        assert!(err.to_string().contains("asr.start_lang"), "{err}");
+    }
+
+    #[test]
+    fn saved_preferences_do_not_pin_preset_values() {
+        // A preference save must not freeze the preset into explicit keys.
+        let text = toml::to_string_pretty(&Config::default()).unwrap();
+        assert!(!text.contains("beam"), "{text}");
+        let back = Config::from_toml_str(&text).unwrap();
+        assert_eq!(back, Config::default());
     }
 
     #[test]

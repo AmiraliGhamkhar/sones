@@ -233,9 +233,14 @@ fn build_core_full(
     config.processing.enabled = false;
     config.injection.mode = mode.into();
     tweak(&mut config);
+    // A per-process counter keeps parallel tests apart: the wall clock
+    // alone can repeat on Windows, letting two tests share (and clear) one
+    // recovery directory.
+    static NEXT_DIR: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let dir = std::env::temp_dir().join(format!(
-        "sones-app-integration-{}-{}",
+        "sones-app-integration-{}-{}-{}",
         std::process::id(),
+        NEXT_DIR.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
         std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap()
