@@ -7,7 +7,7 @@
 //! Ported scope note: the reference also runs the mixed-script-welding
 //! invariant over `data/keyterms/*.yaml`, which is cloud-STT hint data and is
 //! deliberately NOT part of this Rust port. The invariant here runs over the
-//! phrases the ported rule data actually contains (all 835 rule sources)
+//! phrases the ported rule data actually contains (every shipped rule source)
 //! instead.
 
 use std::collections::{HashMap, HashSet};

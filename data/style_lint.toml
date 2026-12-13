@@ -1,0 +1,39 @@
+# Rule-table style lint configuration (Phase 5). Read by tests/style_lint.rs,
+# which runs in CI (`cargo test`) over data/corrections.toml and
+# data/asr_corrections.toml. Policy: docs/medical-style-guide.md.
+
+# Title-case words ("Aspirin", "Elbow") are violations unless listed here:
+# eponyms, brand names and approved mixed-case abbreviations.
+capitalized_words = [
+  # eponyms
+  "Achilles", "Doppler", "Foley", "Hashimoto", "Jackson", "Trendelenburg",
+  "Braden", "Morse", "Glasgow",
+  # brands (trademark capitalization)
+  "Betadine", "Depo", "Medrol", "Monocryl", "Vicryl", "Lasix", "Plavix",
+  # approved mixed-case abbreviations and element symbols
+  "Ab", "Ax", "Ca", "Chol", "Cr", "Fx", "Hb", "Hct", "Mg", "Na",
+]
+
+# Whole targets that are proper names of instruments (every word capitalized).
+capitalized_phrases = ["Morse Fall Scale", "Glasgow Coma Scale"]
+
+# ISMP error-prone forms (and style-guide rejects) never allowed as the target
+# of an applied rule. A rule may only carry one if it is `unsafe` or
+# `dangerous = true` (never applied). Matched as whole whitespace tokens.
+banned_tokens = [
+  "U", "IU", "QD", "qd", "QOD", "qod", "q.d.", "q.o.d.", "qhs", "HS", "hs",
+  "TIW", "SSI", "SQ", "cc", "µg", "μg", "D/C", "DC",
+  "BD", "TDS", "EKG",
+  # drug-name abbreviations
+  "MS", "MSO4", "MgSO4", "DZP", "Pen", "HCT", "HCTZ", "PTU", "CPZ", "AZT",
+]
+
+# Owner exceptions to the ISMP list, kept deliberately (documented in the
+# style guide). ISMP prefers "subcut"; the owner listed SC in the nursing set.
+owner_exceptions = ["SC"]
+
+# Non-canonical unit spellings never allowed in a target (style guide §3).
+noncanonical_units = [
+  "ml", "ML", "mgs", "MG", "mg.", "mm Hg", "mmhg", "mg/dl", "mmol/l", "BPM",
+  "mEq/l", "g/dl", "percent",
+]

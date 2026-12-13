@@ -21,7 +21,10 @@
 //!    ([`fst`]) with clinical-safety guardrails: numeric spans ([`numbers`])
 //!    and negation phrases ([`negation`]) are never rewritten, `unsafe`
 //!    rules are never applied, `context_dependent` rules are opt-in.
-//! 5. [`cleanup`] typography — Persian `، ؛ ؟` after Persian letters,
+//! 5. [`formatter`] — written form only: number–unit spacing (`5 mg`),
+//!    closed percent (`98%`), UCUM unit case (`mL`, `mg/dL`, `mmHg`), fixed
+//!    symbols (`SpO2`, `HbA1c`). Fail-closed: never changes a digit.
+//! 6. [`cleanup`] typography — Persian `، ؛ ؟` after Persian letters,
 //!    Persian/Latin letter separation (ZWNJ-safe), punctuation spacing.
 //!    Never edits inside a numeric span or next to a digit.
 //!
@@ -40,6 +43,8 @@
 pub mod bidi;
 /// Disfluency removal and typography (Phase 4 cleanliness stage).
 pub mod cleanup;
+/// Scientific-format stage: unit spacing/case, fixed symbols (Phase 5).
+pub mod formatter;
 pub mod fst;
 pub mod negation;
 pub mod normalize;
@@ -94,7 +99,7 @@ pub struct PipelineOutcome {
 }
 
 /// Deterministic medical text pipeline: normalize → disfluencies → ASR
-/// corrections → terminology → typography.
+/// corrections → terminology → format → typography.
 pub struct Pipeline {
     options: NormalizeOptions,
     engine: terminology::TerminologyEngine,
@@ -127,7 +132,7 @@ fn asr_fix_engine(
 
 impl Pipeline {
     /// Builds the pipeline with the shipped rule set
-    /// (`data/corrections.toml`, 835 rules).
+    /// (`data/corrections.toml`, 854 rules).
     pub fn new(
         options: NormalizeOptions,
         enable_context_dependent: bool,
@@ -189,7 +194,11 @@ impl Pipeline {
         timings_ms.push(("terminology", started.elapsed().as_millis() as u64));
 
         let started = Instant::now();
-        let final_text = cleanup::typography(&terms);
+        let formatted = formatter::format_scientific(&terms);
+        timings_ms.push(("format", started.elapsed().as_millis() as u64));
+
+        let started = Instant::now();
+        let final_text = cleanup::typography(&formatted);
         timings_ms.push(("typography", started.elapsed().as_millis() as u64));
 
         let started = Instant::now();

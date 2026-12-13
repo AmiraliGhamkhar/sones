@@ -398,7 +398,9 @@ fn shipped_rule_census_has_no_non_normalized_parsed_entries() {
     )
     .unwrap();
     assert!(!rules.is_empty());
-    assert_eq!(rules.len(), 835);
+    // 835 ported rules, minus 3 removed garbage/duplicate sources, plus the
+    // 22-rule Phase 5 nursing domain set.
+    assert_eq!(rules.len(), 854);
     assert!(
         rules
             .iter()

@@ -116,7 +116,7 @@ whitespace/ZWNJ cleanup, configurable digit handling (`processing.digits` =
 numeric-expression protection (doses with routes, ranges, dates, times,
 blood pressure incl. Persian "روی" ratios, SpO2/percent, frequency codes and
 Persian time-unit durations), negation/fidelity protection, deterministic
-longest-match terminology rewriting over 835 categorized rules shipped as
+longest-match terminology rewriting over 854 categorized rules shipped as
 `data/corrections.toml`, and Persian-English BiDi handling with strict
 logical/display/injected separation. Clinical safety is binding: no
 diagnosis from measurements, no altered doses/units/negations, `unsafe`
@@ -191,7 +191,8 @@ workspace.
 | `src/dictation` | **Phase 4** session controller: explicit state machine, ASR worker thread, endpointing policies, bounded transcript, deterministic test fixtures |
 | `src/session` | legacy simple session (Phase 2; superseded by `src/dictation`) |
 | `src/processing` | **Phase 5** deterministic medical text pipeline: normalize → cleanup (fillers, repeats, ASR corrections) → terminology (longest-match, guarded) → typography + negation/numeric protection + BiDi views |
-| `data/corrections.toml` | 835 medical terminology rules (ported verbatim from the reference project) |
+| `data/corrections.toml` | 854 medical terminology rules (835 ported from the reference project, style-fixed per `docs/medical-style-guide.md`, plus a nursing set) |
+| `data/style_lint.toml` | Rule-table style lint configuration (`tests/style_lint.rs`, runs in CI) |
 | `src/windows` | Win32 entry glue (console control handler) |
 | `src/ui` | thread-safe floating UI contract and nonblocking snapshot/action mailbox; renderer remains to be integrated |
 | `src/license` | third-party license inventory (`sones --licenses`) |
@@ -263,13 +264,18 @@ separates logical / display / injected).
   (`q8h`, `BID`, …) and Persian time-unit durations (`8 ساعت`) are single
   protected spans; negation/fidelity phrases (`ندارد`, `نداشت`, `منفی است`,
   `رد می‌شود`, …) are hard boundaries. Rules can never rewrite inside them.
-* **Terminology** — 835 categorized rules (`data/corrections.toml`, ported
-  verbatim from the reference project) applied by longest-match with word
+* **Terminology** — 854 categorized rules (`data/corrections.toml`, ported
+  from the reference project and style-fixed in Phase 5) applied by longest-match with word
   boundaries (ZWNJ compounds are one word) and deterministic conflict
   resolution. `unsafe` rules **never** apply; `context_dependent` rules are
   opt-in (`processing.enable_context_dependent_terms`, default off).
   Digit-bearing rules require explicit `numeric_in_source` review and
   identical digit sequences on both sides.
+* **Formatter** (`src/processing/formatter.rs`) — after terminology, the
+  written form of units and fixed symbols only: `5mg` → `5 mg`,
+  `98 %` → `98%`, `ml` → `mL`, `mg/dl` → `mg/dL`, `mm Hg` → `mmHg`,
+  `spo2` → `SpO2`. Fail-closed: never changes a digit. Rule targets are
+  held to `docs/medical-style-guide.md` by a CI lint (`tests/style_lint.rs`).
 * **Cleanup** (`src/processing/cleanup.rs`) — before terminology,
   standalone fillers («اِم», «اوم», «ممم», utterance-initial «خب», "um",
   "uh") and adjacent exact word repeats are removed
