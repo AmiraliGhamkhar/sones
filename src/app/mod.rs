@@ -98,7 +98,8 @@ pub fn run_with(config: Config, mut ui: Box<dyn Ui>) -> Result<ExitSummary, Erro
             digits: config.processing.digit_style(),
         },
         config.processing.enable_context_dependent_terms,
-    )?;
+    )?
+    .with_remove_fillers(config.processing.remove_fillers);
 
     let shutdown = Shutdown::new();
     install_os_shutdown(shutdown.handle())?;

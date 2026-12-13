@@ -242,6 +242,10 @@ pub struct ProcessingConfig {
     /// Opt-in for `context_dependent` terminology rules (default: off;
     /// unsafe rules can never be enabled).
     pub enable_context_dependent_terms: bool,
+    /// Remove standalone hesitation fillers (اِم، اوم، um, uh, …) and
+    /// adjacent exact word repeats (default: on). Never touches a number,
+    /// dose, unit or negation, or a word next to one.
+    pub remove_fillers: bool,
 }
 
 impl ProcessingConfig {
@@ -384,6 +388,7 @@ impl Default for ProcessingConfig {
             enabled: true,
             digits: "ascii".into(),
             enable_context_dependent_terms: false,
+            remove_fillers: true,
         }
     }
 }
@@ -807,6 +812,13 @@ mod tests {
             1,
             "at least one thread"
         );
+    }
+
+    #[test]
+    fn remove_fillers_defaults_on_and_can_be_disabled() {
+        assert!(Config::default().processing.remove_fillers);
+        let cfg = Config::from_toml_str("[processing]\nremove_fillers = false\n").unwrap();
+        assert!(!cfg.processing.remove_fillers);
     }
 
     #[test]

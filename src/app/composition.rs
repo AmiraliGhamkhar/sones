@@ -95,7 +95,8 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
                 digits: config.processing.digit_style(),
             },
             config.processing.enable_context_dependent_terms,
-        )?;
+        )?
+        .with_remove_fillers(config.processing.remove_fillers);
         let spec = DictationSpec {
             engine_factory,
             queue_capacity_frames: (config.audio.queue_capacity_ms as usize)

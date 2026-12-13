@@ -12,10 +12,18 @@
 //! 1. [`normalize`] — Unicode NFKC, Arabic→Persian letterforms, digit glyph
 //!    policy ([`normalize::DigitStyle`]), ZWNJ/ZWJ cleanup, whitespace runs,
 //!    safe punctuation spacing.
-//! 2. [`terminology`] — categorized longest-match medical terminology rules
+//! 2. [`cleanup`] disfluencies — standalone fillers and adjacent exact word
+//!    repeats removed (`processing.remove_fillers`, default on), never in or
+//!    next to a protected numeric or negation span.
+//! 3. ASR corrections — stable misrecognitions restored to their Persian
+//!    spelling (`data/asr_corrections.toml`, same guards as terminology).
+//! 4. [`terminology`] — categorized longest-match medical terminology rules
 //!    ([`fst`]) with clinical-safety guardrails: numeric spans ([`numbers`])
 //!    and negation phrases ([`negation`]) are never rewritten, `unsafe`
 //!    rules are never applied, `context_dependent` rules are opt-in.
+//! 5. [`cleanup`] typography — Persian `، ؛ ؟` after Persian letters,
+//!    Persian/Latin letter separation (ZWNJ-safe), punctuation spacing.
+//!    Never edits inside a numeric span or next to a digit.
 //!
 //! [`bidi`] keeps logical, display and injected representations strictly
 //! separate ([`bidi::TranscriptView`]); logical order is the canonical form.
@@ -30,6 +38,8 @@
 //! * no LLMs, generative AI or semantic rewriting.
 
 pub mod bidi;
+/// Disfluency removal and typography (Phase 4 cleanliness stage).
+pub mod cleanup;
 pub mod fst;
 pub mod negation;
 pub mod normalize;
@@ -83,10 +93,36 @@ pub struct PipelineOutcome {
     pub timings_ms: Vec<(&'static str, u64)>,
 }
 
-/// Deterministic medical text pipeline: normalize → terminology.
+/// Deterministic medical text pipeline: normalize → disfluencies → ASR
+/// corrections → terminology → typography.
 pub struct Pipeline {
     options: NormalizeOptions,
     engine: terminology::TerminologyEngine,
+    asr_fixes: terminology::TerminologyEngine,
+    remove_fillers: bool,
+}
+
+/// The stable ASR-misrecognition corrections (`data/asr_corrections.toml`).
+pub const ASR_CORRECTIONS_TOML: &str = include_str!("../../data/asr_corrections.toml");
+
+/// Parses the ASR-correction table into raw rule dicts.
+pub fn asr_correction_tables() -> Result<Vec<toml::Table>, String> {
+    let doc: toml::Table =
+        toml::from_str(ASR_CORRECTIONS_TOML).map_err(|e| format!("asr_corrections.toml: {e}"))?;
+    let rules = doc
+        .get("rules")
+        .and_then(|v| v.as_array())
+        .ok_or("asr_corrections.toml: missing [[rules]]")?;
+    Ok(rules.iter().filter_map(|v| v.as_table().cloned()).collect())
+}
+
+fn asr_fix_engine(
+    options: NormalizeOptions,
+) -> Result<terminology::TerminologyEngine, PipelineError> {
+    let mut engine = terminology::TerminologyEngine::new(options, false);
+    let raw = asr_correction_tables().map_err(PipelineError::Table)?;
+    engine.load(&raw)?;
+    Ok(engine)
 }
 
 impl Pipeline {
@@ -99,7 +135,19 @@ impl Pipeline {
         let mut engine = terminology::TerminologyEngine::new(options, enable_context_dependent);
         let raw = terminology::builtin_rule_tables().map_err(PipelineError::Table)?;
         engine.load(&raw)?;
-        Ok(Self { options, engine })
+        Ok(Self {
+            options,
+            engine,
+            asr_fixes: asr_fix_engine(options)?,
+            remove_fillers: true,
+        })
+    }
+
+    /// Sets `processing.remove_fillers` (default `true`): standalone fillers
+    /// and adjacent exact word repeats are removed before terminology.
+    pub fn with_remove_fillers(mut self, remove_fillers: bool) -> Self {
+        self.remove_fillers = remove_fillers;
+        self
     }
 
     /// Builds the pipeline with an explicit rule table (tests).
@@ -110,7 +158,12 @@ impl Pipeline {
     ) -> Result<Self, PipelineError> {
         let mut engine = terminology::TerminologyEngine::new(options, enable_context_dependent);
         engine.load(raw_rules)?;
-        Ok(Self { options, engine })
+        Ok(Self {
+            options,
+            engine,
+            asr_fixes: asr_fix_engine(options)?,
+            remove_fillers: true,
+        })
     }
 
     /// Runs the pipeline. Deterministic: same input and configuration always
@@ -123,8 +176,21 @@ impl Pipeline {
         timings_ms.push(("normalize", started.elapsed().as_millis() as u64));
 
         let started = Instant::now();
-        let final_text = self.engine.apply(&normalized, &[]);
+        let cleaned = if self.remove_fillers {
+            cleanup::remove_disfluencies(&normalized)
+        } else {
+            normalized.clone()
+        };
+        let corrected = self.asr_fixes.apply(&cleaned, &[]);
+        timings_ms.push(("cleanup", started.elapsed().as_millis() as u64));
+
+        let started = Instant::now();
+        let terms = self.engine.apply(&corrected, &[]);
         timings_ms.push(("terminology", started.elapsed().as_millis() as u64));
+
+        let started = Instant::now();
+        let final_text = cleanup::typography(&terms);
+        timings_ms.push(("typography", started.elapsed().as_millis() as u64));
 
         let started = Instant::now();
         let view = bidi::build_transcript_view(&final_text);
@@ -141,6 +207,11 @@ impl Pipeline {
     /// The terminology engine (rule counts, targeted rewriting).
     pub fn engine(&self) -> &terminology::TerminologyEngine {
         &self.engine
+    }
+
+    /// Whether filler/repeat removal is on.
+    pub fn remove_fillers(&self) -> bool {
+        self.remove_fillers
     }
 }
 

@@ -190,7 +190,7 @@ workspace.
 | `src/asr` | TinyASR integration: model assets + validation, one `AsrModels` per process, streaming session per dictation, transcript assembly |
 | `src/dictation` | **Phase 4** session controller: explicit state machine, ASR worker thread, endpointing policies, bounded transcript, deterministic test fixtures |
 | `src/session` | legacy simple session (Phase 2; superseded by `src/dictation`) |
-| `src/processing` | **Phase 5** deterministic medical text pipeline: normalize → terminology (longest-match, guarded) + negation/numeric protection + BiDi views |
+| `src/processing` | **Phase 5** deterministic medical text pipeline: normalize → cleanup (fillers, repeats, ASR corrections) → terminology (longest-match, guarded) → typography + negation/numeric protection + BiDi views |
 | `data/corrections.toml` | 835 medical terminology rules (ported verbatim from the reference project) |
 | `src/windows` | Win32 entry glue (console control handler) |
 | `src/ui` | thread-safe floating UI contract and nonblocking snapshot/action mailbox; renderer remains to be integrated |
@@ -270,6 +270,15 @@ separates logical / display / injected).
   opt-in (`processing.enable_context_dependent_terms`, default off).
   Digit-bearing rules require explicit `numeric_in_source` review and
   identical digit sequences on both sides.
+* **Cleanup** (`src/processing/cleanup.rs`) — before terminology,
+  standalone fillers («اِم», «اوم», «ممم», utterance-initial «خب», "um",
+  "uh") and adjacent exact word repeats are removed
+  (`processing.remove_fillers`, default on), never in or next to a number,
+  dose, unit or negation; stable ASR misrecognitions are restored from
+  `data/asr_corrections.toml`. After terminology, a typography pass writes
+  `، ؛ ؟` after Persian text and fixes Persian/Latin and punctuation spacing
+  (ZWNJ-safe, never next to a digit). Evidence and numbers:
+  `docs/benchmark-asr-misrecognitions.md`.
 * **BiDi** — `to_injected` adds at most one leading RLM/LRM (never RLE/PDF
   embeddings); `to_display` is a simplified deterministic visual-order
   renderer for UBA-naive surfaces (documented; logical order is canonical).
