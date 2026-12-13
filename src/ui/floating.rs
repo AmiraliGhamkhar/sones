@@ -56,6 +56,9 @@ pub struct UiSnapshot {
     pub provisional_text: String,
     /// Recoverable or fatal error rendered in Persian.
     pub error_fa: Option<String>,
+    /// Live sentences held because no valid text field has focus
+    /// (`injection.target = "follow_focus"`); shown in the overlay.
+    pub pending_segments: usize,
     /// Whether a transcript inspection/details panel is open.
     pub inspect_text: bool,
     /// Whether the explicit pending-recovery review panel is open.
@@ -76,6 +79,7 @@ impl Default for UiSnapshot {
             finalized_text: String::new(),
             provisional_text: String::new(),
             error_fa: None,
+            pending_segments: 0,
             inspect_text: false,
             inspect_recovery: false,
             recovery_text: String::new(),
@@ -206,6 +210,13 @@ pub fn state_label_fa(state: DictationState) -> &'static str {
     }
 }
 
+/// Persian overlay notice for sentences waiting for a text field.
+pub fn pending_message_fa(count: usize) -> String {
+    format!(
+        "{count} جمله منتظر یک فیلد متنی است؛ روی فیلد مقصد کلیک کنید (فیلد رمز پذیرفته نمی‌شود)."
+    )
+}
+
 /// Convert known lower-level failures to short, recoverable Persian copy.
 /// Unknown details are intentionally not exposed verbatim in the overlay.
 pub fn error_message_fa(detail: &str) -> &'static str {
@@ -249,6 +260,13 @@ mod tests {
         assert_eq!(mailbox.post(UiAction::Stop), PostResult::Busy);
         assert_eq!(receiver.try_recv(), Ok(UiAction::Start));
         assert_eq!(mailbox.post(UiAction::Stop), PostResult::Queued);
+    }
+
+    #[test]
+    fn pending_notice_names_the_count() {
+        let text = pending_message_fa(2);
+        assert!(text.starts_with('2'), "{text}");
+        assert!(text.contains("فیلد"), "{text}");
     }
 
     #[test]

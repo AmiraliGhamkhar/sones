@@ -26,10 +26,15 @@ device.
    move it (the position is remembered).
 3. Click into the document where the text should go, press
    `Ctrl+Alt+Space` (or the overlay's «شروع»), speak, then press it again.
-   Each finished sentence is typed into that same field while you are
-   still speaking; Stop types only the last, still-open sentence.
-4. If the field closed or focus moved, nothing is typed anywhere else: the
-   text is kept under «متن‌های بازیابی», where it can be copied or cleared.
+   Each finished sentence is typed into the text field that has focus
+   while you are still speaking — click another field mid-dictation and
+   the next sentence goes there; Stop types only the last, still-open
+   sentence.
+4. Password fields, Sones' own overlay and non-text controls never receive
+   text: a sentence that has no valid field waits in the overlay («… جمله
+   منتظر یک فیلد متنی است») and is typed as soon as you click a text field.
+   Whatever still waits at Stop, or could not be typed, is kept under
+   «متن‌های بازیابی», where it can be copied or cleared.
 
 Settings live in `%APPDATA%\Sones\config.toml` (see `config/default.toml`;
 `ui.hotkey`, microphone, overlay position, high contrast).
@@ -47,11 +52,30 @@ Settings live in `%APPDATA%\Sones\config.toml` (see `config/default.toml`;
   Segments are joined with one space (none before punctuation, no stray
   ZWNJ at the edges) and a sentence without terminal punctuation gets a
   closing `.`; numbers and other protected numeric spans are never changed.
-  Once a delivery fails (focus moved, control closed), every later segment
-  of that dictation goes to the recovery list instead of being typed. Stop
-  flushes only the remaining committed text; repeated Stop types nothing.
+  Stop flushes only the remaining committed text; repeated Stop types
+  nothing.
 - `mode = "on_stop"`: the previous behavior. Everything is processed and
-  typed once, at Stop.
+  typed once, at Stop, into the field focused at Start.
+
+### Where live text goes (`injection.target`)
+
+- `target = "follow_focus"` (default): before each live sentence Sones
+  resolves the control that has focus *now* and accepts it only if it is a
+  writable text control (`Edit`/RichEdit or a configured extra class; not
+  read-only or disabled), not one of Sones' own windows, and never a
+  password field (`ES_PASSWORD` style or a non-zero `EM_GETPASSWORDCHAR`).
+  The injector still revalidates that target immediately before
+  `SendInput`. If no valid field has focus, the sentence is held in a
+  pending queue shown in the overlay; held sentences are typed, in order
+  and before any newer one, as soon as the same valid field is seen on two
+  consecutive focus checks (≈250 ms apart) or the next sentence arrives.
+  The first text typed into a field that has not received text this
+  dictation has no leading space. Anything still pending at Stop goes to
+  the recovery list. A mechanism failure (SendInput/clipboard) still stops
+  live typing for the rest of the dictation; a focus refusal does not.
+- `target = "locked"`: the previous rule. Only the field focused at Start
+  receives text; once a delivery fails (focus moved, control closed), every
+  later segment of that dictation goes to the recovery list.
 
 ## Status
 

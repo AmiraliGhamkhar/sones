@@ -23,6 +23,10 @@ struct FakeInjection {
     sent: Arc<Mutex<Vec<Vec<UnicodeEvent>>>>,
     /// Number of upcoming `send_unicode` calls that fail outright.
     fail_sends: Arc<Mutex<usize>>,
+    /// Every delivered batch with the control that had focus, as text.
+    sent_to: Arc<Mutex<Vec<(WindowId, String)>>>,
+    /// Focus the "user" moves to right after the next successful send.
+    after_send: Arc<Mutex<Option<CurrentFocus>>>,
 }
 
 impl InjectionPlatform for FakeInjection {
@@ -58,7 +62,20 @@ impl InjectionPlatform for FakeInjection {
             }
         }
         self.sent.lock().unwrap().push(events.to_vec());
-        Ok(events.iter().filter(|event| !event.key_up).count())
+        let units: Vec<u16> = events
+            .iter()
+            .filter(|event| !event.key_up)
+            .map(|event| event.unit)
+            .collect();
+        let focus = self.current.lock().unwrap().focus;
+        self.sent_to
+            .lock()
+            .unwrap()
+            .push((focus, String::from_utf16(&units).unwrap()));
+        if let Some(next) = self.after_send.lock().unwrap().take() {
+            *self.current.lock().unwrap() = next;
+        }
+        Ok(units.len())
     }
 
     fn clipboard_snapshot(&mut self) -> Result<ClipboardSnapshot, RefuseReason> {
@@ -179,6 +196,35 @@ fn build_core_cfg(
     script: sones::dictation::EngineFactory,
     tweak: impl FnOnce(&mut Config),
 ) -> LiveFixture {
+    let (core, handles) = build_core_full(focus, failures, mode, script, tweak);
+    (
+        core,
+        handles.sent,
+        handles.focus,
+        handles.dir,
+        handles.fail_sends,
+    )
+}
+
+/// Observation and steering handles of a core built by [`build_core_full`].
+struct Handles {
+    sent: SentLog,
+    focus: Arc<Mutex<CurrentFocus>>,
+    dir: std::path::PathBuf,
+    fail_sends: Arc<Mutex<usize>>,
+    sent_to: Arc<Mutex<Vec<(WindowId, String)>>>,
+    after_send: Arc<Mutex<Option<CurrentFocus>>>,
+}
+
+fn build_core_full(
+    focus: CurrentFocus,
+    failures: MockFailures,
+    mode: &str,
+    script: sones::dictation::EngineFactory,
+    tweak: impl FnOnce(&mut Config),
+) -> (ApplicationCore<MockHost, FakeInjection>, Handles) {
+    let sent_to = Arc::new(Mutex::new(Vec::new()));
+    let after_send = Arc::new(Mutex::new(None));
     let sent = Arc::new(Mutex::new(Vec::new()));
     let fail_sends = Arc::new(Mutex::new(0));
     let shared_focus = Arc::new(Mutex::new(focus));
@@ -204,11 +250,23 @@ fn build_core_cfg(
             current: Arc::clone(&shared_focus),
             sent: Arc::clone(&sent),
             fail_sends: Arc::clone(&fail_sends),
+            sent_to: Arc::clone(&sent_to),
+            after_send: Arc::clone(&after_send),
         },
         RecoveryStore::in_dir(&dir),
     )
     .unwrap();
-    (core, sent, shared_focus, dir, fail_sends)
+    (
+        core,
+        Handles {
+            sent,
+            focus: shared_focus,
+            dir,
+            fail_sends,
+            sent_to,
+            after_send,
+        },
+    )
 }
 
 /// Everything the fake platform "typed", decoded from its SendInput log.
@@ -448,17 +506,18 @@ fn live_mode_failure_is_sticky_for_the_rest_of_the_episode() {
 }
 
 #[test]
-fn live_mode_focus_change_parks_later_segments_and_never_types_elsewhere() {
+fn locked_target_focus_change_parks_later_segments_and_never_types_elsewhere() {
     let focus = make_current(10, 11, "Edit", true, true, 0);
-    let (mut app, sent, shared_focus, dir, _fail) = build_core(
+    let (mut app, sent, shared_focus, dir, _fail) = build_core_cfg(
         focus.clone(),
         MockFailures::default(),
         "live",
         sentences_script(),
+        |config| config.injection.target = "locked".into(),
     );
     app.start().unwrap();
     pump_until(&mut app, |_| typed(&sent) == "First sentence. second one.");
-    // Focus moves to another control: the Stop flush must not follow it,
+    // Locked target: focus moves to another control: the Stop flush must not follow it,
     // and must stay parked even if focus comes back (sticky).
     *shared_focus.lock().unwrap() = make_current(20, 21, "Edit", true, true, 0);
     app.stop().unwrap();
@@ -558,4 +617,195 @@ fn live_mode_runs_each_segment_through_the_pipeline() {
     assert!(rest.contains("37"), "{rest}");
     assert!(rest.ends_with('.'), "{rest}");
     let _ = std::fs::remove_dir_all(dir);
+}
+
+// ---------------------------------------------------------------------------
+// injection.target = "follow_focus" (default in live mode)
+// ---------------------------------------------------------------------------
+
+/// `ES_PASSWORD` style bit.
+const ES_PASSWORD: i32 = 0x0020;
+
+/// One sentence committed while dictating, one more at Stop.
+fn two_sentence_script() -> sones::dictation::EngineFactory {
+    ScriptedEngine::builder()
+        .on_frames(
+            1600,
+            vec![AsrEvent::Committed(vec![
+                word("First", 0.0, 0.3),
+                word("sentence.", 0.3, 0.6),
+            ])],
+        )
+        .finish_with(vec![AsrEvent::Committed(vec![
+            word("Second", 0.7, 0.9),
+            word("one.", 0.9, 1.1),
+        ])])
+        .build_factory(&["en"])
+}
+
+fn follow_core(
+    focus: CurrentFocus,
+    target: &str,
+) -> (ApplicationCore<MockHost, FakeInjection>, Handles) {
+    let target = target.to_string();
+    build_core_full(
+        focus,
+        MockFailures::default(),
+        "live",
+        two_sentence_script(),
+        move |config| config.injection.target = target,
+    )
+}
+
+fn sent_to(handles: &Handles) -> Vec<(WindowId, String)> {
+    handles.sent_to.lock().unwrap().clone()
+}
+
+#[test]
+fn follow_focus_is_the_default_target() {
+    assert_eq!(Config::default().injection.target, "follow_focus");
+}
+
+#[test]
+fn follow_focus_sends_the_next_sentence_to_the_newly_focused_field() {
+    let first = make_current(10, 11, "Edit", true, true, 0);
+    let (mut app, h) = follow_core(first, "follow_focus");
+    // The user clicks a second text field right after the first sentence.
+    *h.after_send.lock().unwrap() = Some(make_current(10, 12, "Edit", true, true, 0));
+    app.start().unwrap();
+    pump_until(&mut app, |_| !sent_to(&h).is_empty());
+    app.stop().unwrap();
+    // No leading separator in the new (empty) field.
+    assert_eq!(
+        sent_to(&h),
+        vec![
+            (11, "First sentence.".to_string()),
+            (12, "Second one.".to_string()),
+        ]
+    );
+    assert!(app.review_recovery().unwrap().is_empty());
+    let _ = std::fs::remove_dir_all(&h.dir);
+}
+
+#[test]
+fn follow_focus_never_types_into_a_password_field() {
+    let first = make_current(10, 11, "Edit", true, true, 0);
+    for password in [
+        // ES_PASSWORD style bit.
+        make_current(10, 13, "Edit", true, true, ES_PASSWORD),
+        // Platform password signal (EM_GETPASSWORDCHAR) without the bit.
+        make_current(10, 13, "Edit", true, true, 0).with_password(true),
+    ] {
+        let (mut app, h) = follow_core(first.clone(), "follow_focus");
+        *h.after_send.lock().unwrap() = Some(password);
+        app.start().unwrap();
+        pump_until(&mut app, |_| !sent_to(&h).is_empty());
+        app.stop().unwrap();
+        assert_eq!(sent_to(&h), vec![(11, "First sentence.".to_string())]);
+        // Still pending at Stop: parked for explicit recovery.
+        assert_eq!(
+            app.review_recovery().unwrap(),
+            vec!["Second one.".to_string()]
+        );
+        let _ = std::fs::remove_dir_all(&h.dir);
+    }
+}
+
+#[test]
+fn follow_focus_never_types_into_the_sones_overlay() {
+    let first = make_current(10, 11, "Edit", true, true, 0);
+    for own in [
+        make_current(30, 31, "Edit", true, true, 0).with_own_window(true),
+        make_current(30, 30, "sones_overlay", true, true, 0),
+    ] {
+        let (mut app, h) = follow_core(first.clone(), "follow_focus");
+        *h.after_send.lock().unwrap() = Some(own);
+        app.start().unwrap();
+        pump_until(&mut app, |_| !sent_to(&h).is_empty());
+        app.stop().unwrap();
+        assert_eq!(sent_to(&h), vec![(11, "First sentence.".to_string())]);
+        assert_eq!(
+            app.review_recovery().unwrap(),
+            vec!["Second one.".to_string()]
+        );
+        let _ = std::fs::remove_dir_all(&h.dir);
+    }
+}
+
+#[test]
+fn follow_focus_holds_sentences_in_the_overlay_and_flushes_them_to_recovery_at_stop() {
+    // Focus is on a non-text control for the whole episode.
+    let button = make_current(10, 14, "Button", true, true, 0);
+    let (mut app, h) = follow_core(button, "follow_focus");
+    app.start().unwrap();
+    pump_until(&mut app, |app| app.ui_snapshot().pending_segments == 1);
+    assert!(sent_to(&h).is_empty());
+    assert!(
+        app.review_recovery().unwrap().is_empty(),
+        "held, not parked yet"
+    );
+    let outcome = app.stop().unwrap();
+    assert!(sent_to(&h).is_empty(), "nothing may be typed");
+    assert_eq!(app.ui_snapshot().pending_segments, 0);
+    // Both sentences, in order, in one recovery entry.
+    assert_eq!(
+        app.review_recovery().unwrap(),
+        vec!["First sentence. Second one.".to_string()]
+    );
+    assert_eq!(outcome.finalized_text, "First sentence. Second one.");
+    assert!(app.stop().unwrap().finalized_text == outcome.finalized_text);
+    assert!(sent_to(&h).is_empty(), "repeated Stop types nothing");
+    let _ = std::fs::remove_dir_all(&h.dir);
+}
+
+#[test]
+fn follow_focus_delivers_held_sentences_once_a_text_field_is_focused() {
+    let password = make_current(10, 13, "Edit", true, true, ES_PASSWORD);
+    let (mut app, h) = follow_core(password, "follow_focus");
+    app.start().unwrap();
+    pump_until(&mut app, |app| app.ui_snapshot().pending_segments == 1);
+    // The user clicks a normal text field; no new sentence is needed.
+    *h.focus.lock().unwrap() = make_current(10, 11, "Edit", true, true, 0);
+    pump_until(&mut app, |_| !sent_to(&h).is_empty());
+    assert_eq!(app.ui_snapshot().pending_segments, 0);
+    app.stop().unwrap();
+    assert_eq!(
+        sent_to(&h),
+        vec![
+            (11, "First sentence.".to_string()),
+            (11, " Second one.".to_string()),
+        ]
+    );
+    assert!(app.review_recovery().unwrap().is_empty());
+    let _ = std::fs::remove_dir_all(&h.dir);
+}
+
+#[test]
+fn locked_target_is_unchanged_by_a_focus_move() {
+    let first = make_current(10, 11, "Edit", true, true, 0);
+    let (mut app, h) = follow_core(first, "locked");
+    *h.after_send.lock().unwrap() = Some(make_current(10, 12, "Edit", true, true, 0));
+    app.start().unwrap();
+    pump_until(&mut app, |_| !sent_to(&h).is_empty());
+    app.stop().unwrap();
+    assert_eq!(sent_to(&h), vec![(11, "First sentence.".to_string())]);
+    let recovered = app.review_recovery().unwrap();
+    assert_eq!(recovered.len(), 1, "{recovered:?}");
+    assert_eq!(recovered[0].trim(), "Second one.");
+    let _ = std::fs::remove_dir_all(&h.dir);
+}
+
+#[test]
+fn follow_focus_password_field_at_start_is_never_typed_into() {
+    let password = make_current(10, 13, "Edit", true, true, ES_PASSWORD);
+    let (mut app, h) = follow_core(password, "follow_focus");
+    app.start().unwrap();
+    pump_until(&mut app, |app| app.ui_snapshot().pending_segments == 1);
+    app.stop().unwrap();
+    assert!(sent_to(&h).is_empty());
+    assert_eq!(
+        app.review_recovery().unwrap(),
+        vec!["First sentence. Second one.".to_string()]
+    );
+    let _ = std::fs::remove_dir_all(&h.dir);
 }

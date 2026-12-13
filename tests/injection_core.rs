@@ -481,7 +481,7 @@ fn supported_and_unsupported_classes() {
 
 #[test]
 fn read_only_and_disabled_controls_are_refused() {
-    let readonly = make_current(1, 2, "Edit", true, true, 0x0080);
+    let readonly = make_current(1, 2, "Edit", true, true, 0x0800);
     assert_eq!(
         classify_target(&readonly, &[]),
         Err(RefuseReason::ReadOnlyControl)
@@ -495,6 +495,49 @@ fn read_only_and_disabled_controls_are_refused() {
     assert_eq!(
         classify_target(&disabled2, &[]),
         Err(RefuseReason::ControlDisabled)
+    );
+}
+
+#[test]
+fn auto_scrolling_edits_are_writable_and_read_only_uses_the_real_bit() {
+    // ES_AUTOHSCROLL (0x0080) is an ordinary single-line edit, not read-only.
+    let autoscroll = make_current(1, 2, "Edit", true, true, 0x0080);
+    assert!(classify_target(&autoscroll, &[]).is_ok());
+    assert_eq!(sones::injection::focus::ES_READONLY, 0x0800);
+}
+
+#[test]
+fn password_fields_are_refused_by_style_bit_or_platform_signal() {
+    let bit = make_current(
+        1,
+        2,
+        "Edit",
+        true,
+        true,
+        sones::injection::focus::ES_PASSWORD,
+    );
+    assert_eq!(classify_target(&bit, &[]), Err(RefuseReason::PasswordField));
+    let signal = make_current(1, 2, "RichEdit50W", true, true, 0).with_password(true);
+    assert_eq!(
+        classify_target(&signal, &[]),
+        Err(RefuseReason::PasswordField)
+    );
+    // Fail-closed for allowed extra classes too.
+    let extra = make_current(1, 2, "MyCustomEdit", true, true, 0).with_password(true);
+    assert_eq!(
+        classify_target(&extra, &["MyCustomEdit".into()]),
+        Err(RefuseReason::PasswordField)
+    );
+}
+
+#[test]
+fn sones_own_windows_are_refused() {
+    let own = make_current(1, 2, "Edit", true, true, 0).with_own_window(true);
+    assert_eq!(classify_target(&own, &[]), Err(RefuseReason::OwnWindow));
+    let overlay = make_current(1, 1, "sones_overlay", true, true, 0);
+    assert_eq!(
+        classify_target(&overlay, &["sones_overlay".into()]),
+        Err(RefuseReason::OwnWindow)
     );
 }
 
@@ -531,7 +574,7 @@ fn capture_rejects_focus_moving_between_capture_and_verification() {
 fn target_becoming_read_only_is_refused_at_commit() {
     let captured = edit_current(1, 2);
     let target = target_of(&captured);
-    let now = make_current(1, 2, "Edit", true, true, 0x0080);
+    let now = make_current(1, 2, "Edit", true, true, 0x0800);
     let mock = MockPlatform::new(Ok(now));
     let mut inj = injector(mock, default_config());
     let report = inj.commit(&target, "text");
@@ -1046,7 +1089,7 @@ fn acceptance_no_silent_insertion_or_discard() {
             "foreground changed",
         ),
         (
-            MockPlatform::new(Ok(make_current(1, 2, "Edit", true, true, 0x80))),
+            MockPlatform::new(Ok(make_current(1, 2, "Edit", true, true, 0x0800))),
             make_target(1, 2, 42, "Edit", 0),
             "read-only",
         ),

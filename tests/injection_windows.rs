@@ -739,10 +739,108 @@ fn win32_focus_capture_records_class_and_style() {
     let current = focus::query_current().expect("query");
     assert!(current.focus_alive);
     assert!(current.focus_enabled);
-    assert_eq!(current.focus_style & 0x0080, 0, "not read-only");
+    assert_eq!(current.focus_style & 0x0800, 0, "not read-only");
     let mut name = [0u16; 64];
     let n = unsafe { GetClassNameW(focus::id_hwnd(target.focus), &mut name) };
     assert!(n > 0);
     let style = unsafe { GetWindowLongW(focus::id_hwnd(target.focus), GWL_STYLE) };
     assert_eq!(style, current.focus_style);
+}
+
+// ---------------------------------------------------------------------------
+// follow_focus resolution (Phase 2): the newly focused field is a valid
+// target; a password field never is.
+// ---------------------------------------------------------------------------
+
+fn read_text(hwnd: HWND) -> String {
+    let mut buf = [0u16; 256];
+    let n = unsafe {
+        SendMessageW(
+            hwnd,
+            windows::Win32::UI::WindowsAndMessaging::WM_GETTEXT,
+            Some(WPARAM(buf.len())),
+            Some(LPARAM(buf.as_mut_ptr() as isize)),
+        )
+    }
+    .0 as usize;
+    String::from_utf16_lossy(&buf[..n.min(buf.len())])
+}
+
+#[test]
+fn follow_focus_resolves_and_types_into_the_newly_focused_field() {
+    let _guard = test_guard();
+    let Some(harness) = skip_or_harness("follow-focus") else {
+        return;
+    };
+    harness.set_edit_text("");
+    let _ = unsafe { SetWindowTextW(harness.other, pcwstr(&wide(""))) };
+    let mut injector = auto_injector();
+    let first = injector.capture_target().expect("first field");
+    assert!(injector.commit(&first, "First.").fully_delivered());
+    pump(150);
+    // The user clicks the second field mid-dictation.
+    unsafe {
+        let _ = SetFocus(Some(harness.other));
+    }
+    pump(120);
+    let second = injector.capture_target().expect("second field resolves");
+    assert_eq!(second.focus, focus::hwnd_id(harness.other));
+    let report = injector.commit(&second, "Second.");
+    pump(150);
+    assert!(report.fully_delivered(), "{report:?}");
+    assert_eq!(harness.edit_text(), "First.");
+    assert_eq!(read_text(harness.other), "Second.");
+    assert!(injector.recovery().is_empty());
+}
+
+#[test]
+fn password_field_is_never_a_target() {
+    let _guard = test_guard();
+    let Some(harness) = skip_or_harness("password") else {
+        return;
+    };
+    let edit_class = wide("EDIT");
+    let password = unsafe {
+        CreateWindowExW(
+            WS_EX_CLIENTEDGE,
+            pcwstr(&edit_class),
+            pcwstr(&wide("")),
+            // ES_PASSWORD | ES_AUTOHSCROLL
+            WINDOW_STYLE(WS_CHILD.0 | WS_VISIBLE.0 | WS_TABSTOP.0 | 0x0020 | 0x0080),
+            10,
+            250,
+            200,
+            24,
+            Some(harness.main),
+            Some(HMENU(core::ptr::without_provenance_mut(4))),
+            Some(harness.instance),
+            None,
+        )
+    }
+    .expect("password edit");
+    let mut injector = auto_injector();
+    let before = injector.capture_target().expect("normal field");
+    unsafe {
+        let _ = SetFocus(Some(password));
+    }
+    pump(120);
+    let now = focus::query_current().expect("query");
+    assert_eq!(now.focus, focus::hwnd_id(password));
+    assert!(
+        now.focus_password || now.focus_style & focus::ES_PASSWORD != 0,
+        "password edit must be detected: {now:?}"
+    );
+    assert_eq!(
+        injector
+            .capture_target()
+            .expect_err("password must be refused"),
+        RefuseReason::PasswordField
+    );
+    // A target captured earlier is refused too (focus moved), so nothing
+    // can reach the password field through a stale target either.
+    let report = injector.commit(&before, "secret must not appear");
+    pump(150);
+    assert!(report.failure.is_some());
+    assert_eq!(read_text(password), "");
+    assert_eq!(harness.edit_text(), "");
 }

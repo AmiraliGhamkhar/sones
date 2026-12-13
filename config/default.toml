@@ -101,6 +101,20 @@ enable_context_dependent_terms = false
 #               Stop types only the last, still-open sentence.
 #   "on_stop" - everything is typed once, at Stop (previous behavior).
 mode = "live"
+# Where live sentences are typed (live mode only; on_stop always uses the
+# field that had focus at Start):
+#   "follow_focus" - each finished sentence goes to the text field that has
+#                    focus when it is ready, so clicking another field
+#                    mid-dictation sends the next sentence there. Password
+#                    fields, read-only/disabled controls, non-text controls
+#                    and Sones' own overlay are never typed into: the
+#                    sentence waits in a pending queue (shown in the
+#                    overlay) and is delivered, in order, once a valid text
+#                    field has focus. Anything still pending at Stop goes
+#                    to the recovery buffer.
+#   "locked"       - only the field focused at Start; after a focus change
+#                    every later sentence goes to recovery.
+target = "follow_focus"
 # Text injection strategy for committed transcripts (Phase 6):
 #   "auto"       - Unicode SendInput first, controlled clipboard fallback
 #   "sendinput"  - Unicode SendInput only (failures go to the recovery buffer)
