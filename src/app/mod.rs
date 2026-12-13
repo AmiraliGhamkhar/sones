@@ -11,6 +11,8 @@ pub mod composition;
 /// Interactive Windows desktop application (overlay + hotkey + live core).
 #[cfg(all(windows, feature = "cpal"))]
 pub mod desktop;
+/// Live (sentence-by-sentence, append-only) delivery bookkeeping.
+pub mod live;
 pub mod shutdown;
 /// Single-instance process guard.
 pub mod single_instance;
