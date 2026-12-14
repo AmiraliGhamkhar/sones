@@ -228,3 +228,31 @@ jobs:
           name: sones-windows-x64
           path: sones-windows-x64
           retention-days: 14
+
+      # Installer validation on every push/PR: stage the release-shaped
+      # package, build the Inno Setup installer and run a silent
+      # install / run / uninstall smoke test.
+      - name: Build installer (validation)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          ./packaging/stage_package.ps1 -OutDir installer-stage -Tag "v$version" -Repository "${{ github.repository }}"
+          ./packaging/build_installer.ps1 -StageDir installer-stage -Version $version -OutputDir dist
+          "### Installer" | Out-File -Append $env:GITHUB_STEP_SUMMARY
+          Get-ChildItem dist\*.exe | ForEach-Object { "$($_.Name): $($_.Length) bytes, sha256 $((Get-FileHash $_.FullName).Hash.ToLower())" } | Out-File -Append $env:GITHUB_STEP_SUMMARY
+
+      - name: Installer smoke test (silent install, run, uninstall)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installer = (Get-ChildItem dist\sones-setup-*-x64.exe | Select-Object -First 1).FullName
+          if (-not $installer) { throw "no installer in dist" }
+          ./packaging/smoke_installer.ps1 -Installer $installer -Wav tests\data\jfk.wav
+
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: sones-setup-windows-x64
+          path: dist/sones-setup-*-x64.exe
+          retention-days: 14

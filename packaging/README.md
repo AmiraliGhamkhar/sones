@@ -1,4 +1,36 @@
-# Windows release packaging (approval-gated)
+# Windows release packaging
+
+## Installer built by CI and the Release workflow
+
+At the owner's direction (2026-12-14) the release candidate ships an
+**unsigned** Inno Setup installer next to the portable zip:
+
+- `stage_package.ps1` stages the package folder (sones.exe, `models/`,
+  `LICENSE.txt`, `THIRD_PARTY_NOTICES.txt`, `SOURCE.txt`,
+  `config.example.toml`, `README-fa.txt`) — the zip's content and the
+  installer's payload.
+- `build_installer.ps1` compiles `sones.iss` with ISCC (Inno Setup 6.3+/7,
+  installed with Chocolatey on the runner if missing) into
+  `sones-setup-<version>-x64.exe`.
+- `smoke_installer.ps1` installs it silently (`/VERYSILENT /CURRENTUSER`),
+  checks files, Start Menu shortcut and uninstall registration, runs the
+  installed `sones.exe` offline, then uninstalls silently and checks cleanup.
+
+CI runs all three on every push/PR (artifact `sones-setup-windows-x64`);
+`release.yml` runs them on a `v*` tag and attaches the installer, the zip,
+the source archive and `SHA256SUMS.txt` to the draft release.
+
+The installer defaults to a per-user install (`%LOCALAPPDATA%\Programs\Sones`,
+no admin); the wizard or `/ALLUSERS` installs for all users into Program
+Files. Start Menu shortcut, optional desktop shortcut, uninstaller in
+Apps & Features. `%APPDATA%\Sones` (settings, recovery) is kept on uninstall.
+
+The evidence-backed gate below (`build_windows.py` + `release-approval.toml`)
+is **not** satisfied by this: its approvals are still unfilled, the build is
+not code-signed, and clinical accuracy on real speech is not measured. It
+remains the checklist for a production (non-RC) release.
+
+# Approval-gated production packaging
 
 **Release status: BLOCKED.** The gate is deliberately fail-closed. No installer
 is produced by this repository until the TinyASR/model redistribution and
