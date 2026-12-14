@@ -1,0 +1,455 @@
+# Style regression corpus (Phase 6). Consumed by tests/style_regression.rs.
+#
+# Each case runs through the full text pipeline (normalize -> fillers ->
+# ASR corrections -> terminology -> formatter -> typography) with the
+# shipped rule set and must produce `expected` exactly. Independently of
+# `expected`, the test asserts the clinical-safety invariants:
+#   * every number in the input (Persian digits mapped to ASCII) is in the
+#     output, in order, digit for digit (`output_numbers` overrides it
+#     when a term rule carries a digit inside a symbol such as D5W);
+#   * every negation marker occurs as often in the output as in the input,
+#     and every phrase in `negations` is present in the output.
+#
+# Sentences are invented for testing and describe no real patient.
+# Expected outputs were produced by the pipeline at Phase 6 and reviewed
+# against docs/medical-style-guide.md before being pinned. Invisible
+# characters are written as \uXXXX escapes.
+
+# --- Cardiology --------------------------------------------------
+
+[[cases]]
+id = "card_bp_01"
+domain = "cardiology"
+input = "فشار خون بیمار 140 روی 90 میلی\u200Cمتر جیوه است"
+expected = "فشار خون بیمار 140 روی 90 میلی\u200Cمتر جیوه است"
+
+[[cases]]
+id = "card_hr_02"
+domain = "cardiology"
+input = "ضربان قلب 110 بار در دقیقه و نامنظم است"
+expected = "HR 110 بار در دقیقه و نامنظم است"
+
+[[cases]]
+id = "card_ecg_03"
+domain = "cardiology"
+input = "در نوار قلب تغییرات ایسکمیک دیده نشد"
+expected = "در ECG تغییرات ischemic دیده نشد"
+negations = ["دیده نشد"]
+
+[[cases]]
+id = "card_mi_04"
+domain = "cardiology"
+input = "بیمار سابقه سکته قلبی در 2 سال قبل دارد"
+expected = "بیمار سابقه MI در 2 سال قبل دارد"
+
+[[cases]]
+id = "card_chf_05"
+domain = "cardiology"
+input = "نارسایی احتقانی قلب با کسر جهشی 35 درصد"
+expected = "CHF با EF 35 درصد"
+
+[[cases]]
+id = "card_trop_06"
+domain = "cardiology"
+input = "تروپونین منفی است و درد قفسه سینه ندارد"
+expected = "troponin منفی است و درد chest ندارد"
+negations = ["ندارد", "منفی"]
+
+# Phase 6 fix: the repeated letter name in "سی سی یو" is no longer collapsed by cleanup.
+[[cases]]
+id = "card_ccu_07"
+domain = "cardiology"
+input = "بیمار در سی سی یو بستری شد"
+expected = "بیمار در CCU بستری شد"
+
+[[cases]]
+id = "card_aspirin_08"
+domain = "cardiology"
+input = "آسپرین 80 میلی\u200Cگرم روزانه ادامه یابد"
+expected = "aspirin 80 میلی\u200Cگرم روزانه ادامه یابد"
+
+[[cases]]
+id = "card_heparin_09"
+domain = "cardiology"
+input = "هپارین 5000 واحد زیر جلدی هر 12 ساعت"
+expected = "heparin 5000 واحد SC هر 12 ساعت"
+
+[[cases]]
+id = "card_bnp_10"
+domain = "cardiology"
+input = "بی ان پی 450 است و ادم اندام تحتانی وجود ندارد"
+expected = "BNP 450 است و ادم lower limb وجود ندارد"
+negations = ["ندارد"]
+
+[[cases]]
+id = "card_en_11"
+domain = "cardiology"
+input = "Patient denies chest pain, HR 72 and BP 120/80 mmHg."
+expected = "Patient denies chest pain, HR 72 and BP 120/80 mmHg."
+negations = ["denies"]
+
+# --- Endocrine ---------------------------------------------------
+
+[[cases]]
+id = "endo_fbs_01"
+domain = "endocrine"
+input = "قند خون ناشتا 186 میلی\u200Cگرم در دسی\u200Cلیتر است"
+expected = "FBS 186 میلی\u200Cگرم در دسی\u200Cلیتر است"
+
+[[cases]]
+id = "endo_hba1c_02"
+domain = "endocrine"
+input = "هموگلوبین ای وان سی 7.2 درصد است"
+expected = "HbA1c 7.2 درصد است"
+
+[[cases]]
+id = "endo_dm_03"
+domain = "endocrine"
+input = "سابقه دیابت ملیتوس از 10 سال قبل دارد"
+expected = "سابقه diabetes mellitus از 10 سال قبل دارد"
+
+[[cases]]
+id = "endo_insulin_04"
+domain = "endocrine"
+input = "انسولین 10 واحد قبل از شام زیر جلدی تزریق شود"
+expected = "انسولین 10 واحد قبل از شام SC تزریق شود"
+
+[[cases]]
+id = "endo_metformin_05"
+domain = "endocrine"
+input = "متفورمین 500 میلی\u200Cگرم دو بار در روز تجویز شد"
+expected = "متفورمین 500 میلی\u200Cگرم BID تجویز شد"
+
+[[cases]]
+id = "endo_tsh_06"
+domain = "endocrine"
+input = "هورمون محرک تیروئید 4.5 است"
+expected = "TSH 4.5 است"
+
+[[cases]]
+id = "endo_nodule_07"
+domain = "endocrine"
+input = "در سونوگرافی ندول تیروئید دیده نشد"
+expected = "در ultrasound thyroid nodule دیده نشد"
+negations = ["دیده نشد"]
+
+[[cases]]
+id = "endo_hypo_08"
+domain = "endocrine"
+input = "قند خون 54 بود و بیمار علامت هیپوگلیسمی نداشت"
+expected = "قند خون 54 بود و بیمار علامت هیپوگلیسمی نداشت"
+negations = ["نداشت"]
+
+[[cases]]
+id = "endo_mixed_09"
+domain = "endocrine"
+input = "HbA1c برابر 8.1 درصد و FBS 210 است"
+expected = "HbA1c برابر 8.1 درصد و FBS 210 است"
+
+[[cases]]
+id = "endo_dka_10"
+domain = "endocrine"
+input = "بیمار سابقه کتواسیدوز دیابتی ندارد"
+expected = "بیمار سابقه کتواسیدوز دیابتی ندارد"
+negations = ["ندارد"]
+
+# --- Respiratory -------------------------------------------------
+
+[[cases]]
+id = "resp_spo2_01"
+domain = "respiratory"
+input = "اشباع اکسیژن 94 درصد در هوای اتاق است"
+expected = "SpO2 94 درصد در هوای اتاق است"
+
+[[cases]]
+id = "resp_rr_02"
+domain = "respiratory"
+input = "تعداد تنفس 22 بار در دقیقه است"
+expected = "RR 22 بار در دقیقه است"
+
+[[cases]]
+id = "resp_copd_03"
+domain = "respiratory"
+input = "بیماری مزمن انسدادی ریوی دارد و سیگار نمی\u200Cکشد"
+expected = "COPD دارد و سیگار نمی\u200Cکشد"
+negations = ["نمی\u200Cکشد"]
+
+[[cases]]
+id = "resp_cxr_04"
+domain = "respiratory"
+input = "رادیوگرافی قفسه سینه طبیعی است"
+expected = "CXR طبیعی است"
+
+[[cases]]
+id = "resp_abg_05"
+domain = "respiratory"
+input = "گازهای خون شریانی فرستاده شد"
+expected = "ABG فرستاده شد"
+
+[[cases]]
+id = "resp_pe_06"
+domain = "respiratory"
+input = "آمبولی ریوی رد شد"
+expected = "PE رد شد"
+negations = ["رد شد"]
+
+[[cases]]
+id = "resp_ards_07"
+domain = "respiratory"
+input = "سندرم زجر تنفسی حاد ندارد"
+expected = "ARDS ندارد"
+negations = ["ندارد"]
+
+[[cases]]
+id = "resp_o2_08"
+domain = "respiratory"
+input = "اکسیژن 2 لیتر در دقیقه با کانولای بینی"
+expected = "اکسیژن 2 لیتر در دقیقه با کانولای بینی"
+
+[[cases]]
+id = "resp_pneumonia_09"
+domain = "respiratory"
+input = "تشخیص احتمالی پنومونی سمت چپ است"
+expected = "تشخیص احتمالی پنومونی سمت چپ است"
+
+[[cases]]
+id = "resp_ett_10"
+domain = "respiratory"
+input = "لوله داخل نای در سطح 22 سانتی\u200Cمتر ثابت شد"
+expected = "ETT در سطح 22 سانتی\u200Cمتر ثابت شد"
+
+# --- Nursing vital signs and nursing terms -----------------------
+
+[[cases]]
+id = "nurse_vs_01"
+domain = "nursing_vitals"
+input = "علائم حیاتی پایدار است"
+expected = "V/S پایدار است"
+
+[[cases]]
+id = "nurse_temp_02"
+domain = "nursing_vitals"
+input = "درجه حرارت 38.5 درجه سانتی\u200Cگراد"
+expected = "T 38.5 درجه سانتی\u200Cگراد"
+
+[[cases]]
+id = "nurse_io_03"
+domain = "nursing_vitals"
+input = "جذب و دفع مایعات 1200 به 800 میلی\u200Cلیتر"
+expected = "I&O 1200 به 800 میلی\u200Cلیتر"
+
+[[cases]]
+id = "nurse_gcs_04"
+domain = "nursing_vitals"
+input = "مقیاس کمای گلاسکو 15 از 15 است"
+expected = "GCS 15 از 15 است"
+
+[[cases]]
+id = "nurse_braden_05"
+domain = "nursing_vitals"
+input = "مقیاس برادن 14 است و خطر سقوط بالا است"
+expected = "Braden scale 14 است و fall risk بالا است"
+
+[[cases]]
+id = "nurse_npo_06"
+domain = "nursing_vitals"
+input = "بیمار از نیمه شب ان پی او است"
+expected = "بیمار از نیمه شب NPO است"
+
+[[cases]]
+id = "nurse_pressure_07"
+domain = "nursing_vitals"
+input = "زخم فشاری در ناحیه ساکروم دیده نشد"
+expected = "pressure injury در ناحیه ساکروم دیده نشد"
+negations = ["دیده نشد"]
+
+[[cases]]
+id = "nurse_pulseox_08"
+domain = "nursing_vitals"
+input = "پالس اکسیمتری 97 درصد"
+expected = "pulse oximetry 97 درصد"
+
+[[cases]]
+id = "nurse_dx_09"
+domain = "nursing_vitals"
+input = "تشخیص پرستاری خطر عفونت است"
+expected = "nursing diagnosis خطر infection است"
+
+[[cases]]
+id = "nurse_bp_10"
+domain = "nursing_vitals"
+input = "فشار خون ۱۱۰ روی ۷۰ و ضربان قلب ۸۸"
+expected = "فشار خون 110 روی 70 و HR 88"
+
+[[cases]]
+id = "nurse_pain_11"
+domain = "nursing_vitals"
+input = "بیمار درد ندارد"
+expected = "بیمار درد ندارد"
+negations = ["ندارد"]
+
+# --- Medication orders -------------------------------------------
+
+[[cases]]
+id = "med_cefazolin_01"
+domain = "medication"
+input = "سفازولین 1 گرم داخل وریدی هر 8 ساعت"
+expected = "cefazolin 1 گرم IV هر 8 ساعت"
+
+[[cases]]
+id = "med_gent_02"
+domain = "medication"
+input = "جنتامایسین 80 میلی\u200Cگرم داخل عضلانی"
+expected = "gentamicin 80 میلی\u200Cگرم IM"
+
+[[cases]]
+id = "med_prn_03"
+domain = "medication"
+input = "استامینوفن 500 میلی\u200Cگرم در صورت نیاز"
+expected = "استامینوفن 500 میلی\u200Cگرم PRN"
+
+[[cases]]
+id = "med_tid_04"
+domain = "medication"
+input = "آموکسی\u200Cسیلین 500 میلی\u200Cگرم سه بار در روز"
+expected = "آموکسی\u200Cسیلین 500 میلی\u200Cگرم TID"
+
+[[cases]]
+id = "med_qid_05"
+domain = "medication"
+input = "چهار بار در روز قطره چشمی"
+expected = "QID قطره چشمی"
+
+[[cases]]
+id = "med_warfarin_06"
+domain = "medication"
+input = "وارفارین قطع شود و آی ان آر فردا چک شود"
+expected = "وارفارین قطع شود و INR فردا چک شود"
+
+[[cases]]
+id = "med_ns_07"
+domain = "medication"
+input = "نرمال سالین 1000 میلی\u200Cلیتر داخل وریدی"
+expected = "normal saline 1000 میلی\u200Cلیتر IV"
+
+[[cases]]
+id = "med_d5w_08"
+domain = "medication"
+input = "دکستروز 5 درصد در آب 500 میلی\u200Cلیتر"
+expected = "D5W 500 میلی\u200Cلیتر"
+# The 5 of "5 percent dextrose in water" is carried by the symbol D5W.
+output_numbers = ["500"]
+must_contain = ["D5W"]
+
+[[cases]]
+id = "med_allergy_09"
+domain = "medication"
+input = "بیمار به پنی\u200Cسیلین حساسیت دارد"
+expected = "بیمار به پنی\u200Cسیلین حساسیت دارد"
+
+[[cases]]
+id = "med_noallergy_10"
+domain = "medication"
+input = "سابقه حساسیت دارویی ندارد"
+expected = "سابقه حساسیت دارویی ندارد"
+negations = ["ندارد"]
+
+[[cases]]
+id = "med_lidocaine_11"
+domain = "medication"
+input = "لیدوکائین 2 درصد 5 میلی\u200Cلیتر تزریق شد"
+expected = "lidocaine 2 درصد 5 میلی\u200Cلیتر تزریق شد"
+
+[[cases]]
+id = "med_dose_12"
+domain = "medication"
+input = "دوز 0.5 میلی\u200Cگرم به جای 5 میلی\u200Cگرم داده نشود"
+expected = "دوز 0.5 میلی\u200Cگرم به جای 5 میلی\u200Cگرم داده نشود"
+negations = ["داده نشود"]
+
+# The second filler sits next to a dose unit, so it is kept (cleanup never edits next to a protected numeric span).
+[[cases]]
+id = "med_filler_13"
+domain = "medication"
+input = "اِ متفورمین 500 میلی\u200Cگرم اِ دو بار در روز"
+expected = "متفورمین 500 میلی\u200Cگرم اِ BID"
+
+# Repeats next to a number are never collapsed: "5000 5000" may be a real value pair, so the word repeat before it stays too.
+[[cases]]
+id = "med_repeat_14"
+domain = "medication"
+input = "هپارین هپارین 5000 5000 واحد زیر جلدی"
+expected = "heparin heparin 5000 5000 واحد SC"
+
+# --- Mixed Persian/English sentences -----------------------------
+
+[[cases]]
+id = "mix_icu_01"
+domain = "mixed"
+input = "بیمار در ICU بستری شد و CBC و CRP درخواست شد"
+expected = "بیمار در ICU بستری شد و CBC و CRP درخواست شد"
+
+[[cases]]
+id = "mix_ecg_02"
+domain = "mixed"
+input = "ECG نرمال است ولی troponin بالا است"
+expected = "ECG نرمال است ولی troponin بالا است"
+
+[[cases]]
+id = "mix_bid_03"
+domain = "mixed"
+input = "metformin 500 mg دو بار در روز"
+expected = "metformin 500 mg BID"
+
+[[cases]]
+id = "mix_iv_04"
+domain = "mixed"
+input = "ceftriaxone 1 g آی وی هر 24 ساعت"
+expected = "ceftriaxone 1 g IV هر 24 ساعت"
+
+[[cases]]
+id = "mix_spo2_05"
+domain = "mixed"
+input = "SpO2 برابر 92 درصد و RR برابر 24 است"
+expected = "SpO2 برابر 92 درصد و RR برابر 24 است"
+
+[[cases]]
+id = "mix_dvt_06"
+domain = "mixed"
+input = "دی وی تی رد شد و D-dimer منفی است"
+expected = "DVT رد شد و D-dimer منفی است"
+negations = ["رد شد", "منفی"]
+
+[[cases]]
+id = "mix_mmhg_07"
+domain = "mixed"
+input = "BP 130/85mmHg و HR 76"
+expected = "BP 130/85 mmHg و HR 76"
+
+[[cases]]
+id = "mix_neg_08"
+domain = "mixed"
+input = "no fever و تب ندارد"
+expected = "no fever و تب ندارد"
+negations = ["ندارد", "no fever"]
+
+[[cases]]
+id = "mix_ultrasound_09"
+domain = "mixed"
+input = "در سونوگرافی شکم توده\u200Cای مشاهده نشد"
+expected = "در ultrasound شکم توده\u200Cای مشاهده نشد"
+negations = ["مشاهده نشد"]
+
+[[cases]]
+id = "mix_gfr_10"
+domain = "mixed"
+input = "ای جی اف آر 58 و کراتینین 1.4 میلی\u200Cگرم در دسی\u200Cلیتر"
+expected = "eGFR 58 و کراتینین 1.4 میلی\u200Cگرم در دسی\u200Cلیتر"
+
+# "no no" is a negation repeat and is never collapsed.
+[[cases]]
+id = "mix_filler_15"
+domain = "mixed"
+input = "um aspirin 81 mg daily and no no bleeding"
+expected = "aspirin 81 mg daily and no no bleeding"
+negations = ["no no"]

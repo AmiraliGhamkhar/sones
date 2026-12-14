@@ -101,6 +101,43 @@ const KEEP_REPEATS: &[&str] = &[
     "that",
 ];
 
+/// Persian names of Latin letters. Spelled-out abbreviations repeat them
+/// legitimately («سی سی یو» = CCU, «پی پی دی» = PPD), so an adjacent repeat
+/// of one of these is never collapsed (Phase 6 regression: «سی سی یو» lost
+/// its first «سی» and CCU was not recognized). Single-character tokens
+/// (`C C U`) are kept for the same reason.
+const LETTER_NAMES: &[&str] = &[
+    "ای",
+    "آ",
+    "بی",
+    "سی",
+    "دی",
+    "اف",
+    "جی",
+    "اچ",
+    "آی",
+    "جِی",
+    "کی",
+    "کِی",
+    "ال",
+    "ام",
+    "ان",
+    "او",
+    "پی",
+    "کیو",
+    "آر",
+    "اس",
+    "تی",
+    "یو",
+    "وی",
+    "دبلیو",
+    "اکس",
+    "ایکس",
+    "وای",
+    "زد",
+    "زی",
+];
+
 /// Persian suffixes joined to a Latin word with a ZWNJ instead of a space.
 const FA_SUFFIXES: &[&str] = &[
     "ها",
@@ -288,7 +325,9 @@ pub fn remove_disfluencies(text: &str) -> String {
                 && !next_guarded
                 && !tok.sep.contains('\n')
                 && !NEGATION_WORDS.contains(&core)
-                && !KEEP_REPEATS.contains(&core);
+                && !KEEP_REPEATS.contains(&core)
+                && !LETTER_NAMES.contains(&core)
+                && core.chars().count() > 1;
             if repeat {
                 let merged = format!("{p_lead}{p_core}{trail}");
                 kept[prev_pos].1 = merged;

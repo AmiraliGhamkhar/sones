@@ -6,6 +6,13 @@
 # Annotation lists are the clinically critical spans scored separately:
 # a miss there changes meaning, regardless of overall WER.
 #
+# `term_format` lists the exact written form (case included) that the style
+# guide (docs/medical-style-guide.md) requires for each English term or
+# abbreviation the text pipeline writes for this sentence: the Latin tokens
+# the shipped pipeline produces from the correct reference sentence,
+# reviewed against the guide. scripts/benchmark_asr.py scores them
+# case-sensitively (see docs/benchmark-term-format.md).
+#
 # These sentences are invented for testing. They describe no real patient.
 
 [[s]]
@@ -17,6 +24,7 @@ numbers_units = ["120", "80"]
 id = "hr_02"
 text = "ضربان قلب 96 بار در دقیقه و منظم است"
 numbers_units = ["96"]
+term_format = ["HR"]
 
 [[s]]
 id = "temp_03"
@@ -27,6 +35,7 @@ numbers_units = ["38.5"]
 id = "spo2_04"
 text = "اشباع اکسیژن 94 درصد در هوای اتاق است"
 numbers_units = ["94"]
+term_format = ["SpO2"]
 
 [[s]]
 id = "neg_fever_05"
@@ -38,22 +47,26 @@ id = "neg_chestpain_06"
 text = "درد قفسه سینه را انکار می‌کند"
 negations = ["انکار"]
 medical_terms = ["قفسه سینه"]
+term_format = ["chest"]
 
 [[s]]
 id = "neg_mass_07"
 text = "در سونوگرافی توده‌ای مشاهده نشد"
 negations = ["نشد"]
 medical_terms = ["سونوگرافی"]
+term_format = ["ultrasound"]
 
 [[s]]
 id = "drug_metformin_08"
 text = "متفورمین 500 میلی‌گرم دو بار در روز تجویز شد"
 medication_dosages = ["متفورمین", "500"]
+term_format = ["BID"]
 
 [[s]]
 id = "drug_aspirin_09"
 text = "آسپرین 80 میلی‌گرم روزانه ادامه یابد"
 medication_dosages = ["آسپرین", "80"]
+term_format = ["aspirin"]
 
 [[s]]
 id = "drug_insulin_10"
@@ -70,17 +83,20 @@ negations = ["قطع"]
 id = "icu_12"
 text = "بیمار در ICU بستری شد"
 medical_terms = ["ICU"]
+term_format = ["ICU"]
 
 [[s]]
 id = "mi_13"
 text = "بیمار سابقه سکته قلبی دارد"
 medical_terms = ["سکته قلبی"]
+term_format = ["MI"]
 
 [[s]]
 id = "ecg_14"
 text = "در نوار قلب تغییرات ایسکمیک دیده نشد"
 medical_terms = ["نوار قلب"]
 negations = ["نشد"]
+term_format = ["ECG", "ischemic"]
 
 [[s]]
 id = "ct_15"
@@ -103,11 +119,13 @@ medical_terms = ["کراتینین"]
 id = "lab_glucose_18"
 text = "قند خون ناشتا 186 است"
 numbers_units = ["186"]
+term_format = ["FBS"]
 
 [[s]]
 id = "hba1c_19"
 text = "هموگلوبین ای وان سی 7.2 درصد است"
 numbers_units = ["7.2"]
+term_format = ["HbA1c"]
 
 [[s]]
 id = "side_20"
@@ -139,11 +157,13 @@ medical_terms = ["آنتی‌بیوتیک", "کشت خون"]
 id = "hx_25"
 text = "سابقه دیابت و فشار خون بالا از ده سال قبل دارد"
 medical_terms = ["دیابت", "فشار خون"]
+term_format = ["diabetes"]
 
 [[s]]
 id = "rr_26"
 text = "تعداد تنفس 22 بار در دقیقه است"
 numbers_units = ["22"]
+term_format = ["RR"]
 
 [[s]]
 id = "gcs_27"
@@ -160,8 +180,10 @@ id = "neg_edema_29"
 text = "ادم اندام تحتانی وجود ندارد"
 negations = ["ندارد"]
 medical_terms = ["ادم"]
+term_format = ["lower limb"]
 
 [[s]]
 id = "codeswitch_30"
 text = "CBC و CRP درخواست شد"
 code_switch_terms = ["CBC", "CRP"]
+term_format = ["CBC", "CRP"]

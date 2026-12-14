@@ -119,6 +119,131 @@ def phrase_hit(hypothesis: str, phrase: str) -> bool:
     return any(haystack[i:i + len(needle)] == needle for i in range(len(haystack) - len(needle) + 1))
 
 
+_EDGE_PUNCT = "\"'()[]{}«»<>.,;:!?،؛؟…"
+_LATIN_WORD_RE = re.compile(r"[A-Za-z][A-Za-z0-9&/-]*")
+_PERSIAN_LETTER_RE = re.compile(r"[\u0600-\u06FF]")
+
+
+def _format_tokens(text: str) -> list[str]:
+    """Whitespace tokens with edge punctuation stripped; case is KEPT."""
+    text = unicodedata.normalize("NFKC", text).replace("\u200c", " ")
+    tokens = (token.strip(_EDGE_PUNCT) for token in text.split())
+    return [token for token in tokens if token]
+
+
+def term_format_status(hypothesis: str, term: str) -> str:
+    """Classify one annotated term spelling in the final text.
+
+    ``exact``: the term appears with exactly the annotated spelling (case
+    included, whole tokens). ``miswritten``: it appears only in another
+    spelling (``Aspirin`` for ``aspirin``, ``Spo2`` for ``SpO2``), so it
+    was recognized but written against the style guide. ``missing``: not
+    recognized at all (an ASR miss, not a format error).
+    """
+    needle = _format_tokens(term)
+    haystack = _format_tokens(hypothesis)
+    if not needle:
+        return "missing"
+    span = len(needle)
+    windows = [haystack[i:i + span] for i in range(len(haystack) - span + 1)]
+    if needle in windows:
+        return "exact"
+    folded = [token.casefold() for token in needle]
+    if any([token.casefold() for token in window] == folded for window in windows):
+        return "miswritten"
+    return "missing"
+
+
+def score_term_format(hypothesis: str, sample: dict[str, Any]) -> dict[str, int]:
+    terms = sample.get("term_format", [])
+    if isinstance(terms, str):
+        terms = [terms]
+    counts = {"exact": 0, "miswritten": 0, "missing": 0, "total": len(terms)}
+    for term in terms:
+        counts[term_format_status(hypothesis, term)] += 1
+    return counts
+
+
+def load_style_lint(root: Path) -> dict[str, Any]:
+    path = root / "data" / "style_lint.toml"
+    if not path.is_file():
+        return {"capitalized_words": [], "banned_tokens": []}
+    return tomllib.loads(path.read_text(encoding="utf-8"))
+
+
+def style_violations(hypothesis: str, lint: dict[str, Any]) -> list[str]:
+    """Latin words in the final text that break the style guide.
+
+    The same checks the rule lint (tests/style_lint.rs) applies to rule
+    targets, run over the dictated output: a banned (ISMP error-prone)
+    token, or a Title-case word that is not an allowlisted eponym, brand
+    or mixed-case abbreviation. The first word of an English-only sentence
+    may be capitalized. Unannotated: it counts every Latin word.
+    """
+    allowed = set(lint.get("capitalized_words", []))
+    for phrase in lint.get("capitalized_phrases", []):
+        allowed.update(phrase.split())
+    banned = set(lint.get("banned_tokens", []))
+    english_only = not _PERSIAN_LETTER_RE.search(hypothesis)
+    found = []
+    for index, token in enumerate(_format_tokens(hypothesis)):
+        if not _LATIN_WORD_RE.fullmatch(token):
+            continue
+        if token in banned:
+            found.append(token)
+            continue
+        # Same definition as is_title_case in tests/style_lint.rs: one ASCII
+        # capital followed only by ASCII lowercase (SpO2, HbA1c are not).
+        title = (len(token) >= 2 and "A" <= token[0] <= "Z"
+                 and all("a" <= c <= "z" for c in token[1:]))
+        if title and token not in allowed and not (english_only and index == 0):
+            found.append(token)
+    return found
+
+
+# Fillers as src/processing/cleanup.rs removes them (standalone tokens).
+FILLERS = frozenset({
+    "اِم", "اِ", "اوم", "اومم", "اوممم", "اه", "اهه", "ااا", "اااا", "آآ", "آآآ", "ممم",
+    "um", "umm", "ummm", "uh", "uhh", "uhhh", "uhm", "hmm", "hmmm", "erm", "er",
+})
+# Repeats that are grammatical or clinically meaningful, never counted.
+_KEEP_REPEATS = frozenset({
+    "کم", "آرام", "آهسته", "یواش", "تند", "قطره", "ذره", "دانه", "تکه", "لایه", "دسته",
+    "گروه", "جور", "رنگ", "نم", "چکه", "پله", "خرد", "ریز", "دوتا", "یکی", "had", "that",
+    "نه", "نخیر", "هرگز", "هیچ", "no", "not", "never", "none", "nor",
+    "ای", "بی", "سی", "دی", "اف", "جی", "اچ", "آی", "کی", "ال", "ان", "او", "پی", "کیو",
+    "آر", "اس", "تی", "یو", "وی", "دبلیو", "اکس", "ایکس", "وای", "زد", "زی",
+})
+
+
+def disfluency_counts(text: str) -> dict[str, int]:
+    """Fillers and adjacent exact word repeats left in a transcript.
+
+    Counted on whitespace tokens with edge punctuation stripped. A repeat
+    is the same word twice in a row with no punctuation between; tokens
+    with a digit, negations, grammatical reduplications and spelled-out
+    letter names are not counted (the cleanup stage keeps them on purpose).
+    Run once with --no-processing and once with the pipeline on to see
+    how many the recognizer produced and how many the cleanup removed.
+    """
+    raw = unicodedata.normalize("NFKC", text).split()
+    fillers = repeats = 0
+    previous = None
+    for token in raw:
+        core = token.strip(_EDGE_PUNCT)
+        if core.casefold() in FILLERS:
+            fillers += 1
+            previous = None
+            continue
+        countable = (bool(core) and not any(c.isdigit() for c in core)
+                     and core.casefold() not in _KEEP_REPEATS and len(core) > 1)
+        if countable and previous is not None and core == previous:
+            repeats += 1
+        # Punctuation after a word ends the run ("فشار، فشار" is not a repeat).
+        previous = core if countable and core == token.lstrip(_EDGE_PUNCT) else None
+    return {"fillers": fillers, "repeats": repeats}
+
+
 def score_annotations(hypothesis: str, sample: dict[str, Any]) -> dict[str, dict[str, int]]:
     scores: dict[str, dict[str, int]] = {}
     for field in SCORED_FIELDS:
@@ -218,7 +343,7 @@ def capture_pipe(pipe: Any, sink: list[bytes]) -> None:
 
 
 def run_one(binary: Path, project_root: Path, sample: dict[str, Any], timeout: int,
-            settings: dict[str, Any]) -> dict[str, Any]:
+            settings: dict[str, Any], lint: dict[str, Any] | None = None) -> dict[str, Any]:
     wav = (project_root / sample["wav"]).resolve()
     if not wav.is_file():
         raise FileNotFoundError(f"sample {sample['id']}: missing WAV: {wav}")
@@ -272,10 +397,17 @@ def run_one(binary: Path, project_root: Path, sample: dict[str, Any], timeout: i
     decode_ms, rtf, first_partial, finalize_ms, events = match.groups()
     errors = error_counts(sample["reference"], stdout)
     annotation = score_annotations(stdout, sample)
+    term_format = score_term_format(stdout, sample)
+    violations = style_violations(stdout, lint if lint is not None else load_style_lint(project_root))
     return {
         "id": sample["id"], "categories": sample.get("categories", []),
         "authorization": sample["authorization"], "provenance": sample["provenance"],
         **errors, "annotations": annotation,
+        "term_format": term_format,
+        **{f"{k}_left": v for k, v in disfluency_counts(stdout).items()},
+        "spoken_disfluencies": int(sample.get("spoken_disfluencies", 0)),
+        # Count only: the offending words are transcript text.
+        "style_violations": len(violations),
         **({"hypothesis": stdout, "reference": sample["reference"]} if settings.get("include_text") else {}),
         "model_load_ms": load_ms,
         "decode_ms": float(decode_ms), "rtf": float(rtf),
@@ -298,6 +430,11 @@ def aggregate(rows: list[dict[str, Any]]) -> dict[str, Any]:
         for field, values in row["annotations"].items():
             categories[field]["correct"] += values["correct"]
             categories[field]["total"] += values["total"]
+    term = {"exact": 0, "miswritten": 0, "missing": 0, "total": 0}
+    for row in rows:
+        for key in term:
+            term[key] += row.get("term_format", {}).get(key, 0)
+    recognized = term["exact"] + term["miswritten"]
     return {
         "sample_count": len(rows),
         "wer": word_errors / reference_words if reference_words else None,
@@ -310,6 +447,19 @@ def aggregate(rows: list[dict[str, Any]]) -> dict[str, Any]:
             key: (v["correct"] / v["total"] if v["total"] else None) for key, v in categories.items()
         },
         "annotation_counts": categories,
+        # Term format: of the annotated terms the recognizer produced, the
+        # share written exactly as the style guide requires; recall is
+        # exact over all annotated terms (ASR misses count against it).
+        "term_format_counts": term,
+        "term_format_accuracy": term["exact"] / recognized if recognized else None,
+        "term_format_recall": term["exact"] / term["total"] if term["total"] else None,
+        "style_violations": sum(row.get("style_violations", 0) for row in rows),
+        # Disfluencies left in the final text; spoken_disfluencies is how
+        # many the recording script asked the speaker to produce.
+        "fillers_left": sum(row.get("fillers_left", 0) for row in rows),
+        "repeats_left": sum(row.get("repeats_left", 0) for row in rows),
+        "spoken_disfluencies": sum(row.get("spoken_disfluencies", 0) for row in rows),
+        "samples_with_style_violations": sum(1 for row in rows if row.get("style_violations", 0)),
         "mean_model_load_ms": sum(r["model_load_ms"] for r in rows) / len(rows) if rows else None,
         "mean_rtf": sum(r["rtf"] for r in rows) / len(rows) if rows else None,
         "mean_wall_ms": sum(r["wall_ms"] for r in rows) / len(rows) if rows else None,
@@ -452,7 +602,8 @@ def main() -> int:
             parser.error(f"sample {sample.get('id', '<unknown>')} needs authorization and provenance fields")
         if not sample.get("reference", "").strip() or not sample.get("wav", "").strip():
             parser.error(f"sample {sample.get('id', '<unknown>')} needs wav and reference fields")
-    rows = [run_one(binary, root, sample, args.timeout, settings) for sample in samples]
+    lint = load_style_lint(root)
+    rows = [run_one(binary, root, sample, args.timeout, settings, lint) for sample in samples]
     report = {
         "manifest": str(manifest_path),
         "manifest_sha256": sha256_file(manifest_path),
@@ -468,6 +619,8 @@ def main() -> int:
         "notes": [
             "WER/CER use NFKC, case-folding, and whitespace normalization; character unit is Unicode code point.",
             "Clinical annotation scores are exact normalized phrase-presence checks, not clinical validation.",
+            "term_format scores annotated spellings case-sensitively: exact / miswritten (recognized, wrong form) / missing (not recognized).",
+            "style_violations counts Latin words breaking the style guide (banned token or non-allowlisted Title case) in the final text.",
             "Offline WAV transcription has no live capture queue; audio_drops is null, not zero.",
             "First-partial latency is observed at the CLI chunk boundary (up to 0.5 seconds granularity).",
         ],
