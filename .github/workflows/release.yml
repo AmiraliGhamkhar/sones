@@ -1,5 +1,5 @@
 # Release: on a version tag (v*), build the Windows x64 app, package it
-# with its models, license, third-party notices and the complete
+# (setup exe installer + portable zip) with its models, license, third-party notices and the complete
 # corresponding source (GPL-3.0-or-later), and publish a DRAFT GitHub
 # release for a human to review and publish.
 name: Release
@@ -74,35 +74,41 @@ jobs:
           target\release\sones.exe --transcribe tests\data\jfk.wav | Out-Null
           if ($LASTEXITCODE -ne 0) { throw "transcribe failed" }
 
-      - name: Package
+      - name: Package (portable zip + source)
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $tag = "${{ github.ref_name }}"
           $name = "sones-$tag-windows-x64"
-          New-Item -ItemType Directory -Force $name | Out-Null
-          Copy-Item target\release\sones.exe $name\
-          Copy-Item -Recurse models $name\models
-          Copy-Item LICENSE $name\LICENSE.txt
-          Copy-Item config\default.toml $name\config.example.toml
-          target\release\sones.exe --licenses | Out-File -Encoding utf8 $name\THIRD_PARTY_NOTICES.txt
-          @(
-            "Sones $tag - complete corresponding source (GPL-3.0-or-later):",
-            "https://github.com/${{ github.repository }}/tree/$tag",
-            "The source archive sones-$tag-source.zip is attached to the same release.",
-            "TinyASR models: https://github.com/dkaraush/tinyasr (GPL-3.0-or-later)."
-          ) | Out-File -Encoding utf8 $name\SOURCE.txt
-          @(
-            "راهنمای سریع Sones",
-            "1. sones.exe را کنار پوشه models نگه دارید و اجرا کنید.",
-            "2. داخل متنی که می‌خواهید بنویسید کلیک کنید.",
-            "3. Ctrl+Alt+Space (یا دکمه شروع) را بزنید، صحبت کنید و دوباره بزنید.",
-            "4. اگر پنجره بسته شده یا فوکوس عوض شده باشد، متن در «متن‌های بازیابی» نگه داشته می‌شود.",
-            "هشدار: دقت بالینی روی گفتار واقعی پزشکان هنوز سنجیده نشده است؛ هر متن را پیش از استفاده بالینی بازبینی کنید."
-          ) | Out-File -Encoding utf8 $name\README-fa.txt
+          ./packaging/stage_package.ps1 -OutDir $name -Tag $tag -Repository "${{ github.repository }}"
           Compress-Archive -Path $name\* -DestinationPath "$name.zip"
           git archive --format=zip --prefix="sones-$tag/" -o "sones-$tag-source.zip" $tag
-          Get-FileHash "$name.zip", "sones-$tag-source.zip" -Algorithm SHA256 |
+          if ($LASTEXITCODE -ne 0) { throw "git archive failed" }
+
+      # Installable setup exe (Inno Setup, per-user by default, unsigned)
+      # built from the same staged folder as the zip.
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = "${{ github.ref_name }}"
+          ./packaging/build_installer.ps1 -StageDir "sones-$tag-windows-x64" -Version ($tag.TrimStart('v')) -OutputDir dist
+
+      - name: Installer smoke test (silent install, run, uninstall)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ver = "${{ github.ref_name }}".TrimStart('v')
+          ./packaging/smoke_installer.ps1 -Installer "dist\sones-setup-$ver-x64.exe" -Wav tests\data\jfk.wav
+
+      - name: Checksums
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = "${{ github.ref_name }}"
+          $ver = $tag.TrimStart('v')
+          Copy-Item "dist\sones-setup-$ver-x64.exe" .
+          Get-FileHash "sones-setup-$ver-x64.exe", "sones-$tag-windows-x64.zip", "sones-$tag-source.zip" -Algorithm SHA256 |
             ForEach-Object { "$($_.Hash.ToLower())  $(Split-Path -Leaf $_.Path)" } |
             Out-File -Encoding ascii SHA256SUMS.txt
           Get-Content SHA256SUMS.txt
@@ -115,4 +121,4 @@ jobs:
           $tag = "${{ github.ref_name }}"
           gh release create $tag --draft --title "Sones $tag" `
             --notes "Draft build. Review before publishing. Clinical accuracy on real clinician speech is not yet measured." `
-            "sones-$tag-windows-x64.zip" "sones-$tag-source.zip" SHA256SUMS.txt
+            "sones-setup-$($tag.TrimStart('v'))-x64.exe" "sones-$tag-windows-x64.zip" "sones-$tag-source.zip" SHA256SUMS.txt

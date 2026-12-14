@@ -54,6 +54,13 @@ synthetic TTS speech only; review every dictated text before clinical use.
   lowercased (INN, anatomy), `BD`→`BID`, `EKG`→`ECG`, ISMP-unsafe
   abbreviations removed; nursing domain set added.
 
+### Packaging — Windows installer
+- `sones-setup-<version>-x64.exe` (Inno Setup, unsigned): per-user install
+  by default (all-users optional), Start Menu + optional desktop shortcut,
+  uninstaller; bundles sones.exe, models, license, notices and example
+  config. Built and smoke-tested (silent install → offline transcribe →
+  silent uninstall) in CI and attached to releases with SHA-256 checksums.
+
 ### Phase 6 — quality assurance and release candidate
 - **Windows end-to-end tests** (`tests/e2e_windows.rs`): the real service
   thread, the text pipeline and real `SendInput` typing live into a
