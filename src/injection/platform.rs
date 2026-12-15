@@ -86,4 +86,8 @@ impl InjectionPlatform for Win32Platform {
     fn now_ms(&mut self) -> u64 {
         self.start.elapsed().as_millis() as u64
     }
+
+    fn send_backspaces(&mut self, count: usize) -> Result<usize, RefuseReason> {
+        sendinput::send_backspaces(count)
+    }
 }

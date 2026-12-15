@@ -160,6 +160,28 @@ impl DeterministicFST {
         require_word_boundaries: bool,
         numeric_ranges: &[(usize, usize)],
     ) -> String {
+        self.apply_styled(
+            text,
+            protected_ranges,
+            require_word_boundaries,
+            numeric_ranges,
+            false,
+        )
+    }
+
+    /// Like [`DeterministicFST::apply`]; with `gloss` a match whose source is
+    /// Persian (Arabic-script) and whose target is Latin keeps the dictated
+    /// source and adds the target after it in parentheses
+    /// (`«فشار خون (BP)»`) instead of replacing it. Every other match
+    /// (Persian→Persian, Latin→Latin spelling fixes) still replaces.
+    pub fn apply_styled(
+        &self,
+        text: &str,
+        protected_ranges: &[(usize, usize)],
+        require_word_boundaries: bool,
+        numeric_ranges: &[(usize, usize)],
+        gloss: bool,
+    ) -> String {
         if text.is_empty() || !self.ready || self.rules.is_empty() {
             return text.to_string();
         }
@@ -196,7 +218,11 @@ impl DeterministicFST {
             matches.retain(|m| is_whole_word(text, m.0, m.1));
         }
 
-        render(text, &matches)
+        if gloss {
+            render_glossed(text, &matches)
+        } else {
+            render(text, &matches)
+        }
     }
 
     /// Non-overlapping `(start, end, target)` triples: leftmost-longest at
@@ -269,6 +295,50 @@ fn overlaps_any(merged: &[(usize, usize)], start: usize, end: usize) -> bool {
     merged.iter().any(|(s, e)| *s < end && *e > start)
 }
 
+/// True for a letter of the Arabic script (Persian included).
+fn is_arabic_letter(ch: char) -> bool {
+    ch.is_alphabetic()
+        && matches!(ch as u32, 0x0600..=0x06FF | 0x0750..=0x077F | 0x08A0..=0x08FF | 0xFB50..=0xFDFF | 0xFE70..=0xFEFF)
+}
+
+/// True when a match should be written as `source (target)`: the dictated
+/// source contains Persian letters and the target is a Latin term (has a
+/// Latin letter and no Arabic-script letter).
+pub fn is_gloss_pair(source: &str, target: &str) -> bool {
+    source.chars().any(is_arabic_letter)
+        && target.chars().any(|c| c.is_ascii_alphabetic())
+        && !target.chars().any(is_arabic_letter)
+}
+
+/// Bilingual rendering: Persian→Latin matches keep the source and add the
+/// target in parentheses. A target that already follows in parentheses
+/// (`«آسپرین (aspirin)»` dictated or processed twice) is not repeated.
+fn render_glossed(text: &str, matches: &[(usize, usize, String)]) -> String {
+    let mut out = String::with_capacity(text.len() + matches.len() * 12);
+    let mut cursor = 0;
+    for (start, end, target) in matches {
+        out.push_str(&text[cursor..*start]);
+        let source = &text[*start..*end];
+        if is_gloss_pair(source, target) {
+            out.push_str(source);
+            let already = text[*end..]
+                .trim_start_matches(' ')
+                .strip_prefix('(')
+                .is_some_and(|rest| rest.starts_with(target.as_str()));
+            if !already {
+                out.push_str(" (");
+                out.push_str(target);
+                out.push(')');
+            }
+        } else {
+            out.push_str(target);
+        }
+        cursor = *end;
+    }
+    out.push_str(&text[cursor..]);
+    out
+}
+
 fn render(text: &str, matches: &[(usize, usize, String)]) -> String {
     let mut out = String::with_capacity(text.len());
     let mut cursor = 0;
@@ -308,6 +378,27 @@ mod tests {
         assert_eq!(result.rules_loaded, 1);
         assert_eq!(result.conflicts.len(), 1);
         assert_eq!(f.apply("term!", &[], false, &[]), "aaa!");
+    }
+
+    #[test]
+    fn gloss_keeps_persian_source_and_adds_latin_target() {
+        let f = fst(&[("فشار خون", "BP"), ("آسپرین", "aspirin"), ("EKG", "ECG")]);
+        assert_eq!(
+            f.apply_styled("فشار خون بالا و آسپرین", &[], true, &[], true),
+            "فشار خون (BP) بالا و آسپرین (aspirin)"
+        );
+        // Latin -> Latin spelling fixes still replace.
+        assert_eq!(
+            f.apply_styled("EKG نرمال", &[], true, &[], true),
+            "ECG نرمال"
+        );
+        // Without gloss the old replacement behavior is unchanged.
+        assert_eq!(f.apply("آسپرین", &[], true, &[]), "aspirin");
+        // An existing gloss is not repeated.
+        assert_eq!(
+            f.apply_styled("آسپرین (aspirin)", &[], true, &[], true),
+            "آسپرین (aspirin)"
+        );
     }
 
     #[test]

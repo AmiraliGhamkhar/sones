@@ -98,6 +98,28 @@ pub struct PipelineOutcome {
     pub timings_ms: Vec<(&'static str, u64)>,
 }
 
+/// How terminology rules write a scientific term (`processing.term_style`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum TermStyle {
+    /// Only the English term (rule target) is written.
+    #[default]
+    Replace,
+    /// The dictated Persian words stay and the English term follows in
+    /// parentheses: «فشار خون (BP)».
+    Bilingual,
+}
+
+impl TermStyle {
+    /// Parse the configuration value ("bilingual" | "replace").
+    pub fn from_config(value: &str) -> Self {
+        if value == "bilingual" {
+            TermStyle::Bilingual
+        } else {
+            TermStyle::Replace
+        }
+    }
+}
+
 /// Deterministic medical text pipeline: normalize → disfluencies → ASR
 /// corrections → terminology → format → typography.
 pub struct Pipeline {
@@ -218,6 +240,22 @@ impl Pipeline {
         &self.engine
     }
 
+    /// Sets `processing.term_style` (default [`TermStyle::Replace`]).
+    /// ASR-misrecognition fixes always replace.
+    pub fn with_term_style(mut self, style: TermStyle) -> Self {
+        self.engine.gloss = style == TermStyle::Bilingual;
+        self
+    }
+
+    /// The active term style.
+    pub fn term_style(&self) -> TermStyle {
+        if self.engine.gloss {
+            TermStyle::Bilingual
+        } else {
+            TermStyle::Replace
+        }
+    }
+
     /// Whether filler/repeat removal is on.
     pub fn remove_fillers(&self) -> bool {
         self.remove_fillers
@@ -247,6 +285,26 @@ mod tests {
             .map(|s| &outcome.normalized[s.start..s.end])
             .collect();
         assert!(texts.contains(&"140 روی 90"), "{texts:?}");
+    }
+
+    #[test]
+    fn bilingual_style_keeps_persian_and_adds_english() {
+        let pipeline = Pipeline::new(NormalizeOptions::default(), true)
+            .unwrap()
+            .with_term_style(TermStyle::Bilingual);
+        let out = pipeline
+            .process("بیمار آسپرین مصرف می کند و فشار خون 120 روی 80 است")
+            .text;
+        assert!(out.contains("آسپرین (aspirin)"), "{out:?}");
+        assert!(out.contains("فشار خون (BP)"), "{out:?}");
+        assert!(out.contains("120 روی 80"), "{out:?}");
+        // Replace style (default) is unchanged.
+        let replace = Pipeline::new(NormalizeOptions::default(), false).unwrap();
+        let out = replace.process("بیمار آسپرین مصرف می کند").text;
+        assert!(
+            out.contains("aspirin") && !out.contains("آسپرین"),
+            "{out:?}"
+        );
     }
 
     #[test]

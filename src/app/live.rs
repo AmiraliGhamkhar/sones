@@ -265,6 +265,13 @@ impl LiveDelivery {
         words
     }
 
+    /// True when committed words exist that were not handed to delivery
+    /// yet (streaming waits for them before typing the next sentence).
+    pub fn has_undelivered(&self, committed: &[Word], truncated: usize) -> bool {
+        let total = truncated + committed.iter().filter(|w| !is_layout_break(w)).count();
+        total > self.consumed
+    }
+
     /// True when at least one segment was delivered or parked.
     pub fn has_text(&self) -> bool {
         !self.text.is_empty()

@@ -16,6 +16,7 @@ pub mod live;
 pub mod shutdown;
 /// Single-instance process guard.
 pub mod single_instance;
+pub mod stream;
 
 use std::time::Duration;
 

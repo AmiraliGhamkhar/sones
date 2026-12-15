@@ -114,6 +114,8 @@ struct State {
     post_quit: bool,
     font: HFONT,
     font_small: HFONT,
+    /// Live words next to the text cursor (`ui.caret_preview`).
+    bubble: Option<crate::ui::caret::CaretBubble>,
 }
 
 /// The native overlay window. Must be created, driven and dropped on one
@@ -204,7 +206,13 @@ impl Overlay {
             post_quit,
             font: make_font(-17),
             font_small: make_font(-14),
+            bubble: None,
         });
+        // A bubble failure only loses the preview; dictation still works.
+        match crate::ui::caret::CaretBubble::create(state.font) {
+            Ok(bubble) => state.bubble = Some(bubble),
+            Err(err) => tracing::warn!(error = %err, "caret preview bubble unavailable"),
+        }
         let name = class_name();
         let title = wide("sones");
         let hwnd = unsafe {
@@ -310,6 +318,8 @@ impl Drop for Overlay {
             }
             let _ = KillTimer(Some(self.hwnd), TIMER_REFRESH);
             SetWindowLongPtrW(self.hwnd, GWLP_USERDATA, 0);
+            // The bubble borrows `font`: destroy it first.
+            self.state.bubble = None;
             let _ = DestroyWindow(self.hwnd);
             let _ = DeleteObject(HGDIOBJ(self.state.font.0));
             let _ = DeleteObject(HGDIOBJ(self.state.font_small.0));
@@ -341,6 +351,7 @@ fn refresh(hwnd: HWND, state: &mut State) {
         request_quit(state);
     }
     let Some(next) = state.mailbox.try_snapshot() else {
+        update_bubble(state);
         return;
     };
     if !next.inspect_recovery {
@@ -366,6 +377,26 @@ fn refresh(hwnd: HWND, state: &mut State) {
                 SWP_NOSIZE | SWP_NOACTIVATE | windows::Win32::UI::WindowsAndMessaging::SWP_NOZORDER,
             );
         }
+    }
+    update_bubble(state);
+}
+
+/// Keep the caret bubble next to the caret (it moves while the user types
+/// or clicks) and showing the newest live words while listening.
+fn update_bubble(state: &mut State) {
+    let snap = &state.snapshot;
+    let listening = matches!(
+        snap.state,
+        crate::dictation::DictationState::Listening | crate::dictation::DictationState::Finalizing
+    );
+    let text = if snap.caret_preview && listening {
+        snap.provisional_text.clone()
+    } else {
+        String::new()
+    };
+    let high_contrast = snap.high_contrast;
+    if let Some(bubble) = state.bubble.as_mut() {
+        bubble.update(&text, high_contrast);
     }
 }
 

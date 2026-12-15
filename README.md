@@ -39,9 +39,49 @@ device.
 Settings live in `%APPDATA%\Sones\config.toml` (see `config/default.toml`;
 `ui.hotkey`, microphone, overlay position, high contrast).
 
+### Live words next to the cursor (`ui.caret_preview`)
+
+With `caret_preview = true` (default) the live (not yet final) words also
+appear in a small bubble right next to the text cursor (caret) of the field
+you dictate into, found through `GetGUIThreadInfo` of the foreground
+window; applications that expose no Win32 caret get it next to the mouse
+pointer. The bubble never takes focus and lets clicks through.
+
+### Supported fields (`injection.extra_target_classes`)
+
+Besides standard `Edit`/RichEdit controls, text is typed into the window
+classes listed here. Default: Chromium (`Chrome_RenderWidgetHostHWND`:
+Chrome, Edge, Electron apps), Firefox (`MozillaWindowClass`), Word
+(`_WwG`) and the Windows 11 Notepad (`RichEditD2DPT`). These classes do not
+report a password flag through Win32, so a password field inside a browser
+cannot be detected; remove a class to stop typing into that application.
+
+### English term beside the Persian (`processing.term_style`)
+
+`term_style = "bilingual"` (default) keeps the dictated Persian words and
+adds the English term after them: `فشار خون (BP)`, `آسپرین (aspirin)`.
+`"replace"` writes only the English term (previous behavior). Because the
+Persian always stays in bilingual mode, `enable_context_dependent_terms =
+true` is a safe way to get glosses for everyday words such as فشار خون,
+قند خون or نبض.
+
 ### Live injection (`injection.mode`)
 
-- `mode = "live"` (default): as soon as the recognizer commits a finished
+- `mode = "streaming"` (default): words are typed into the field **while
+  you speak**. A word of the open sentence is typed once the recognizer has
+  kept it unchanged for `injection.stream_stable_ms` (default 600 ms; the
+  newest word waits twice as long, and a word continued by a joined
+  sub-word waits for it). When the sentence is committed, the medical
+  pipeline runs on the final words and only the part that differs from what
+  was already typed is corrected: Backspace over the changed tail (one per
+  character, after the same target revalidation as typing), then the final
+  text, e.g. `آسپرین` typed live becomes `آسپرین (aspirin)` with no
+  Backspace at all. If the recognizer rewrites words already typed,
+  streaming pauses until the commit corrects them. If the field lost focus
+  before the commit, nothing is erased and the final sentence goes to the
+  recovery list. Streaming waits while earlier sentences are pending, so
+  text always arrives in order.
+- `mode = "live"`: as soon as the recognizer commits a finished
   sentence (or an utterance boundary arrives with no sentence open), only
   that new segment runs through the medical text pipeline and is typed into
   the target captured at Start, through the same guarded injector

@@ -32,7 +32,11 @@ pub const ES_PASSWORD: i32 = 0x0020;
 
 /// Window classes of Sones' own user interface. Text is never typed into
 /// them, even when one of them is (unexpectedly) foreground.
-pub const OWN_WINDOW_CLASSES: &[&str] = &["sones_overlay", "sones_injection_lab_tool"];
+pub const OWN_WINDOW_CLASSES: &[&str] = &[
+    "sones_overlay",
+    "sones_caret_bubble",
+    "sones_injection_lab_tool",
+];
 
 /// `WS_DISABLED` style bit: the control does not accept input at all.
 pub const WS_DISABLED: i32 = 0x0800_0000;

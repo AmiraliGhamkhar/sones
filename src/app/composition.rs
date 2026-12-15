@@ -23,7 +23,8 @@ use crate::injection::recovery_store::RecoveryStore;
 use crate::injection::{FocusTarget, RefuseReason, TargetDescriptor, WindowId};
 
 use super::live::{LiveDelivery, compose_segment};
-use crate::processing::{NormalizeOptions, Pipeline};
+use super::stream::{StreamState, align_separator, plan_correction};
+use crate::processing::{NormalizeOptions, Pipeline, TermStyle};
 use crate::ui::floating::{UiAction, UiMailbox, UiSnapshot, error_message_fa};
 
 /// Minimum spacing between focus probes while sentences are pending
@@ -76,6 +77,8 @@ pub struct ApplicationCore<H: CaptureHost, P: InjectionPlatform> {
     /// follow_focus: when the pending queue was last probed and which
     /// valid field (foreground, focus) that probe resolved.
     pending_probe: Option<(Instant, Option<(WindowId, WindowId)>)>,
+    /// streaming: words of the open sentence typed while speaking.
+    stream: StreamState,
 }
 
 impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
@@ -96,7 +99,8 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
             },
             config.processing.enable_context_dependent_terms,
         )?
-        .with_remove_fillers(config.processing.remove_fillers);
+        .with_remove_fillers(config.processing.remove_fillers)
+        .with_term_style(TermStyle::from_config(&config.processing.term_style));
         let spec = DictationSpec {
             engine_factory,
             queue_capacity_frames: (config.audio.queue_capacity_ms as usize)
@@ -119,7 +123,7 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
             InjectorConfig {
                 strategy: config.injection.strategy(),
                 clipboard_fallback: config.injection.clipboard_fallback,
-                ..InjectorConfig::default()
+                extra_target_classes: config.injection.extra_target_classes.clone(),
             },
         );
         let mut core = Self {
@@ -145,6 +149,7 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
             pending: Vec::new(),
             delivered_to: Vec::new(),
             pending_probe: None,
+            stream: StreamState::new(),
         };
         core.refresh_microphone();
         Ok(core)
@@ -204,6 +209,7 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
             self.pending.clear();
             self.delivered_to.clear();
             self.pending_probe = None;
+            self.stream = StreamState::new();
             match self.injector.capture_target() {
                 Ok(target) => self.target = Some(target),
                 Err(reason) => self.target_capture_error = Some(reason),
@@ -407,7 +413,126 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
         if delivered == 0 && self.follows_focus() && !self.pending.is_empty() {
             self.retry_pending()?;
         }
+        if self.config.injection.streaming() {
+            self.stream_open_sentence();
+        }
         Ok(delivered)
+    }
+
+    /// streaming: type the stable words of the open sentence. Only when no
+    /// earlier text waits (pending sentences, committed words not yet
+    /// delivered) and delivery has not failed, so the field always receives
+    /// text in order. A chunk that cannot be typed is dropped from the
+    /// recovery buffer again (the committed sentence is delivered in full
+    /// later) and stops streaming for this sentence.
+    fn stream_open_sentence(&mut self) {
+        if !self.pending.is_empty() || self.live.failure().is_some() {
+            return;
+        }
+        let transcript = self.controller.transcript();
+        if self
+            .live
+            .has_undelivered(&transcript.committed, transcript.truncated_words)
+        {
+            return;
+        }
+        let now = self.injector.platform_mut().now_ms();
+        self.stream.observe(&transcript.provisional, now);
+        let stable_ms = self.config.injection.stream_stable_ms;
+        // Peek first: resolving the target costs Win32 calls.
+        if self.stream.next_chunk(now, stable_ms, false).is_none() {
+            return;
+        }
+        let target = match self.stream.target().cloned() {
+            Some(target) => target,
+            None if self.follows_focus() => match self.injector.capture_target() {
+                Ok(target) => target,
+                Err(_) => return, // no valid field yet; words stay in the bubble
+            },
+            None => match self.target.clone() {
+                Some(target) => target,
+                None => return,
+            },
+        };
+        let separator = self.live.has_text()
+            && (!self.follows_focus() || self.delivered_to.contains(&target.focus));
+        let Some((words, chunk)) = self.stream.next_chunk(now, stable_ms, separator) else {
+            return;
+        };
+        let recovery_before = self.injector.recovery().len();
+        let report = self.injector.commit(&target, &chunk);
+        // Partial (provisional) words never belong in the recovery list.
+        let parked: Vec<u64> = self.injector.recovery().entries()[recovery_before..]
+            .iter()
+            .map(|entry| entry.id)
+            .collect();
+        for id in parked {
+            self.injector.recovery_mut().take(id);
+        }
+        let complete = report.fully_delivered();
+        if report.delivered_units > 0 || complete {
+            self.stream
+                .mark_typed(words, &report.delivered_text, &target, complete);
+            if !self.delivered_to.contains(&target.focus) {
+                self.delivered_to.push(target.focus);
+            }
+        }
+        if !complete {
+            tracing::debug!(
+                words,
+                "streaming chunk not delivered; sentence waits for its commit"
+            );
+        }
+    }
+
+    /// streaming: the open sentence was committed as `segment` (processed,
+    /// composed). Correct what was already typed into its field: Backspace
+    /// over the differing tail, then type the rest. When the field lost
+    /// focus, nothing is erased and the whole final sentence goes to the
+    /// recovery list. Returns false when nothing was streamed (the caller
+    /// delivers the segment the usual way).
+    fn finish_streamed(&mut self, segment: &str) -> bool {
+        let Some((typed, target)) = self.stream.finish() else {
+            return false;
+        };
+        let final_text = align_separator(&typed, segment);
+        let (backspaces, append) = plan_correction(&typed, &final_text);
+        if let Err(reason) = self.injector.erase(&target, backspaces) {
+            tracing::warn!(
+                backspaces,
+                reason = %reason,
+                "streamed sentence could not be corrected; final text goes to recovery"
+            );
+            let parked = final_text.trim_start();
+            let now = self.injector.platform_mut().now_ms();
+            self.injector.recovery_mut().push(
+                parked,
+                reason,
+                &TargetDescriptor::from_target(&target),
+                now,
+            );
+            self.live.note_parked(parked);
+            self.last_error_fa = Some(error_message_fa("injection failure").into());
+            return true;
+        }
+        if append.is_empty() {
+            return true;
+        }
+        let report = self.injector.commit(&target, &append);
+        if !report.fully_delivered() {
+            let reason = report
+                .failure
+                .clone()
+                .unwrap_or(RefuseReason::TargetDestroyed);
+            if !is_target_refusal(&reason) {
+                self.live.fail(reason);
+            }
+            self.last_error_fa = Some(error_message_fa("injection failure").into());
+        } else if report.clipboard_restore_error.is_some() {
+            self.last_error_fa = Some(error_message_fa("injection failure").into());
+        }
+        self.live.merge(report);
+        true
     }
 
     /// True when live sentences follow the focused field this episode.
@@ -586,6 +711,13 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
         };
         self.live.record(&segment);
 
+        if self.config.injection.streaming() && self.finish_streamed(&segment) {
+            if !flush {
+                self.persist_recovery()?;
+            }
+            return Ok(1);
+        }
+
         if self.follows_focus() {
             // Resolve the field focused now; hold the sentence (in order
             // behind any earlier held ones) when none is valid.
@@ -686,6 +818,7 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
             } else {
                 String::new()
             },
+            caret_preview: self.config.ui.caret_preview,
         }
     }
 

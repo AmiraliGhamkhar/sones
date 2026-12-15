@@ -27,6 +27,19 @@ struct FakeInjection {
     sent_to: Arc<Mutex<Vec<(WindowId, String)>>>,
     /// Focus the "user" moves to right after the next successful send.
     after_send: Arc<Mutex<Option<CurrentFocus>>>,
+    /// The simulated text field: typed text minus Backspaces.
+    field: Arc<Mutex<String>>,
+    /// Backspaces received.
+    backspaces: Arc<Mutex<usize>>,
+}
+
+/// Monotonic origin for the fake platform clock.
+fn fake_clock_ms() -> u64 {
+    static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    2 + START
+        .get_or_init(std::time::Instant::now)
+        .elapsed()
+        .as_millis() as u64
 }
 
 impl InjectionPlatform for FakeInjection {
@@ -67,6 +80,10 @@ impl InjectionPlatform for FakeInjection {
             .filter(|event| !event.key_up)
             .map(|event| event.unit)
             .collect();
+        self.field
+            .lock()
+            .unwrap()
+            .push_str(&String::from_utf16(&units).unwrap());
         let focus = self.current.lock().unwrap().focus;
         self.sent_to
             .lock()
@@ -111,7 +128,16 @@ impl InjectionPlatform for FakeInjection {
     }
 
     fn now_ms(&mut self) -> u64 {
-        2
+        fake_clock_ms()
+    }
+
+    fn send_backspaces(&mut self, count: usize) -> Result<usize, RefuseReason> {
+        let mut field = self.field.lock().unwrap();
+        for _ in 0..count {
+            field.pop();
+        }
+        *self.backspaces.lock().unwrap() += count;
+        Ok(count)
     }
 }
 
@@ -214,6 +240,8 @@ struct Handles {
     fail_sends: Arc<Mutex<usize>>,
     sent_to: Arc<Mutex<Vec<(WindowId, String)>>>,
     after_send: Arc<Mutex<Option<CurrentFocus>>>,
+    field: Arc<Mutex<String>>,
+    backspaces: Arc<Mutex<usize>>,
 }
 
 fn build_core_full(
@@ -225,6 +253,8 @@ fn build_core_full(
 ) -> (ApplicationCore<MockHost, FakeInjection>, Handles) {
     let sent_to = Arc::new(Mutex::new(Vec::new()));
     let after_send = Arc::new(Mutex::new(None));
+    let field = Arc::new(Mutex::new(String::new()));
+    let backspaces = Arc::new(Mutex::new(0));
     let sent = Arc::new(Mutex::new(Vec::new()));
     let fail_sends = Arc::new(Mutex::new(0));
     let shared_focus = Arc::new(Mutex::new(focus));
@@ -257,6 +287,8 @@ fn build_core_full(
             fail_sends: Arc::clone(&fail_sends),
             sent_to: Arc::clone(&sent_to),
             after_send: Arc::clone(&after_send),
+            field: Arc::clone(&field),
+            backspaces: Arc::clone(&backspaces),
         },
         RecoveryStore::in_dir(&dir),
     )
@@ -270,6 +302,8 @@ fn build_core_full(
             fail_sends,
             sent_to,
             after_send,
+            field,
+            backspaces,
         },
     )
 }
@@ -813,4 +847,126 @@ fn follow_focus_password_field_at_start_is_never_typed_into() {
         vec!["First sentence. Second one.".to_string()]
     );
     let _ = std::fs::remove_dir_all(&h.dir);
+}
+
+// ---------------------------------------------------------------------------
+// injection.mode = "streaming" (words typed while speaking)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn streaming_types_stable_words_before_the_sentence_is_final_then_adds_the_gloss() {
+    let focus = make_current(10, 11, "Edit", true, true, 0);
+    let script = ScriptedEngine::builder()
+        .on_frames(
+            1600,
+            vec![AsrEvent::Partial {
+                open: vec![word("بیمار", 0.0, 0.3), word("آسپرین", 0.3, 0.6)],
+                tail: vec![word("مصرف", 0.6, 0.9)],
+            }],
+        )
+        .finish_with(vec![AsrEvent::Committed(vec![
+            word("بیمار", 0.0, 0.3),
+            word("آسپرین", 0.3, 0.6),
+            word("مصرف", 0.6, 0.9),
+            word("کرد.", 0.9, 1.1),
+        ])])
+        .build_factory(&["fa"]);
+    let (mut app, handles) = build_core_full(
+        focus,
+        MockFailures::default(),
+        "streaming",
+        script,
+        |config| {
+            config.processing.enabled = true;
+            config.injection.stream_stable_ms = 100;
+        },
+    );
+    app.start().unwrap();
+    // Words reach the field while the sentence is still open.
+    pump_until(&mut app, |_| {
+        handles.field.lock().unwrap().contains("آسپرین")
+    });
+    assert!(handles.field.lock().unwrap().starts_with("بیمار آسپرین"));
+    app.stop().unwrap();
+    // The commit only appends: no Backspace, and the English term follows
+    // the Persian word.
+    assert_eq!(
+        handles.field.lock().unwrap().as_str(),
+        "بیمار آسپرین (aspirin) مصرف کرد."
+    );
+    assert_eq!(*handles.backspaces.lock().unwrap(), 0);
+    let _ = std::fs::remove_dir_all(handles.dir);
+}
+
+#[test]
+fn streaming_corrects_only_the_changed_tail_at_commit() {
+    let focus = make_current(10, 11, "Edit", true, true, 0);
+    let script = ScriptedEngine::builder()
+        .on_frames(
+            1600,
+            vec![AsrEvent::Partial {
+                open: vec![word("دما", 0.0, 0.3), word("\u{06F3}\u{06F7}", 0.3, 0.6)],
+                tail: vec![],
+            }],
+        )
+        .finish_with(vec![AsrEvent::Committed(vec![
+            word("دما", 0.0, 0.3),
+            word("\u{06F3}\u{06F7}", 0.3, 0.6),
+        ])])
+        .build_factory(&["fa"]);
+    let (mut app, handles) = build_core_full(
+        focus,
+        MockFailures::default(),
+        "streaming",
+        script,
+        |config| {
+            config.processing.enabled = true;
+            config.injection.stream_stable_ms = 100;
+        },
+    );
+    app.start().unwrap();
+    pump_until(&mut app, |_| {
+        handles.field.lock().unwrap().contains("\u{06F3}\u{06F7}")
+    });
+    app.stop().unwrap();
+    // Persian digits typed live become ASCII after the pipeline: only the
+    // number is erased and retyped.
+    assert_eq!(handles.field.lock().unwrap().as_str(), "دما 37.");
+    assert_eq!(*handles.backspaces.lock().unwrap(), 2);
+    let _ = std::fs::remove_dir_all(handles.dir);
+}
+
+#[test]
+fn streaming_never_erases_after_focus_moved_and_parks_the_final_sentence() {
+    let focus = make_current(10, 11, "Edit", true, true, 0);
+    let script = ScriptedEngine::builder()
+        .on_frames(
+            1600,
+            vec![AsrEvent::Partial {
+                open: vec![word("one", 0.0, 0.3), word("two", 0.3, 0.6)],
+                tail: vec![],
+            }],
+        )
+        .finish_with(vec![AsrEvent::Committed(vec![
+            word("one", 0.0, 0.3),
+            word("too.", 0.3, 0.6),
+        ])])
+        .build_factory(&["en"]);
+    let (mut app, handles) = build_core_full(
+        focus,
+        MockFailures::default(),
+        "streaming",
+        script,
+        |config| config.injection.stream_stable_ms = 100,
+    );
+    app.start().unwrap();
+    pump_until(&mut app, |_| handles.field.lock().unwrap().contains("two"));
+    // The user clicks into another field before the sentence is final.
+    *handles.focus.lock().unwrap() = make_current(10, 12, "Edit", true, true, 0);
+    app.stop().unwrap();
+    assert_eq!(*handles.backspaces.lock().unwrap(), 0);
+    assert_eq!(handles.field.lock().unwrap().as_str(), "one two");
+    let recovered = app.review_recovery().unwrap();
+    assert!(recovered.iter().any(|t| t == "one too."), "{recovered:?}");
+    let _ = std::fs::remove_dir_all(handles.dir);
 }

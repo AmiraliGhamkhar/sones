@@ -214,6 +214,18 @@ pub trait InjectionPlatform {
 
     /// Monotonic milliseconds for report/recovery timestamps.
     fn now_ms(&mut self) -> u64;
+
+    /// Synthesize `count` Backspace key presses (goes to the current input
+    /// destination); returns how many were delivered. Used only by
+    /// streaming delivery to correct words it typed itself moments
+    /// earlier. Platforms without key synthesis refuse.
+    fn send_backspaces(&mut self, count: usize) -> Result<usize, RefuseReason> {
+        let _ = count;
+        Err(RefuseReason::SendInputFailed {
+            delivered_units: 0,
+            planned_units: count,
+        })
+    }
 }
 
 /// Orchestrates capture, validation, delivery and recovery.
@@ -298,6 +310,25 @@ impl<P: InjectionPlatform> Injector<P> {
         let now = self.platform.query_focus()?;
         revalidate(target, &now)?;
         classify_target(&now, &self.config.extra_target_classes)
+    }
+
+    /// Erase the last `count` characters Sones itself typed into `target`
+    /// (streaming correction). The target is revalidated immediately
+    /// before the key presses, exactly like [`Injector::commit`]; nothing
+    /// is erased when focus moved. Returns the number of Backspaces sent.
+    pub fn erase(&mut self, target: &FocusTarget, count: usize) -> Result<usize, RefuseReason> {
+        if count == 0 {
+            return Ok(0);
+        }
+        self.revalidate_now(target)?;
+        let sent = self.platform.send_backspaces(count)?;
+        if sent < count {
+            return Err(RefuseReason::SendInputFailed {
+                delivered_units: sent,
+                planned_units: count,
+            });
+        }
+        Ok(sent)
     }
 
     /// Commit `text` to the captured `target` (requirements 6–16).

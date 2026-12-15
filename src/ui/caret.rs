@@ -1,0 +1,369 @@
+//! Live-words bubble next to the text cursor (Win32).
+//!
+//! A tiny top-most popup that shows the recognizer's current (not yet
+//! final) words right next to the caret of the field the user dictates
+//! into, so the eyes never leave the text. It never takes focus and never
+//! receives the mouse:
+//!
+//! * `WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST` plus
+//!   `WS_EX_TRANSPARENT | WS_EX_LAYERED` (clicks fall through to the field);
+//! * only ever shown through `SetWindowPos(SWP_NOACTIVATE)`;
+//! * its class (`sones_caret_bubble`) is one of Sones' own window classes,
+//!   so text is never typed into it.
+//!
+//! The caret position comes from `GetGUIThreadInfo` of the foreground
+//! thread (`rcCaret` in `hwndCaret` client coordinates). Applications that
+//! do not expose a Win32 caret get the bubble next to the mouse pointer.
+//! Placement decisions are in [`crate::ui::layout::bubble_origin`].
+
+use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows::Win32::Graphics::Gdi::{
+    BeginPaint, ClientToScreen, CreateSolidBrush, DT_CALCRECT, DT_LEFT, DT_RIGHT, DT_RTLREADING,
+    DT_WORDBREAK, DeleteObject, DrawTextW, EndPaint, FillRect, FrameRect, GetDC, GetMonitorInfoW,
+    HBRUSH, HFONT, HGDIOBJ, InvalidateRect, MONITOR_DEFAULTTONEAREST, MONITORINFO,
+    MonitorFromPoint, PAINTSTRUCT, ReleaseDC, SelectObject, SetBkMode, SetTextColor, TRANSPARENT,
+};
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::UI::WindowsAndMessaging::{
+    CreateWindowExW, DefWindowProcW, DestroyWindow, GUITHREADINFO, GWLP_USERDATA, GetCursorPos,
+    GetForegroundWindow, GetGUIThreadInfo, GetWindowLongPtrW, GetWindowThreadProcessId,
+    HWND_TOPMOST, LWA_ALPHA, RegisterClassW, SWP_HIDEWINDOW, SWP_NOACTIVATE, SWP_NOMOVE,
+    SWP_NOSIZE, SWP_SHOWWINDOW, SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos,
+    WINDOW_EX_STYLE, WM_DESTROY, WM_ERASEBKGND, WM_MOUSEACTIVATE, WM_NCHITTEST, WM_PAINT,
+    WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_EX_TRANSPARENT,
+    WS_POPUP,
+};
+
+use crate::ui::floating::{TextDirection, text_direction};
+use crate::ui::layout::{self, BUBBLE_MAX_WIDTH};
+
+const MA_NOACTIVATE: isize = 3;
+/// `HTTRANSPARENT`: the bubble is not a hit-test target.
+const HT_TRANSPARENT: isize = -1;
+/// Inner padding (pixels).
+const PAD: i32 = 8;
+/// Characters of the live hypothesis shown (newest words).
+const MAX_CHARS: usize = 220;
+
+fn wide(text: &str) -> Vec<u16> {
+    text.encode_utf16().chain(std::iter::once(0)).collect()
+}
+
+fn rgb(r: u8, g: u8, b: u8) -> COLORREF {
+    COLORREF(u32::from(r) | (u32::from(g) << 8) | (u32::from(b) << 16))
+}
+
+struct BubbleState {
+    text: String,
+    high_contrast: bool,
+    font: HFONT,
+}
+
+/// The caret bubble window. Created, driven and dropped on the overlay's
+/// thread.
+pub struct CaretBubble {
+    hwnd: HWND,
+    state: Box<BubbleState>,
+    visible: bool,
+    last: Option<(i32, i32, i32, i32)>,
+}
+
+fn register_class() -> Result<(), String> {
+    static CLASS: std::sync::OnceLock<Result<(), String>> = std::sync::OnceLock::new();
+    CLASS
+        .get_or_init(|| {
+            let instance =
+                unsafe { GetModuleHandleW(None) }.map_err(|e| format!("GetModuleHandleW: {e}"))?;
+            let name = wide("sones_caret_bubble");
+            let class = WNDCLASSW {
+                lpfnWndProc: Some(bubble_wnd_proc),
+                hInstance: instance.into(),
+                lpszClassName: windows::core::PCWSTR(name.as_ptr()),
+                ..Default::default()
+            };
+            if unsafe { RegisterClassW(&class) } == 0 {
+                return Err("RegisterClassW(sones_caret_bubble) failed".into());
+            }
+            Ok(())
+        })
+        .clone()
+}
+
+/// The caret of the foreground thread in screen coordinates
+/// `(left, top, height)`, or the mouse pointer when there is none.
+pub fn caret_anchor() -> Option<(i32, i32, i32)> {
+    let foreground = unsafe { GetForegroundWindow() };
+    if !foreground.0.is_null() {
+        let thread = unsafe { GetWindowThreadProcessId(foreground, None) };
+        let mut info = GUITHREADINFO {
+            cbSize: core::mem::size_of::<GUITHREADINFO>() as u32,
+            ..Default::default()
+        };
+        if unsafe { GetGUIThreadInfo(thread, &mut info) }.is_ok() && !info.hwndCaret.0.is_null() {
+            let r = info.rcCaret;
+            let mut p = POINT {
+                x: r.left,
+                y: r.top,
+            };
+            let height = (r.bottom - r.top).max(1);
+            if unsafe { ClientToScreen(info.hwndCaret, &mut p) }.as_bool() && (r.bottom > r.top) {
+                return Some((p.x, p.y, height));
+            }
+        }
+    }
+    let mut p = POINT::default();
+    unsafe { GetCursorPos(&mut p) }
+        .ok()
+        .map(|_| (p.x + 4, p.y + 4, 18))
+}
+
+fn work_area(x: i32, y: i32) -> layout::Rect {
+    let monitor = unsafe { MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONEAREST) };
+    let mut info = MONITORINFO {
+        cbSize: core::mem::size_of::<MONITORINFO>() as u32,
+        ..Default::default()
+    };
+    if unsafe { GetMonitorInfoW(monitor, &mut info) }.as_bool() {
+        let w = info.rcWork;
+        layout::Rect {
+            left: w.left,
+            top: w.top,
+            right: w.right,
+            bottom: w.bottom,
+        }
+    } else {
+        layout::Rect {
+            left: 0,
+            top: 0,
+            right: 1920,
+            bottom: 1080,
+        }
+    }
+}
+
+fn format_for(text: &str) -> u32 {
+    if text_direction(text) == TextDirection::RightToLeft {
+        DT_WORDBREAK.0 | DT_RTLREADING.0 | DT_RIGHT.0
+    } else {
+        DT_WORDBREAK.0 | DT_LEFT.0
+    }
+}
+
+impl CaretBubble {
+    /// Create the bubble hidden. `font` stays owned by the caller (the
+    /// overlay) and must outlive the bubble.
+    pub fn create(font: HFONT) -> Result<Self, String> {
+        register_class()?;
+        let instance =
+            unsafe { GetModuleHandleW(None) }.map_err(|e| format!("GetModuleHandleW: {e}"))?;
+        let mut state = Box::new(BubbleState {
+            text: String::new(),
+            high_contrast: false,
+            font,
+        });
+        let name = wide("sones_caret_bubble");
+        let title = wide("sones live");
+        let hwnd = unsafe {
+            CreateWindowExW(
+                WINDOW_EX_STYLE(
+                    WS_EX_TOOLWINDOW.0
+                        | WS_EX_NOACTIVATE.0
+                        | WS_EX_TOPMOST.0
+                        | WS_EX_TRANSPARENT.0
+                        | WS_EX_LAYERED.0,
+                ),
+                windows::core::PCWSTR(name.as_ptr()),
+                windows::core::PCWSTR(title.as_ptr()),
+                WS_POPUP,
+                0,
+                0,
+                10,
+                10,
+                None,
+                None,
+                Some(instance.into()),
+                None,
+            )
+        }
+        .map_err(|e| format!("CreateWindowExW(caret bubble): {e}"))?;
+        let ptr: *mut BubbleState = &mut *state;
+        unsafe {
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, ptr as isize);
+            let _ = SetLayeredWindowAttributes(hwnd, COLORREF(0), 235, LWA_ALPHA);
+        }
+        Ok(Self {
+            hwnd,
+            state,
+            visible: false,
+            last: None,
+        })
+    }
+
+    /// Window handle (tests, diagnostics).
+    pub fn hwnd(&self) -> HWND {
+        self.hwnd
+    }
+
+    /// Show `text` next to the caret, or hide the bubble when it is empty.
+    pub fn update(&mut self, text: &str, high_contrast: bool) {
+        let text = layout::tail_chars(text.trim(), MAX_CHARS);
+        if text.is_empty() {
+            self.hide();
+            return;
+        }
+        let Some(anchor) = caret_anchor() else {
+            self.hide();
+            return;
+        };
+        let changed = self.state.text != text || self.state.high_contrast != high_contrast;
+        if changed {
+            self.state.text = text.to_string();
+            self.state.high_contrast = high_contrast;
+        }
+        let (w, h) = self.measure(text);
+        let rtl = text_direction(text) == TextDirection::RightToLeft;
+        let (x, y) = layout::bubble_origin(anchor, (w, h), work_area(anchor.0, anchor.1), rtl);
+        let geometry = (x, y, w, h);
+        if self.last != Some(geometry) || !self.visible {
+            unsafe {
+                let _ = SetWindowPos(
+                    self.hwnd,
+                    Some(HWND_TOPMOST),
+                    x,
+                    y,
+                    w,
+                    h,
+                    SWP_NOACTIVATE | SWP_SHOWWINDOW,
+                );
+            }
+            self.last = Some(geometry);
+            self.visible = true;
+        }
+        if changed {
+            unsafe {
+                let _ = InvalidateRect(Some(self.hwnd), None, false);
+            }
+        }
+    }
+
+    /// Hide without activating anything.
+    pub fn hide(&mut self) {
+        if !self.visible {
+            return;
+        }
+        unsafe {
+            let _ = SetWindowPos(
+                self.hwnd,
+                None,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_HIDEWINDOW,
+            );
+        }
+        self.visible = false;
+    }
+
+    fn measure(&self, text: &str) -> (i32, i32) {
+        let mut buf: Vec<u16> = text.encode_utf16().collect();
+        let mut r = RECT {
+            left: 0,
+            top: 0,
+            right: BUBBLE_MAX_WIDTH - 2 * PAD,
+            bottom: 0,
+        };
+        unsafe {
+            let hdc = GetDC(Some(self.hwnd));
+            let old = SelectObject(hdc, HGDIOBJ(self.state.font.0));
+            DrawTextW(
+                hdc,
+                &mut buf,
+                &mut r,
+                windows::Win32::Graphics::Gdi::DRAW_TEXT_FORMAT(format_for(text) | DT_CALCRECT.0),
+            );
+            SelectObject(hdc, old);
+            ReleaseDC(Some(self.hwnd), hdc);
+        }
+        let w = (r.right - r.left + 2 * PAD).clamp(40, BUBBLE_MAX_WIDTH);
+        let h = (r.bottom - r.top + 2 * PAD).clamp(24, 200);
+        (w, h)
+    }
+}
+
+impl Drop for CaretBubble {
+    fn drop(&mut self) {
+        unsafe {
+            SetWindowLongPtrW(self.hwnd, GWLP_USERDATA, 0);
+            let _ = DestroyWindow(self.hwnd);
+        }
+    }
+}
+
+fn paint(hwnd: HWND, state: &BubbleState) {
+    let (bg, fg, border) = if state.high_contrast {
+        (rgb(0, 0, 0), rgb(255, 255, 0), rgb(255, 255, 0))
+    } else {
+        (rgb(32, 33, 36), rgb(235, 235, 235), rgb(95, 99, 104))
+    };
+    let mut ps = PAINTSTRUCT::default();
+    let hdc = unsafe { BeginPaint(hwnd, &mut ps) };
+    let mut client = RECT::default();
+    unsafe {
+        let _ = windows::Win32::UI::WindowsAndMessaging::GetClientRect(hwnd, &mut client);
+        let brush: HBRUSH = CreateSolidBrush(bg);
+        FillRect(hdc, &client, brush);
+        let _ = DeleteObject(HGDIOBJ(brush.0));
+        let brush: HBRUSH = CreateSolidBrush(border);
+        FrameRect(hdc, &client, brush);
+        let _ = DeleteObject(HGDIOBJ(brush.0));
+        SetBkMode(hdc, TRANSPARENT);
+        SelectObject(hdc, HGDIOBJ(state.font.0));
+        SetTextColor(hdc, fg);
+    }
+    let mut buf: Vec<u16> = state.text.encode_utf16().collect();
+    let mut r = RECT {
+        left: client.left + PAD,
+        top: client.top + PAD,
+        right: client.right - PAD,
+        bottom: client.bottom - PAD,
+    };
+    unsafe {
+        DrawTextW(
+            hdc,
+            &mut buf,
+            &mut r,
+            windows::Win32::Graphics::Gdi::DRAW_TEXT_FORMAT(format_for(&state.text)),
+        );
+        let _ = EndPaint(hwnd, &ps);
+    }
+}
+
+unsafe extern "system" fn bubble_wnd_proc(
+    hwnd: HWND,
+    msg: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+) -> LRESULT {
+    if msg == WM_MOUSEACTIVATE {
+        return LRESULT(MA_NOACTIVATE);
+    }
+    if msg == WM_NCHITTEST {
+        return LRESULT(HT_TRANSPARENT);
+    }
+    let ptr = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } as *mut BubbleState;
+    if ptr.is_null() || msg == WM_DESTROY {
+        return unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) };
+    }
+    // SAFETY: the pointer is the `Box<BubbleState>` owned by `CaretBubble`,
+    // cleared before the box is dropped, and only used on this thread.
+    let state = unsafe { &*ptr };
+    match msg {
+        WM_ERASEBKGND => LRESULT(1),
+        WM_PAINT => {
+            paint(hwnd, state);
+            LRESULT(0)
+        }
+        _ => unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },
+    }
+}

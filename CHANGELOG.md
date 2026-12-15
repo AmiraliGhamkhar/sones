@@ -3,6 +3,24 @@
 All notable changes to sones. Versions follow [SemVer](https://semver.org/);
 the format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+
+### Live words at the caret, streaming typing, bilingual terms
+- `injection.mode = "streaming"` (new default): words are typed into the
+  focused field while the user speaks, once a word has been stable for
+  `injection.stream_stable_ms` (default 600 ms). When the recogniser revises
+  recent words, only the changed tail is corrected with Backspace. This
+  replaces the Phase 1 append-only guarantee for streaming mode; `"live"`
+  (sentence by sentence, append-only) and `"on_stop"` remain available.
+- `ui.caret_preview = true`: a small bubble next to the text caret (mouse
+  cursor as fallback) shows the words still being recognised.
+- `processing.term_style = "bilingual"` (new default): scientific terms are
+  written as Persian with the English term beside it, e.g. «آسپرین (aspirin)»;
+  `"replace"` keeps the previous behaviour.
+- `injection.extra_target_classes`: Chrome, Firefox, Word and WordPad
+  editors are accepted as typing targets by default.
+- Not yet verified on real Windows hardware.
+
 ## [0.2.0-rc.1] — 2026-12-14
 
 First release candidate of the live-dictation and medical-style work

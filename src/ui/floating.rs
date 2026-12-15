@@ -65,6 +65,8 @@ pub struct UiSnapshot {
     pub inspect_recovery: bool,
     /// User-reviewed local recovery text; empty unless explicitly opened.
     pub recovery_text: String,
+    /// Show the live words next to the text cursor (`ui.caret_preview`).
+    pub caret_preview: bool,
 }
 
 impl Default for UiSnapshot {
@@ -83,6 +85,7 @@ impl Default for UiSnapshot {
             inspect_text: false,
             inspect_recovery: false,
             recovery_text: String::new(),
+            caret_preview: true,
         }
     }
 }

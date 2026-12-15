@@ -114,3 +114,47 @@ pub fn send_ctrl_v() -> Result<(), RefuseReason> {
     }
     Ok(())
 }
+
+/// Synthesize `count` Backspace presses (virtual-key `VK_BACK` down/up) for
+/// streaming correction; returns how many complete presses were inserted.
+/// Callers revalidate the target first (the [`Injector`] does).
+pub fn send_backspaces(count: usize) -> Result<usize, RefuseReason> {
+    use windows::Win32::UI::Input::KeyboardAndMouse::VK_BACK;
+
+    if count == 0 {
+        return Ok(0);
+    }
+    let key = |flags: KEYBD_EVENT_FLAGS| INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 {
+            ki: KEYBDINPUT {
+                wVk: VK_BACK,
+                wScan: 0,
+                dwFlags: flags,
+                time: 0,
+                dwExtraInfo: 0,
+            },
+        },
+    };
+    let mut inputs = Vec::with_capacity(count * 2);
+    for _ in 0..count {
+        inputs.push(key(KEYBD_EVENT_FLAGS(0)));
+        inputs.push(key(KEYEVENTF_KEYUP));
+    }
+    let inserted = unsafe { SendInput(&inputs, core::mem::size_of::<INPUT>() as i32) } as usize;
+    if inserted % 2 == 1 {
+        let _ = unsafe {
+            SendInput(
+                &[key(KEYEVENTF_KEYUP)],
+                core::mem::size_of::<INPUT>() as i32,
+            )
+        };
+    }
+    if inserted == 0 {
+        return Err(RefuseReason::SendInputFailed {
+            delivered_units: 0,
+            planned_units: count,
+        });
+    }
+    Ok((inserted / 2).min(count))
+}

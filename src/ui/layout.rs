@@ -173,6 +173,36 @@ impl Button {
     }
 }
 
+/// Maximum width of the caret preview bubble (pixels).
+pub const BUBBLE_MAX_WIDTH: i32 = 520;
+/// Gap between the caret and the bubble (pixels).
+pub const BUBBLE_GAP: i32 = 6;
+
+/// Screen position of the caret preview bubble.
+///
+/// `caret` is the caret rectangle in screen coordinates (left, top, height),
+/// `size` the bubble size and `work` the monitor work area. The bubble sits
+/// just below the caret (above it when there is no room below), with its
+/// right edge at the caret for right-to-left text and its left edge at the
+/// caret otherwise, and is kept inside the work area.
+pub fn bubble_origin(
+    caret: (i32, i32, i32),
+    size: (i32, i32),
+    work: Rect,
+    rtl: bool,
+) -> (i32, i32) {
+    let (cx, ctop, ch) = caret;
+    let (w, h) = size;
+    let mut x = if rtl { cx - w + 12 } else { cx - 12 };
+    let mut y = ctop + ch.max(1) + BUBBLE_GAP;
+    if y + h > work.bottom {
+        y = ctop - h - BUBBLE_GAP;
+    }
+    x = x.min(work.right - w).max(work.left);
+    y = y.min(work.bottom - h).max(work.top);
+    (x, y)
+}
+
 /// Keep at most `max_chars` characters from the end of `text`, so the
 /// newest dictated words stay visible in the small overlay.
 pub fn tail_chars(text: &str, max_chars: usize) -> &str {
@@ -199,6 +229,36 @@ mod tests {
                 assert!(r.right < button_rect(i + 1).left);
             }
         }
+    }
+
+    #[test]
+    fn bubble_sits_below_the_caret_and_stays_on_screen() {
+        let work = Rect {
+            left: 0,
+            top: 0,
+            right: 1920,
+            bottom: 1040,
+        };
+        // Below the caret, right edge near it for RTL.
+        assert_eq!(
+            bubble_origin((800, 300, 20), (200, 30), work, true),
+            (612, 326)
+        );
+        assert_eq!(
+            bubble_origin((800, 300, 20), (200, 30), work, false),
+            (788, 326)
+        );
+        // No room below: above the caret.
+        assert_eq!(
+            bubble_origin((800, 1020, 18), (200, 30), work, false),
+            (788, 984)
+        );
+        // Clamped at the edges.
+        assert_eq!(bubble_origin((5, 300, 20), (200, 30), work, true).0, 0);
+        assert_eq!(
+            bubble_origin((1910, 300, 20), (200, 30), work, false).0,
+            1720
+        );
     }
 
     #[test]

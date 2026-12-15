@@ -225,6 +225,10 @@ pub struct UiConfig {
     pub high_contrast: bool,
     /// Global start/stop hotkey, e.g. `"Ctrl+Alt+Space"`.
     pub hotkey: String,
+    /// Show the live (not yet final) words in a small bubble next to the
+    /// text cursor (caret) of the field being dictated into. Falls back to
+    /// the mouse pointer when the application exposes no caret.
+    pub caret_preview: bool,
 }
 
 /// `[processing]` — deterministic medical text processing.
@@ -246,6 +250,11 @@ pub struct ProcessingConfig {
     /// adjacent exact word repeats (default: on). Never touches a number,
     /// dose, unit or negation, or a word next to one.
     pub remove_fillers: bool,
+    /// How a terminology rule writes its term: "bilingual" keeps the
+    /// dictated Persian words and adds the English term after them in
+    /// parentheses («فشار خون (BP)»); "replace" writes only the English
+    /// term (previous behavior). ASR-misrecognition fixes always replace.
+    pub term_style: String,
 }
 
 impl ProcessingConfig {
@@ -281,12 +290,36 @@ pub struct InjectionConfig {
     pub strategy: String,
     /// Allow the controlled clipboard fallback after SendInput failures.
     pub clipboard_fallback: bool,
+    /// `mode = "streaming"`: how long (ms) a word of the open sentence must
+    /// stay unchanged in the recognizer's hypothesis before it is typed.
+    pub stream_stable_ms: u64,
+    /// Window classes accepted as text targets besides the standard
+    /// EDIT/RichEdit controls (browsers, Word, Windows 11 Notepad, …).
+    /// These classes do not expose a password flag through Win32, so a
+    /// browser password field cannot be detected and refused.
+    pub extra_target_classes: Vec<String>,
 }
 
+/// Default extra target classes: Chromium (Chrome, Edge, Electron apps),
+/// Firefox, Microsoft Word and Windows 11 Notepad.
+pub const DEFAULT_EXTRA_TARGET_CLASSES: &[&str] = &[
+    "Chrome_RenderWidgetHostHWND",
+    "MozillaWindowClass",
+    "_WwG",
+    "RichEditD2DPT",
+];
+
 impl InjectionConfig {
-    /// True when committed sentences are delivered live (`mode = "live"`).
+    /// True when text is delivered during dictation (`mode = "live"` or
+    /// `"streaming"`).
     pub fn live(&self) -> bool {
-        self.mode == "live"
+        self.mode == "live" || self.mode == "streaming"
+    }
+
+    /// True when stable words of the open sentence are typed while the
+    /// user is still speaking (`mode = "streaming"`).
+    pub fn streaming(&self) -> bool {
+        self.mode == "streaming"
     }
 
     /// True when live sentences follow the focused text field
@@ -389,6 +422,7 @@ impl Default for ProcessingConfig {
             digits: "ascii".into(),
             enable_context_dependent_terms: false,
             remove_fillers: true,
+            term_style: "bilingual".into(),
         }
     }
 }
@@ -401,6 +435,7 @@ impl Default for UiConfig {
             position_y: Some(24),
             high_contrast: false,
             hotkey: crate::ui::hotkey::DEFAULT_HOTKEY.to_string(),
+            caret_preview: true,
         }
     }
 }
@@ -408,10 +443,15 @@ impl Default for UiConfig {
 impl Default for InjectionConfig {
     fn default() -> Self {
         Self {
-            mode: "live".into(),
+            mode: "streaming".into(),
             target: "follow_focus".into(),
             strategy: "auto".into(),
             clipboard_fallback: true,
+            stream_stable_ms: 600,
+            extra_target_classes: DEFAULT_EXTRA_TARGET_CLASSES
+                .iter()
+                .map(|c| (*c).to_string())
+                .collect(),
         }
     }
 }
@@ -602,11 +642,37 @@ impl Config {
             }
         }
         match self.injection.mode.as_str() {
-            "live" | "on_stop" => {}
+            "streaming" | "live" | "on_stop" => {}
             other => {
                 return Err(invalid(
                     "injection.mode",
-                    &format!("must be live|on_stop, got \"{other}\""),
+                    &format!("must be streaming|live|on_stop, got \"{other}\""),
+                ));
+            }
+        }
+        if !(100..=10_000).contains(&self.injection.stream_stable_ms) {
+            return Err(invalid(
+                "injection.stream_stable_ms",
+                "must be between 100 and 10000",
+            ));
+        }
+        if self
+            .injection
+            .extra_target_classes
+            .iter()
+            .any(|c| c.trim().is_empty() || c.len() > 255)
+        {
+            return Err(invalid(
+                "injection.extra_target_classes",
+                "class names must be non-empty and at most 255 characters",
+            ));
+        }
+        match self.processing.term_style.as_str() {
+            "bilingual" | "replace" => {}
+            other => {
+                return Err(invalid(
+                    "processing.term_style",
+                    &format!("must be bilingual|replace, got \"{other}\""),
                 ));
             }
         }
@@ -746,9 +812,30 @@ mod tests {
     }
 
     #[test]
-    fn injection_mode_defaults_to_live_and_is_validated() {
+    fn injection_mode_defaults_to_streaming_and_is_validated() {
         let cfg = Config::default();
-        assert_eq!(cfg.injection.mode, "live");
+        assert_eq!(cfg.injection.mode, "streaming");
+        assert!(cfg.injection.live() && cfg.injection.streaming());
+        let cfg = Config::from_toml_str("[injection]\nmode = \"live\"\n").unwrap();
+        assert!(cfg.injection.live() && !cfg.injection.streaming());
+        let err = Config::from_toml_str("[injection]\nstream_stable_ms = 5\n")
+            .unwrap()
+            .validate()
+            .unwrap_err();
+        assert!(err.to_string().contains("stream_stable_ms"), "{err}");
+        let err = Config::from_toml_str("[processing]\nterm_style = \"both\"\n")
+            .unwrap()
+            .validate()
+            .unwrap_err();
+        assert!(err.to_string().contains("term_style"), "{err}");
+        assert_eq!(Config::default().processing.term_style, "bilingual");
+        assert!(
+            Config::default()
+                .injection
+                .extra_target_classes
+                .iter()
+                .any(|c| c == "Chrome_RenderWidgetHostHWND")
+        );
         assert!(cfg.injection.live());
         let cfg = Config::from_toml_str("[injection]\nmode = \"on_stop\"\n").unwrap();
         cfg.validate().unwrap();
