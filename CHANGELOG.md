@@ -3,7 +3,7 @@
 All notable changes to sones. Versions follow [SemVer](https://semver.org/);
 the format follows [Keep a Changelog](https://keepachangelog.com/).
 
-## [Unreleased]
+## [0.2.0-rc.2] — 2026-12-15
 
 ### Live words at the caret, streaming typing, bilingual terms
 - `injection.mode = "streaming"` (new default): words are typed into the

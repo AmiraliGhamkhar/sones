@@ -112,7 +112,7 @@ dependencies = [
 
 [[package]]
 name = "sones"
-version = "0.2.0-rc.1"
+version = "0.2.0-rc.2"
 dependencies = [
  "cpal",
  "serde",
