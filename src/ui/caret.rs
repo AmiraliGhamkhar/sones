@@ -266,6 +266,9 @@ impl CaretBubble {
     }
 
     fn measure(&self, text: &str) -> (i32, i32) {
+        if text.is_empty() {
+            return (40, 24);
+        }
         let mut buf: Vec<u16> = text.encode_utf16().collect();
         let mut r = RECT {
             left: 0,
@@ -317,10 +320,20 @@ fn paint(hwnd: HWND, state: &BubbleState) {
         let brush: HBRUSH = CreateSolidBrush(border);
         FrameRect(hdc, &client, brush);
         let _ = DeleteObject(HGDIOBJ(brush.0));
-        SetBkMode(hdc, TRANSPARENT);
-        SelectObject(hdc, HGDIOBJ(state.font.0));
-        SetTextColor(hdc, fg);
     }
+    // `DrawTextW` with an empty string faults (the slice pointer is dangling
+    // with a zero count): a hidden or emptied bubble only gets its frame.
+    if state.text.is_empty() {
+        unsafe {
+            let _ = EndPaint(hwnd, &ps);
+        }
+        return;
+    }
+    let old_font = unsafe {
+        SetBkMode(hdc, TRANSPARENT);
+        SetTextColor(hdc, fg);
+        SelectObject(hdc, HGDIOBJ(state.font.0))
+    };
     let mut buf: Vec<u16> = state.text.encode_utf16().collect();
     let mut r = RECT {
         left: client.left + PAD,
@@ -335,6 +348,7 @@ fn paint(hwnd: HWND, state: &BubbleState) {
             &mut r,
             windows::Win32::Graphics::Gdi::DRAW_TEXT_FORMAT(format_for(&state.text)),
         );
+        SelectObject(hdc, old_font);
         let _ = EndPaint(hwnd, &ps);
     }
 }
