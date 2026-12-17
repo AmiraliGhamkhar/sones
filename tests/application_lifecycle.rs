@@ -1028,3 +1028,37 @@ fn unsafe_targets_are_never_typed_into() {
         let _ = std::fs::remove_dir_all(&h.dir);
     }
 }
+
+#[test]
+fn input_level_is_metered_while_listening_and_dc_is_removed_before_asr() {
+    // The mock microphone delivers a constant 0.25 (a pure DC offset,
+    // -12 dBFS). With the front-end off the meter reads it as-is; with the
+    // default DC removal + high-pass it is filtered out before ASR and the
+    // meter reads far lower.
+    for (highpass, check) in [
+        (
+            false,
+            (|db: i16| (-13..=-11).contains(&db)) as fn(i16) -> bool,
+        ),
+        (true, (|db: i16| db < -20) as fn(i16) -> bool),
+    ] {
+        let focus = make_current(10, 11, "Edit", true, true, 0);
+        let (mut app, _sent, _focus, dir, _fail) = build_core_cfg(
+            focus,
+            MockFailures::default(),
+            "on_stop",
+            sentences_script(),
+            |config| config.audio.highpass = highpass,
+        );
+        assert_eq!(app.ui_snapshot().input_level_db, None, "idle: no meter");
+        app.start().unwrap();
+        pump_until(&mut app, |app| app.ui_snapshot().input_level_db.is_some());
+        let level = app.ui_snapshot().input_level_db.unwrap();
+        assert!(check(level), "highpass={highpass}: level {level} dBFS");
+        app.stop().unwrap();
+        let snap = app.ui_snapshot();
+        assert_eq!(snap.input_level_db, None, "stopped: no meter");
+        assert_eq!(snap.input_warning, None);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}

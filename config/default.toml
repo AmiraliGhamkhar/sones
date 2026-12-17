@@ -27,6 +27,12 @@ queue_capacity_ms = 2000
 # What to do with queued-but-unread audio when capture stops:
 # "drain" keeps it for the consumer, "discard" drops it.
 shutdown = "drain"
+# Audio front-end before ASR: remove the microphone's DC offset and
+# high-pass the input (2nd-order Butterworth) to cut rumble, desk thumps and
+# mains hum below the speech band. Also applied by --transcribe.
+highpass = true
+# High-pass corner frequency in Hz (20..300).
+highpass_hz = 80.0
 
 [asr]
 # "tinyasr" (real engine) or "null" (dry run, no recognition).
@@ -39,9 +45,13 @@ vad = "models/silero_vad.onnx"
 # (the recognizer does that); at Stop it may insert line/paragraph breaks
 # between sentences of a long dictation (>= 2 sentences, >= 300 chars).
 # Loaded when the file exists; a missing file is skipped with a warning.
-# In live injection mode the breaks are never typed (append-only), so it
-# only shapes on_stop and --transcribe output. Empty disables it.
+# In live injection mode the breaks are never typed (append-only), so the
+# model is not loaded there unless para_live = true; it only shapes on_stop
+# and --transcribe output. Empty disables it everywhere.
 para = "models/tinypar.tpar"
+# Load tinypar in live injection mode too (costs load time, memory and a
+# whole-session rewrite at Stop; the breaks are still not typed).
+para_live = false
 # Speed/quality preset for the engine:
 #   "quality"  - beam 8, one worker thread per physical CPU core
 #   "balanced" - beam 4, 2 threads (default)

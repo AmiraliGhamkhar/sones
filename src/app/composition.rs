@@ -12,7 +12,10 @@ use std::time::{Duration, Instant};
 
 use crate::asr::model_assets::ModelCapabilities;
 use crate::asr::{AsrEngine, EngineConfig, NullEngine};
-use crate::audio::{CaptureConfig, CaptureHost, CaptureSession, DeviceSelector, ShutdownPolicy};
+use crate::audio::{
+    CaptureConfig, CaptureHost, CaptureSession, DeviceSelector, FrontEnd, FrontEndConfig,
+    LevelMonitor, ShutdownPolicy,
+};
 use crate::config::Config;
 use crate::dictation::{
     DictationController, DictationSpec, EouPolicy, MonotonicClock, StopPolicy, engine_factory,
@@ -88,6 +91,10 @@ pub struct ApplicationCore<H: CaptureHost, P: InjectionPlatform> {
     /// follow_focus: when the pending queue was last probed and which
     /// valid field (foreground, focus) that probe resolved.
     pending_probe: Option<(Instant, Option<(WindowId, WindowId)>)>,
+    /// DC removal + high-pass applied to captured audio before ASR.
+    front_end: FrontEnd,
+    /// Input level for the overlay meter and quiet/clipping warnings.
+    level: LevelMonitor,
 }
 
 impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
@@ -126,6 +133,7 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
             transcript_max_words: config.session.transcript_max_words,
             clock: Arc::new(MonotonicClock::new()),
         };
+        let front_end_config = FrontEndConfig::from_audio(&config.audio);
         let injector = Injector::new(
             platform,
             InjectorConfig {
@@ -161,6 +169,8 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
             bind_mark_ms: 0,
             sentence: None,
             pending_probe: None,
+            front_end: FrontEnd::new(front_end_config),
+            level: LevelMonitor::default(),
         };
         core.refresh_microphone();
         Ok(core)
@@ -221,6 +231,8 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
             self.delivered_to.clear();
             self.pending_probe = None;
             self.sentence = None;
+            self.front_end.reset();
+            self.level.reset();
             match self.injector.capture_target() {
                 Ok(target) => {
                     tracing::info!(
@@ -308,6 +320,8 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
             if count == 0 {
                 break;
             }
+            let chunk = self.front_end.process(&mut block[..count]);
+            self.level.update(chunk);
             self.controller.push_audio(&block[..count]);
             total += count;
         }
@@ -796,6 +810,7 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
                 error_fa = Some(error_message_fa(&detail).to_string());
             }
         }
+        let listening = self.capture.is_some();
         UiSnapshot {
             state: status.state,
             microphone_available: self.microphone_available,
@@ -810,6 +825,12 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
             provisional_text: join_words(&transcript.provisional),
             error_fa,
             pending_segments: self.pending.len(),
+            input_level_db: listening.then(|| self.level.display_dbfs().round() as i16),
+            input_warning: if listening {
+                self.level.warning()
+            } else {
+                None
+            },
             inspect_text: self.inspection_open,
             inspect_recovery: self.recovery_inspection_open,
             recovery_text: if self.recovery_inspection_open {
@@ -960,6 +981,8 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
             if count == 0 {
                 break;
             }
+            let chunk = self.front_end.process(&mut block[..count]);
+            self.level.update(chunk);
             self.controller.push_audio(&block[..count]);
         }
         // Never let a capture-teardown failure abort finalization: the

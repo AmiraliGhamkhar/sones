@@ -46,6 +46,39 @@ pub fn header_rect() -> Rect {
     }
 }
 
+/// Microphone level meter: a small bar at the right end of the header.
+pub fn level_meter_rect() -> Rect {
+    Rect {
+        left: WIDTH - 10 - 60,
+        top: (HEADER_HEIGHT - 8) / 2,
+        right: WIDTH - 10,
+        bottom: (HEADER_HEIGHT - 8) / 2 + 8,
+    }
+}
+
+/// Header status text area (left of the level meter).
+pub fn status_text_rect() -> Rect {
+    Rect {
+        left: 10,
+        top: 0,
+        right: level_meter_rect().left - 8,
+        bottom: HEADER_HEIGHT,
+    }
+}
+
+/// Bottom of the meter scale, dBFS (an empty bar).
+pub const METER_FLOOR_DBFS: i16 = -60;
+
+/// Filled width of the level meter for `level_db` dBFS: linear in dB from
+/// [`METER_FLOOR_DBFS`] (empty) to 0 dBFS (full).
+pub fn level_meter_fill(level_db: i16) -> i32 {
+    let meter = level_meter_rect();
+    let width = meter.right - meter.left;
+    let floor = i32::from(METER_FLOOR_DBFS);
+    let db = i32::from(level_db).clamp(floor, 0);
+    (db - floor) * width / -floor
+}
+
 /// Area for finalized (stable) text.
 pub fn final_text_rect() -> Rect {
     Rect {
@@ -251,6 +284,25 @@ mod tests {
         let (action, after) = Button::Back.press(DictationState::Idle);
         assert_eq!(action, Some(UiAction::CloseRecoveryReview));
         assert!(!after.clear_armed, "leaving the panel disarms clearing");
+    }
+
+    #[test]
+    fn level_meter_sits_in_the_header_right_of_the_status_text() {
+        let meter = level_meter_rect();
+        let header = header_rect();
+        assert!(meter.left >= header.left && meter.right <= header.right);
+        assert!(meter.top >= header.top && meter.bottom <= header.bottom);
+        assert!(status_text_rect().right < meter.left);
+    }
+
+    #[test]
+    fn level_meter_fill_is_linear_in_db_and_clamped() {
+        let width = level_meter_rect().right - level_meter_rect().left;
+        assert_eq!(level_meter_fill(-100), 0);
+        assert_eq!(level_meter_fill(METER_FLOOR_DBFS), 0);
+        assert_eq!(level_meter_fill(-30), width / 2);
+        assert_eq!(level_meter_fill(0), width);
+        assert_eq!(level_meter_fill(6), width);
     }
 
     #[test]
