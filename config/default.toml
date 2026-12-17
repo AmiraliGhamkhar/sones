@@ -147,6 +147,37 @@ strategy = "auto"
 # fallback only runs when every existing clipboard format can be preserved
 # and the clipboard did not change since it was snapshotted.
 clipboard_fallback = true
+# Which applications may receive dictated text (lower-case executable
+# names). Every target is also checked live before each sentence is typed:
+# password fields (ES_PASSWORD, EM_GETPASSWORDCHAR or UI Automation
+# IsPassword), Sones' own windows and elevated (administrator) windows are
+# always refused, whatever these lists say.
+#   allow_apps - applications whose UI Automation text fields (browsers,
+#                Word, new Notepad, WinForms/WPF EMR forms) may receive
+#                text; "*" = any application not denied. Classic Win32 edit
+#                controls are accepted in any application not denied.
+#                Example lock-down: ["chrome.exe", "msedge.exe", "winword.exe"]
+allow_apps = ["*"]
+#   deny_apps  - never receive text (wins over allow_apps): terminals and
+#                shells (typed text can run commands), password managers and
+#                credential prompts, remote-desktop/VM/remote-support viewers
+#                incl. Citrix (the remote field cannot be checked), and
+#                Sones/Hark themselves. Remove an entry only deliberately.
+deny_apps = [
+    # terminals and shells
+    "cmd.exe", "powershell.exe", "pwsh.exe", "powershell_ise.exe",
+    "windowsterminal.exe", "wt.exe", "openconsole.exe", "conhost.exe",
+    "wsl.exe", "bash.exe", "mintty.exe", "putty.exe", "kitty.exe",
+    "alacritty.exe", "wezterm-gui.exe",
+    # password managers and credential / UAC prompts
+    "keepass.exe", "keepassxc.exe", "1password.exe", "bitwarden.exe",
+    "consent.exe", "credentialuibroker.exe", "logonui.exe",
+    # remote desktop, VM and remote-support viewers (incl. Citrix)
+    "mstsc.exe", "msrdc.exe", "vmconnect.exe", "vncviewer.exe",
+    "anydesk.exe", "teamviewer.exe", "wfica32.exe", "cdviewer.exe",
+    # Sones itself (another instance) and the Hark desktop app
+    "sones.exe", "hark.exe",
+]
 
 [ui]
 # Show the floating overlay.

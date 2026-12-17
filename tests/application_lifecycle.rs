@@ -12,10 +12,12 @@ use sones::audio::mock::{MockDevice, MockFailures, MockHost, MockTape};
 use sones::config::Config;
 use sones::dictation::fixtures::{ScriptedEngine, word};
 use sones::injection::clipboard::ClipboardSnapshot;
-use sones::injection::focus::{make_current, make_target};
+use sones::injection::focus::{make_current, target_from_current};
 use sones::injection::recovery_store::RecoveryStore;
 use sones::injection::unicode::UnicodeEvent;
-use sones::injection::{CurrentFocus, FocusTarget, InjectionPlatform, RefuseReason, WindowId};
+use sones::injection::{
+    CurrentFocus, FocusTarget, InjectionPlatform, RefuseReason, UiaFacts, WindowId,
+};
 
 #[derive(Clone)]
 struct FakeInjection {
@@ -27,18 +29,15 @@ struct FakeInjection {
     sent_to: Arc<Mutex<Vec<(WindowId, String)>>>,
     /// Focus the "user" moves to right after the next successful send.
     after_send: Arc<Mutex<Option<CurrentFocus>>>,
+    /// Whether the "user" clicked or pressed a key (real input) since the
+    /// last delivery: what makes a focus change an explicit choice.
+    user_input: Arc<Mutex<bool>>,
 }
 
 impl InjectionPlatform for FakeInjection {
     fn capture_focus(&mut self) -> Result<(FocusTarget, CurrentFocus), RefuseReason> {
         let current = self.current.lock().unwrap().clone();
-        let target = make_target(
-            current.foreground,
-            current.focus,
-            5,
-            &current.focus_class,
-            1,
-        );
+        let target = target_from_current(&current, 5, 1);
         Ok((target, current))
     }
 
@@ -112,6 +111,10 @@ impl InjectionPlatform for FakeInjection {
 
     fn now_ms(&mut self) -> u64 {
         2
+    }
+
+    fn user_input_since(&mut self, _since_ms: u64) -> bool {
+        *self.user_input.lock().unwrap()
     }
 }
 
@@ -214,6 +217,7 @@ struct Handles {
     fail_sends: Arc<Mutex<usize>>,
     sent_to: Arc<Mutex<Vec<(WindowId, String)>>>,
     after_send: Arc<Mutex<Option<CurrentFocus>>>,
+    user_input: Arc<Mutex<bool>>,
 }
 
 fn build_core_full(
@@ -225,6 +229,7 @@ fn build_core_full(
 ) -> (ApplicationCore<MockHost, FakeInjection>, Handles) {
     let sent_to = Arc::new(Mutex::new(Vec::new()));
     let after_send = Arc::new(Mutex::new(None));
+    let user_input = Arc::new(Mutex::new(false));
     let sent = Arc::new(Mutex::new(Vec::new()));
     let fail_sends = Arc::new(Mutex::new(0));
     let shared_focus = Arc::new(Mutex::new(focus));
@@ -257,6 +262,7 @@ fn build_core_full(
             fail_sends: Arc::clone(&fail_sends),
             sent_to: Arc::clone(&sent_to),
             after_send: Arc::clone(&after_send),
+            user_input: Arc::clone(&user_input),
         },
         RecoveryStore::in_dir(&dir),
     )
@@ -270,6 +276,7 @@ fn build_core_full(
             fail_sends,
             sent_to,
             after_send,
+            user_input,
         },
     )
 }
@@ -677,6 +684,7 @@ fn follow_focus_sends_the_next_sentence_to_the_newly_focused_field() {
     let (mut app, h) = follow_core(first, "follow_focus");
     // The user clicks a second text field right after the first sentence.
     *h.after_send.lock().unwrap() = Some(make_current(10, 12, "Edit", true, true, 0));
+    *h.user_input.lock().unwrap() = true;
     app.start().unwrap();
     pump_until(&mut app, |_| !sent_to(&h).is_empty());
     app.stop().unwrap();
@@ -771,6 +779,7 @@ fn follow_focus_delivers_held_sentences_once_a_text_field_is_focused() {
     pump_until(&mut app, |app| app.ui_snapshot().pending_segments == 1);
     // The user clicks a normal text field; no new sentence is needed.
     *h.focus.lock().unwrap() = make_current(10, 11, "Edit", true, true, 0);
+    *h.user_input.lock().unwrap() = true;
     pump_until(&mut app, |_| !sent_to(&h).is_empty());
     assert_eq!(app.ui_snapshot().pending_segments, 0);
     app.stop().unwrap();
@@ -813,4 +822,209 @@ fn follow_focus_password_field_at_start_is_never_typed_into() {
         vec!["First sentence. Second one.".to_string()]
     );
     let _ = std::fs::remove_dir_all(&h.dir);
+}
+
+// ---------------------------------------------------------------------------
+// Step 2: window binding (follow_focus re-binds only at a sentence boundary,
+// only to a valid target the user explicitly chose)
+// ---------------------------------------------------------------------------
+
+/// UI Automation facts of an editable browser/Word-style text field.
+fn editable_uia() -> UiaFacts {
+    UiaFacts {
+        control_type: sones::injection::UIA_EDIT,
+        is_password: false,
+        enabled: true,
+        keyboard_focusable: true,
+        value_read_only: Some(false),
+        text_read_only: None,
+    }
+}
+
+/// A browser text field: one shared render HWND, told apart by its UI
+/// Automation element id.
+fn browser_field(element: &str) -> CurrentFocus {
+    make_current(40, 41, "Chrome_RenderWidgetHostHWND", true, true, 0)
+        .with_process(4000, "chrome.exe")
+        .with_uia(element, Some(editable_uia()))
+}
+
+#[test]
+fn focus_steal_without_a_click_holds_the_sentence_in_recovery() {
+    let first = make_current(10, 11, "Edit", true, true, 0);
+    let (mut app, h) = follow_core(first, "follow_focus");
+    // A pop-up text field takes focus on its own: no user input.
+    *h.after_send.lock().unwrap() = Some(make_current(70, 71, "Edit", true, true, 0));
+    app.start().unwrap();
+    pump_until(&mut app, |_| !sent_to(&h).is_empty());
+    app.stop().unwrap();
+    assert_eq!(
+        sent_to(&h),
+        vec![(11, "First sentence.".to_string())],
+        "nothing may be typed into a window the user did not choose"
+    );
+    assert_eq!(
+        app.review_recovery().unwrap(),
+        vec!["Second one.".to_string()]
+    );
+    let _ = std::fs::remove_dir_all(&h.dir);
+}
+
+#[test]
+fn window_switch_mid_sentence_holds_that_sentence_and_never_types_it_elsewhere() {
+    // The second sentence is already being spoken (provisional words) when
+    // the first one is typed; the user then clicks another window.
+    let script = ScriptedEngine::builder()
+        .on_frames(
+            1600,
+            vec![
+                AsrEvent::Committed(vec![word("First", 0.0, 0.3), word("sentence.", 0.3, 0.6)]),
+                AsrEvent::Partial {
+                    open: vec![word("Second", 0.7, 0.9)],
+                    tail: vec![],
+                },
+            ],
+        )
+        .finish_with(vec![AsrEvent::Committed(vec![
+            word("Second", 0.7, 0.9),
+            word("one.", 0.9, 1.1),
+        ])])
+        .build_factory(&["en"]);
+    let first = make_current(10, 11, "Edit", true, true, 0);
+    let (mut app, h) = build_core_full(first, MockFailures::default(), "live", script, |config| {
+        config.injection.target = "follow_focus".into()
+    });
+    app.start().unwrap();
+    pump_until(&mut app, |app| {
+        !sent_to(&h).is_empty() && !app.ui_snapshot().provisional_text.is_empty()
+    });
+    // Mid-sentence: the user clicks a text field in another window.
+    *h.focus.lock().unwrap() = make_current(20, 21, "Edit", true, true, 0);
+    *h.user_input.lock().unwrap() = true;
+    app.stop().unwrap();
+    assert_eq!(
+        sent_to(&h),
+        vec![(11, "First sentence.".to_string())],
+        "the sentence bound to window 10 must not be typed into window 20"
+    );
+    assert_eq!(
+        app.review_recovery().unwrap(),
+        vec!["Second one.".to_string()]
+    );
+    let _ = std::fs::remove_dir_all(&h.dir);
+}
+
+#[test]
+fn explicit_click_rebinds_at_the_next_sentence_boundary_across_windows() {
+    let first = make_current(10, 11, "Edit", true, true, 0);
+    let (mut app, h) = follow_core(first, "follow_focus");
+    // After sentence 1 the user clicks a text field in another window.
+    *h.after_send.lock().unwrap() = Some(
+        make_current(
+            20,
+            21,
+            "WindowsForms10.EDIT.app.0.141b42a_r9_ad1",
+            true,
+            true,
+            0,
+        )
+        .with_process(2000, "emr.exe")
+        .with_uia("42.2000.7", Some(editable_uia())),
+    );
+    *h.user_input.lock().unwrap() = true;
+    app.start().unwrap();
+    pump_until(&mut app, |_| !sent_to(&h).is_empty());
+    app.stop().unwrap();
+    assert_eq!(
+        sent_to(&h),
+        vec![
+            (11, "First sentence.".to_string()),
+            (21, "Second one.".to_string()),
+        ]
+    );
+    assert!(app.review_recovery().unwrap().is_empty());
+    let _ = std::fs::remove_dir_all(&h.dir);
+}
+
+#[test]
+fn another_field_of_the_same_browser_page_is_a_different_target() {
+    let (mut app, h) = follow_core(browser_field("42.4000.1"), "follow_focus");
+    // Focus moves to another field of the same page (same HWND) without
+    // a click: the element id differs, so the sentence is held.
+    *h.after_send.lock().unwrap() = Some(browser_field("42.4000.2"));
+    app.start().unwrap();
+    pump_until(&mut app, |_| !sent_to(&h).is_empty());
+    app.stop().unwrap();
+    assert_eq!(sent_to(&h), vec![(41, "First sentence.".to_string())]);
+    assert_eq!(
+        app.review_recovery().unwrap(),
+        vec!["Second one.".to_string()]
+    );
+    let _ = std::fs::remove_dir_all(&h.dir);
+}
+
+#[test]
+fn uia_editable_browser_field_receives_live_text() {
+    let (mut app, h) = follow_core(browser_field("42.4000.1"), "follow_focus");
+    app.start().unwrap();
+    pump_until(&mut app, |_| !sent_to(&h).is_empty());
+    app.stop().unwrap();
+    assert_eq!(
+        sent_to(&h),
+        vec![
+            (41, "First sentence.".to_string()),
+            (41, " Second one.".to_string()),
+        ]
+    );
+    assert!(app.review_recovery().unwrap().is_empty());
+    let _ = std::fs::remove_dir_all(&h.dir);
+}
+
+#[test]
+fn unsafe_targets_are_never_typed_into() {
+    let mut password_uia = editable_uia();
+    password_uia.is_password = true;
+    let read_only = UiaFacts {
+        value_read_only: Some(true),
+        ..editable_uia()
+    };
+    for (name, focus) in [
+        (
+            "uia password",
+            browser_field("42.4000.3").with_uia("42.4000.3", Some(password_uia.clone())),
+        ),
+        (
+            "read-only page",
+            browser_field("42.4000.4").with_uia("42.4000.4", Some(read_only.clone())),
+        ),
+        (
+            "browser without uia facts",
+            browser_field("").with_uia("", None),
+        ),
+        (
+            "denied terminal",
+            make_current(50, 51, "Edit", true, true, 0).with_process(5000, "cmd.exe"),
+        ),
+        (
+            "elevated window",
+            make_current(60, 61, "Edit", true, true, 0)
+                .with_process(6000, "regedit.exe")
+                .with_elevated(true),
+        ),
+    ] {
+        let (mut app, h) = follow_core(focus, "follow_focus");
+        app.start().unwrap();
+        pump_until(&mut app, |app| app.ui_snapshot().pending_segments == 1);
+        app.stop().unwrap();
+        assert!(
+            sent_to(&h).is_empty(),
+            "{name}: typed into an unsafe target"
+        );
+        assert_eq!(
+            app.review_recovery().unwrap(),
+            vec!["First sentence. Second one.".to_string()],
+            "{name}"
+        );
+        let _ = std::fs::remove_dir_all(&h.dir);
+    }
 }

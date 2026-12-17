@@ -59,20 +59,33 @@ Settings live in `%APPDATA%\Sones\config.toml` (see `config/default.toml`;
 
 ### Where live text goes (`injection.target`)
 
-- `target = "follow_focus"` (default): before each live sentence Sones
-  resolves the control that has focus *now* and accepts it only if it is a
-  writable text control (`Edit`/RichEdit or a configured extra class; not
-  read-only or disabled), not one of Sones' own windows, and never a
-  password field (`ES_PASSWORD` style or a non-zero `EM_GETPASSWORDCHAR`).
-  The injector still revalidates that target immediately before
-  `SendInput`. If no valid field has focus, the sentence is held in a
-  pending queue shown in the overlay; held sentences are typed, in order
-  and before any newer one, as soon as the same valid field is seen on two
-  consecutive focus checks (≈250 ms apart) or the next sentence arrives.
-  The first text typed into a field that has not received text this
-  dictation has no leading space. Anything still pending at Stop goes to
-  the recovery list. A mechanism failure (SendInput/clipboard) still stops
-  live typing for the rest of the dictation; a focus refusal does not.
+- `target = "follow_focus"` (default): every sentence is **bound** to the
+  window + control that had focus when the sentence *started* (foreground
+  and focused HWND, process id, class, and the UI Automation element id, so
+  two fields of one browser page are different targets). Immediately
+  before `SendInput` that exact target is revalidated; if the user switched
+  windows or fields while saying the sentence, nothing is typed into the
+  new place — the sentence goes to the recovery list and the overlay says
+  the target changed. The binding moves only at a sentence boundary, and
+  only to a valid field the user explicitly chose (a real click or key
+  after Sones' last delivery); a window that takes focus on its own is
+  never followed. Valid targets: writable classic `Edit`/RichEdit controls
+  (incl. the Windows 11 Notepad editor) or a configured extra class, or any
+  control UI Automation reports as an enabled, keyboard-focusable element
+  with a writable ValuePattern or non-read-only TextPattern (browser
+  fields, Word, WinForms/WPF forms) in an application allowed by
+  `allow_apps`. Never valid: password fields (`ES_PASSWORD`, a non-zero
+  `EM_GETPASSWORDCHAR`, or UI Automation `IsPassword`), Sones' own windows,
+  applications on `deny_apps` (terminals, password managers, remote-desktop
+  / Citrix viewers by default), and elevated windows (UIPI would drop the
+  keys). When no valid field was chosen yet, sentences are held in a
+  pending queue shown in the overlay and typed, in order, once the user
+  clicks a valid field (seen on two consecutive focus checks ≈250 ms
+  apart). The first text typed into a field that has not received text
+  this dictation has no leading space. Anything still pending at Stop goes
+  to the recovery list. A mechanism failure (SendInput/clipboard) still
+  stops live typing for the rest of the dictation; a focus refusal does
+  not.
 - `target = "locked"`: the previous rule. Only the field focused at Start
   receives text; once a delivery fails (focus moved, control closed), every
   later segment of that dictation goes to the recovery list.

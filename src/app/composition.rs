@@ -20,7 +20,9 @@ use crate::dictation::{
 use crate::error::{AudioError, Error};
 use crate::injection::injector::{CommitReport, InjectionPlatform, Injector, InjectorConfig};
 use crate::injection::recovery_store::RecoveryStore;
-use crate::injection::{FocusTarget, RefuseReason, TargetDescriptor, WindowId};
+use crate::injection::{
+    BindingDecision, FocusTarget, RefuseReason, TargetDescriptor, WindowId, decide_binding,
+};
 
 use super::live::{LiveDelivery, compose_segment};
 use crate::processing::{NormalizeOptions, Pipeline};
@@ -69,10 +71,20 @@ pub struct ApplicationCore<H: CaptureHost, P: InjectionPlatform> {
     /// follow_focus: composed sentences waiting for a valid text field, in
     /// order. Never typed out of order; parked for recovery at Stop.
     pending: Vec<String>,
-    /// follow_focus: focused controls that already received text this
-    /// episode (the first text typed into a new field drops its leading
-    /// separator space).
-    delivered_to: Vec<WindowId>,
+    /// follow_focus: focused controls (HWND + UI Automation element) that
+    /// already received text this episode (the first text typed into a new
+    /// field drops its leading separator space).
+    delivered_to: Vec<(WindowId, String)>,
+    /// follow_focus: the window + control sentences are bound to. Moves
+    /// only at a sentence boundary, to a valid target the user explicitly
+    /// chose (see [`crate::injection::binding`]).
+    bound: Option<FocusTarget>,
+    /// Platform time of the last binding or successful delivery: user
+    /// input after it is what makes a focus change an explicit choice.
+    bind_mark_ms: u64,
+    /// follow_focus: binding of the sentence that is currently being
+    /// spoken, fixed when its first word appeared.
+    sentence: Option<BindingDecision>,
     /// follow_focus: when the pending queue was last probed and which
     /// valid field (foreground, focus) that probe resolved.
     pending_probe: Option<(Instant, Option<(WindowId, WindowId)>)>,
@@ -119,6 +131,7 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
             InjectorConfig {
                 strategy: config.injection.strategy(),
                 clipboard_fallback: config.injection.clipboard_fallback,
+                policy: config.injection.target_policy(),
                 ..InjectorConfig::default()
             },
         );
@@ -144,6 +157,9 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
             live_active: false,
             pending: Vec::new(),
             delivered_to: Vec::new(),
+            bound: None,
+            bind_mark_ms: 0,
+            sentence: None,
             pending_probe: None,
         };
         core.refresh_microphone();
@@ -204,10 +220,23 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
             self.pending.clear();
             self.delivered_to.clear();
             self.pending_probe = None;
+            self.sentence = None;
             match self.injector.capture_target() {
-                Ok(target) => self.target = Some(target),
-                Err(reason) => self.target_capture_error = Some(reason),
+                Ok(target) => {
+                    tracing::info!(
+                        target = %target.fingerprint(),
+                        "dictation bound to the focused window"
+                    );
+                    self.target = Some(target);
+                }
+                Err(reason) => {
+                    tracing::info!(reason = %reason, "no valid target at Start");
+                    self.target_capture_error = Some(reason);
+                }
             }
+            // The field focused at Start is the user's explicit choice.
+            self.bound = self.target.clone();
+            self.bind_mark_ms = self.injector.now_ms();
             self.controller.start()?;
         } else {
             // Starting/listening/finalizing are idempotent from the UI.
@@ -324,6 +353,8 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
                 self.flush_pending(true);
             }
             self.live_active = false;
+            self.sentence = None;
+            self.bound = None;
             StopOutcome {
                 finalized_text: self.live.text().to_string(),
                 delivery: self.live.report().cloned(),
@@ -403,6 +434,9 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
         if !self.live_active || self.capture.is_none() {
             return Ok(0);
         }
+        if self.follows_focus() {
+            self.open_sentence_if_started();
+        }
         let delivered = self.deliver_live(false)?;
         if delivered == 0 && self.follows_focus() && !self.pending.is_empty() {
             self.retry_pending()?;
@@ -448,32 +482,77 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
         Ok(())
     }
 
-    /// follow_focus: resolve the field focused right now and type every
-    /// pending sentence there, in order, as one guarded commit (the
-    /// injector revalidates again immediately before SendInput). When no
-    /// valid field has focus the sentences stay pending, or, at Stop, go to
-    /// recovery. Password fields, Sones' own windows, non-text, read-only
-    /// and disabled controls are never valid.
-    fn flush_pending(&mut self, at_stop: bool) {
-        if self.pending.is_empty() {
+    /// follow_focus: fix the binding of a sentence the moment its first
+    /// (provisional or committed) word appears. The binding never changes
+    /// while the sentence is being spoken.
+    fn open_sentence_if_started(&mut self) {
+        if self.sentence.is_some() {
             return;
         }
-        if let Some(reason) = self.live.failure().cloned() {
-            // An earlier delivery failed in a way that is not about focus
-            // (SendInput/clipboard): keep the old sticky rule.
-            self.park_pending(reason);
-            return;
+        let transcript = self.controller.transcript();
+        let started = transcript
+            .provisional
+            .iter()
+            .any(|word| !super::live::is_layout_break(word))
+            || self
+                .live
+                .undelivered(&transcript.committed, transcript.truncated_words)
+                > 0;
+        if started {
+            let decision = self.resolve_binding();
+            self.sentence = Some(decision);
         }
-        let target = match self.injector.capture_target() {
-            Ok(target) => target,
-            Err(reason) => {
+    }
+
+    /// Decide where the next sentence goes (sentence boundary only): the
+    /// current binding, or a newly focused valid target when the user
+    /// explicitly chose it (real input after the last delivery).
+    fn resolve_binding(&mut self) -> BindingDecision {
+        let probe = self.injector.capture_target();
+        let user_input = probe.is_ok() && self.injector.user_input_since(self.bind_mark_ms);
+        let decision = decide_binding(self.bound.as_ref(), probe.as_ref(), user_input);
+        match &decision {
+            BindingDecision::Rebind(target) => {
+                tracing::info!(
+                    target = %target.fingerprint(),
+                    "sentence boundary: re-bound to the field the user chose"
+                );
+                self.bound = Some(target.clone());
+                self.bind_mark_ms = self.injector.now_ms();
+            }
+            BindingDecision::Keep(_) => {
+                if let Ok(now) = probe.as_ref() {
+                    if self
+                        .bound
+                        .as_ref()
+                        .is_some_and(|bound| !crate::injection::same_target(bound, now))
+                    {
+                        tracing::warn!(
+                            focused = %now.fingerprint(),
+                            "focus moved without a user click; sentence stays bound"
+                        );
+                    }
+                }
+            }
+            BindingDecision::Unbound(reason) => {
+                tracing::debug!(reason = %reason, "no valid target; sentence will be held");
+            }
+        }
+        decision
+    }
+
+    /// follow_focus: deliver one composed sentence according to its
+    /// binding. Bound sentences go (after any held ones) to their bound
+    /// target only; unbound ones are held in the pending queue.
+    fn deliver_bound(&mut self, segment: String, decision: BindingDecision, at_stop: bool) {
+        self.pending.push(segment);
+        match decision {
+            BindingDecision::Keep(target) | BindingDecision::Rebind(target) => {
+                self.deliver_pending_to(&target);
+            }
+            BindingDecision::Unbound(reason) => {
                 if at_stop {
-                    tracing::warn!(
-                        pending = self.pending.len(),
-                        reason = %reason,
-                        "no valid text field at Stop; pending sentences go to recovery"
-                    );
-                    self.park_pending(reason);
+                    self.flush_pending(true);
                 } else {
                     tracing::debug!(
                         pending = self.pending.len(),
@@ -481,20 +560,76 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
                         "no valid text field; sentence held"
                     );
                 }
-                return;
             }
-        };
+        }
+    }
+
+    /// follow_focus, held sentences: resolve the target focused now and,
+    /// when it is valid and explicitly chosen, type every held sentence
+    /// there in order. Otherwise keep holding them, or, at Stop, move them
+    /// to recovery. Password fields, Sones' own windows, non-text,
+    /// read-only, disabled, denied and elevated targets are never valid.
+    fn flush_pending(&mut self, at_stop: bool) {
+        if self.pending.is_empty() {
+            return;
+        }
+        if let Some(reason) = self.live.failure().cloned() {
+            // An earlier delivery failed in a way that is not about focus
+            // (SendInput/clipboard): keep the old sticky rule.
+            self.park_pending(reason, None);
+            return;
+        }
+        match self.resolve_binding() {
+            BindingDecision::Keep(target) | BindingDecision::Rebind(target) => {
+                self.deliver_pending_to(&target);
+            }
+            BindingDecision::Unbound(reason) => {
+                if at_stop {
+                    tracing::warn!(
+                        pending = self.pending.len(),
+                        reason = %reason,
+                        "no valid text field at Stop; pending sentences go to recovery"
+                    );
+                    self.park_pending(reason, None);
+                }
+            }
+        }
+    }
+
+    /// Type every pending sentence into `target`, which must still be the
+    /// focused window + control. When it is not (the user switched windows
+    /// or fields since the sentence started), nothing is typed anywhere:
+    /// the text is held in the recovery store and the refusal is shown.
+    fn deliver_pending_to(&mut self, target: &FocusTarget) {
+        if self.pending.is_empty() {
+            return;
+        }
+        if let Some(reason) = self.live.failure().cloned() {
+            self.park_pending(reason, Some(target));
+            return;
+        }
+        if let Err(reason) = self.injector.revalidate_now(target) {
+            tracing::warn!(
+                reason = %reason,
+                bound = %target.fingerprint(),
+                "focus is not on the window bound at sentence start; sentence held in recovery"
+            );
+            self.park_pending(reason, Some(target));
+            self.last_error_fa = Some(error_message_fa("target window changed").into());
+            return;
+        }
+        let key = (target.focus, target.element_id.clone());
         let mut text: String = self.pending.concat();
-        if !self.delivered_to.contains(&target.focus) {
+        if !self.delivered_to.contains(&key) {
             // First text in this field: no separator before it.
             text = text.trim_start().to_string();
         }
-        let recovery_before = self.injector.recovery().len();
-        let report = self.injector.commit(&target, &text);
+        self.pending.clear();
+        self.pending_probe = None;
+        let report = self.injector.commit(target, &text);
         if report.fully_delivered() {
-            self.pending.clear();
-            self.pending_probe = None;
-            self.delivered_to.push(target.focus);
+            self.bind_mark_ms = self.injector.now_ms();
+            self.delivered_to.push(key);
             if report.clipboard_restore_error.is_some() {
                 self.last_error_fa = Some(error_message_fa("injection failure").into());
             }
@@ -505,31 +640,16 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
             .failure
             .clone()
             .unwrap_or(RefuseReason::TargetDestroyed);
-        if report.delivered_units == 0 && is_target_refusal(&reason) && !at_stop {
-            // Focus moved between resolving and typing; nothing was typed.
-            // Take the text back out of recovery and keep it pending.
-            let parked: Vec<u64> = self.injector.recovery().entries()[recovery_before..]
-                .iter()
-                .map(|entry| entry.id)
-                .collect();
-            for id in parked {
-                self.injector.recovery_mut().take(id);
-            }
-            self.pending_probe = None;
-            return;
-        }
-        // Partially typed, or a delivery failure: the undelivered rest is
-        // already in recovery. Later sentences may still follow focus,
-        // unless delivery itself is failing.
+        // The undelivered rest is already in recovery. Later sentences may
+        // still be delivered, unless delivery itself is failing.
         tracing::warn!(
             segment = self.live.segments(),
+            reason = %reason,
             "follow-focus delivery failed; the undelivered rest went to recovery"
         );
         if report.delivered_units > 0 {
-            self.delivered_to.push(target.focus);
+            self.delivered_to.push(key);
         }
-        self.pending.clear();
-        self.pending_probe = None;
         if !is_target_refusal(&reason) {
             self.live.fail(reason);
         }
@@ -538,16 +658,19 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
     }
 
     /// Move every pending sentence to the recovery buffer.
-    fn park_pending(&mut self, reason: RefuseReason) {
+    fn park_pending(&mut self, reason: RefuseReason, target: Option<&FocusTarget>) {
         if self.pending.is_empty() {
             return;
         }
         let text = self.pending.concat();
         let parked = text.trim_start();
-        let descriptor = TargetDescriptor {
-            foreground: 0,
-            focus: 0,
-            class: "unavailable".into(),
+        let descriptor = match target {
+            Some(target) => TargetDescriptor::from_target(target),
+            None => TargetDescriptor {
+                foreground: 0,
+                focus: 0,
+                class: "unavailable".into(),
+            },
         };
         let now = self.injector.platform_mut().now_ms();
         self.injector
@@ -556,7 +679,9 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
         self.live.note_parked(parked);
         self.pending.clear();
         self.pending_probe = None;
-        self.last_error_fa = Some(error_message_fa("injection failure").into());
+        if self.last_error_fa.is_none() {
+            self.last_error_fa = Some(error_message_fa("injection failure").into());
+        }
     }
 
     /// Run the ready (or, with `flush`, all remaining) committed words
@@ -587,11 +712,17 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
         self.live.record(&segment);
 
         if self.follows_focus() {
-            // Resolve the field focused now; hold the sentence (in order
-            // behind any earlier held ones) when none is valid.
-            self.pending.push(segment);
-            self.flush_pending(flush);
+            // The sentence goes where it was bound when it started; a
+            // sentence with no binding yet is resolved now.
+            let decision = match self.sentence.take() {
+                Some(decision) => decision,
+                None => self.resolve_binding(),
+            };
+            self.deliver_bound(segment, decision, flush);
             if !flush {
+                // The next sentence may already be under way (provisional
+                // words): bind it now, before any later focus change.
+                self.open_sentence_if_started();
                 self.persist_recovery()?;
             }
             return Ok(1);
@@ -860,6 +991,11 @@ fn is_target_refusal(reason: &RefuseReason) -> bool {
             | RefuseReason::ControlDisabled
             | RefuseReason::PasswordField
             | RefuseReason::OwnWindow
+            | RefuseReason::ElementChanged
+            | RefuseReason::ProcessChanged { .. }
+            | RefuseReason::AppNotAllowed { .. }
+            | RefuseReason::ElevatedTarget
+            | RefuseReason::UnconfirmedFocusChange
     )
 }
 

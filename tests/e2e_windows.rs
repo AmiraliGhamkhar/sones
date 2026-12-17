@@ -11,7 +11,14 @@
 //!   field B, the next sentence goes to B and A is left alone;
 //! * password refusal: with a password field focused, nothing is typed
 //!   anywhere and the sentence is held for explicit recovery, in both
-//!   `follow_focus` and `locked` target modes.
+//!   `follow_focus` and `locked` target modes;
+//! * window binding (Step 2): a sentence that was being spoken when the
+//!   user clicked into another window is never typed there — it is held in
+//!   recovery — and focus moved without a real click is never followed.
+//!
+//! Focus moves that model "the user clicks a field" are real mouse clicks
+//! (`SendInput`), because `follow_focus` only re-binds after real user
+//! input.
 //!
 //! A browser `<textarea>` is not covered here: a headless browser has no
 //! focused top-level window for `SendInput`, so it cannot run reliably on
@@ -225,7 +232,19 @@ impl Form {
         unsafe { GetForegroundWindow() == self.main && GetFocus() == field }
     }
 
-    /// Move focus inside the form, as a click on another field would.
+    /// Click `field` with a real (SendInput) mouse click, as the user
+    /// would. Waits first so the click is not mistaken for Sones' own
+    /// keystrokes (`OWN_INPUT_SLACK_MS`).
+    fn click(&self, field: HWND) -> bool {
+        pump(400);
+        if !click(field) {
+            return false;
+        }
+        pump(200);
+        unsafe { GetFocus() == field }
+    }
+
+    /// Move focus inside the form programmatically (no user input).
     fn move_focus(&self, field: HWND) -> bool {
         unsafe {
             let _ = SetFocus(Some(field));
@@ -242,6 +261,39 @@ impl Drop for Form {
         }
         pump(10);
     }
+}
+
+/// Real mouse click (SendInput) at the centre of `hwnd`.
+fn click(hwnd: HWND) -> bool {
+    use windows::Win32::Foundation::RECT;
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        INPUT, INPUT_0, INPUT_MOUSE, MOUSE_EVENT_FLAGS, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP,
+        MOUSEINPUT, SendInput,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::{GetWindowRect, SetCursorPos};
+    let mut rect = RECT::default();
+    if unsafe { GetWindowRect(hwnd, &mut rect) }.is_err() {
+        return false;
+    }
+    let (x, y) = ((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2);
+    if unsafe { SetCursorPos(x, y) }.is_err() {
+        return false;
+    }
+    let mouse = |flags: MOUSE_EVENT_FLAGS| INPUT {
+        r#type: INPUT_MOUSE,
+        Anonymous: INPUT_0 {
+            mi: MOUSEINPUT {
+                dx: 0,
+                dy: 0,
+                mouseData: 0,
+                dwFlags: flags,
+                time: 0,
+                dwExtraInfo: 0,
+            },
+        },
+    };
+    let inputs = [mouse(MOUSEEVENTF_LEFTDOWN), mouse(MOUSEEVENTF_LEFTUP)];
+    unsafe { SendInput(&inputs, core::mem::size_of::<INPUT>() as i32) == 2 }
 }
 
 fn skip(message: String) {
@@ -319,17 +371,26 @@ impl Running {
     /// Spawn the real service thread in live mode with the given engine
     /// script: `live` is committed during dictation, `at_stop` by the
     /// engine's final flush.
-    fn spawn(name: &str, mut config: Config, live: &str, at_stop: Option<&str>) -> Self {
-        let dir = std::env::temp_dir().join(format!("sones-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        config.asr.engine = "null".into();
-        config.injection.mode = "live".into();
+    fn spawn(name: &str, config: Config, live: &str, at_stop: Option<&str>) -> Self {
         let mut script =
             ScriptedEngine::builder().on_frames(1600, vec![AsrEvent::Committed(words(live, 0.0))]);
         if let Some(text) = at_stop {
             script = script.finish_with(vec![AsrEvent::Committed(words(text, 5.0))]);
         }
-        let engine = script.build_factory(&["fa", "en"]);
+        Self::spawn_script(name, config, script.build_factory(&["fa", "en"]))
+    }
+
+    /// Spawn the real service thread in live mode with an explicit engine
+    /// script.
+    fn spawn_script(
+        name: &str,
+        mut config: Config,
+        engine: sones::dictation::EngineFactory,
+    ) -> Self {
+        let dir = std::env::temp_dir().join(format!("sones-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        config.asr.engine = "null".into();
+        config.injection.mode = "live".into();
         let core = ApplicationCore::new(
             config,
             engine,
@@ -509,8 +570,8 @@ fn follow_focus_moves_live_text_between_two_fields() {
         "first sentence not typed into A: {:?}",
         read_text(form.edit_a)
     );
-    // The user clicks field B mid-dictation.
-    assert!(form.move_focus(form.edit_b), "cannot move focus to B");
+    // The user clicks field B (real mouse click) after sentence 1.
+    assert!(form.click(form.edit_b), "cannot click field B");
     run.stop();
     assert!(
         pump_until(5_000, || read_text(form.edit_b) == "Second sentence."),
@@ -580,5 +641,114 @@ fn password_field_never_receives_live_text_locked() {
     assert!(
         recovery.iter().any(|t| t.contains("Secret words here.")),
         "parked sentence must be in recovery: {recovery:?}"
+    );
+}
+
+/// Window binding: the second sentence is already being spoken (provisional
+/// words) when the user clicks a text field in another window. That
+/// sentence stays bound to the first window: it is not typed into the new
+/// window (nor back into the old one, which lost focus) — it is held in
+/// recovery.
+#[test]
+fn window_switch_mid_sentence_holds_the_sentence_in_recovery() {
+    let _g = guard();
+    let Some(form) = form_or_skip("e2e window switch") else {
+        return;
+    };
+    let other = match Form::new() {
+        Ok(other) => other,
+        Err(e) => {
+            skip(format!("e2e window switch: second window: {e}"));
+            return;
+        }
+    };
+    if !form.focus(form.edit_a) {
+        skip("e2e window switch: cannot focus the first window".into());
+        return;
+    }
+    let mut first = words("First sentence.", 0.0);
+    let second_open = words("Second", 3.0);
+    let script = ScriptedEngine::builder()
+        .on_frames(
+            1600,
+            vec![
+                AsrEvent::Committed(std::mem::take(&mut first)),
+                AsrEvent::Partial {
+                    open: second_open,
+                    tail: vec![],
+                },
+            ],
+        )
+        .finish_with(vec![AsrEvent::Committed(words("Second sentence.", 3.0))])
+        .build_factory(&["fa", "en"]);
+    let mut config = Config::default();
+    config.processing.enabled = false;
+    config.injection.target = "follow_focus".into();
+    let run = Running::spawn_script("e2e-switch", config, script);
+    run.post(UiAction::Start);
+    assert!(
+        pump_until(10_000, || read_text(form.edit_a).trim()
+            == "First sentence."
+            && !run.snapshot().provisional_text.is_empty()),
+        "first sentence not typed / second not open: {:?}",
+        read_text(form.edit_a)
+    );
+    // Mid-sentence: the user clicks a field in the other window.
+    assert!(other.click(other.edit_a), "cannot click the other window");
+    assert!(other.focused(other.edit_a), "other window not focused");
+    run.stop();
+    pump(300);
+    assert_eq!(read_text(other.edit_a), "", "typed into the new window");
+    assert_eq!(
+        read_text(form.edit_a).trim(),
+        "First sentence.",
+        "the first window changed"
+    );
+    let recovery = run.recovery();
+    assert!(
+        recovery.iter().any(|t| t.contains("Second sentence.")),
+        "the interrupted sentence must be held in recovery: {recovery:?}"
+    );
+}
+
+/// Focus moved by a program (no click, no key): the next sentence is not
+/// re-bound to the newly focused field; it is held in recovery.
+#[test]
+fn focus_moved_without_user_input_is_not_followed() {
+    let _g = guard();
+    let Some(form) = form_or_skip("e2e no-click") else {
+        return;
+    };
+    let mut config = Config::default();
+    config.processing.enabled = false;
+    config.injection.target = "follow_focus".into();
+    let run = Running::spawn(
+        "e2e-noclick",
+        config,
+        "First sentence.",
+        Some("Second sentence."),
+    );
+    run.post(UiAction::Start);
+    assert!(
+        pump_until(10_000, || read_text(form.edit_a).trim()
+            == "First sentence."),
+        "first sentence not typed into A: {:?}",
+        read_text(form.edit_a)
+    );
+    // A program (not the user) moves focus to B, well after our keystrokes.
+    pump(600);
+    assert!(form.move_focus(form.edit_b), "cannot move focus to B");
+    run.stop();
+    pump(300);
+    assert_eq!(
+        read_text(form.edit_b),
+        "",
+        "followed a focus change nobody chose"
+    );
+    assert_eq!(read_text(form.edit_a).trim(), "First sentence.");
+    let recovery = run.recovery();
+    assert!(
+        recovery.iter().any(|t| t.contains("Second sentence.")),
+        "held sentence must be in recovery: {recovery:?}"
     );
 }

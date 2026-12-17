@@ -3,6 +3,38 @@
 All notable changes to sones. Versions follow [SemVer](https://semver.org/);
 the format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+
+### Step 2 — window binding, UI Automation password guard, wider safe targets
+- **Window binding.** Every sentence is bound to the window + control that
+  had focus when it started (foreground HWND, focused HWND, process id,
+  class, and the UI Automation element runtime id). Before typing, the
+  target is revalidated; if the user switched windows or fields meanwhile,
+  nothing is typed into the new place — the sentence is held in recovery,
+  logged, and the overlay says the target changed.
+- `follow_focus` re-binds only at a sentence boundary and only to a valid
+  target the user explicitly chose (real click / key after Sones' last
+  delivery, via `GetLastInputInfo`); windows that steal focus are never
+  followed. Behaviour change: a field clicked *mid-sentence* no longer
+  receives that sentence (it goes to recovery); the next one goes there.
+- **Password guard:** UI Automation `IsPassword` is checked in addition to
+  `ES_PASSWORD` and `EM_GETPASSWORDCHAR` (now for every edit-like class,
+  e.g. WinForms); password fields are always refused.
+- **Wider safe targets:** controls that are not classic EDIT/RichEdit are
+  accepted when UI Automation reports an enabled, keyboard-focusable
+  element with a writable ValuePattern or a non-read-only TextPattern —
+  browser fields (Chrome/Edge/Firefox), Word, the Windows 11 Notepad
+  (`RichEditD2DPT`, also accepted by class), WinForms/WPF forms. Delivery is
+  still Unicode `SendInput`.
+- New `[injection] allow_apps` (default `["*"]`) and `deny_apps` (default:
+  terminals/shells, password managers and credential prompts,
+  remote-desktop/VM/remote-support viewers incl. Citrix, Sones/Hark).
+  Elevated (higher-integrity) targets are refused (UIPI would drop keys).
+- Windows CI: WinForms form in another process via UI Automation (field
+  accepted, password refused, shell host denied by default); mid-sentence
+  window switch held in recovery; focus change without input not followed;
+  follow-focus re-bind after a real mouse click.
+
 ## [0.2.0-rc.1] — 2026-12-14
 
 First release candidate of the live-dictation and medical-style work

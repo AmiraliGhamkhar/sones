@@ -20,7 +20,7 @@
 use crate::injection::clipboard::{
     ClipboardSnapshot, RestoreAction, decide_fallback, decide_restore,
 };
-use crate::injection::focus::{classify_target, revalidate};
+use crate::injection::focus::{TargetPolicy, classify_target_with, revalidate};
 use crate::injection::recovery::{RecoveryBuffer, TargetDescriptor};
 use crate::injection::unicode::{
     UnicodeEvent, delivered_prefix_bytes, plan_unicode, planned_units,
@@ -94,6 +94,9 @@ pub struct InjectorConfig {
     /// Additional window classes accepted as targets, besides the built-in
     /// edit/RichEdit list.
     pub extra_target_classes: Vec<String>,
+    /// Which applications may receive text (`injection.allow_apps` /
+    /// `injection.deny_apps`).
+    pub policy: TargetPolicy,
 }
 
 impl Default for InjectorConfig {
@@ -102,6 +105,7 @@ impl Default for InjectorConfig {
             strategy: Strategy::Auto,
             clipboard_fallback: true,
             extra_target_classes: Vec::new(),
+            policy: TargetPolicy::default(),
         }
     }
 }
@@ -214,6 +218,18 @@ pub trait InjectionPlatform {
 
     /// Monotonic milliseconds for report/recovery timestamps.
     fn now_ms(&mut self) -> u64;
+
+    /// True when real user input (a mouse click or a key press, not Sones'
+    /// own synthesized keystrokes) happened after `since_ms` (the
+    /// [`InjectionPlatform::now_ms`] clock). `follow_focus` re-binds to a
+    /// newly focused field only with this evidence of an explicit choice.
+    ///
+    /// The default reports no input, so a platform that cannot tell never
+    /// moves dictated text to another window on its own.
+    fn user_input_since(&mut self, since_ms: u64) -> bool {
+        let _ = since_ms;
+        false
+    }
 }
 
 /// Orchestrates capture, validation, delivery and recovery.
@@ -279,8 +295,23 @@ impl<P: InjectionPlatform> Injector<P> {
         // Capture and query are separate Win32 calls. If focus moved between
         // them, do not hand out a target assembled from mismatched snapshots.
         revalidate(&target, &current)?;
-        classify_target(&current, &self.config.extra_target_classes)?;
+        classify_target_with(
+            &current,
+            &self.config.extra_target_classes,
+            &self.config.policy,
+        )?;
         Ok(target)
+    }
+
+    /// Platform clock (ms), for binding marks.
+    pub fn now_ms(&mut self) -> u64 {
+        self.platform.now_ms()
+    }
+
+    /// Whether real user input happened after `since_ms` (see
+    /// [`InjectionPlatform::user_input_since`]).
+    pub fn user_input_since(&mut self, since_ms: u64) -> bool {
+        self.platform.user_input_since(since_ms)
     }
 
     /// Revalidate the captured target against the live focus state and its
@@ -297,7 +328,7 @@ impl<P: InjectionPlatform> Injector<P> {
         }
         let now = self.platform.query_focus()?;
         revalidate(target, &now)?;
-        classify_target(&now, &self.config.extra_target_classes)
+        classify_target_with(&now, &self.config.extra_target_classes, &self.config.policy)
     }
 
     /// Commit `text` to the captured `target` (requirements 6–16).

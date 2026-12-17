@@ -844,3 +844,242 @@ fn password_field_is_never_a_target() {
     assert_eq!(read_text(password), "");
     assert_eq!(harness.edit_text(), "");
 }
+
+// ---------------------------------------------------------------------------
+// Step 2: UI Automation targets in another process (a WinForms form, the
+// framework of many EMR clients): the text field is accepted through UI
+// Automation (its class is not a classic EDIT), the password field is
+// refused (UIA IsPassword), and the default deny list refuses the host
+// process (powershell.exe is a shell).
+// ---------------------------------------------------------------------------
+
+/// Real mouse click (SendInput) at the centre of `hwnd`: the explicit user
+/// action that also moves focus there.
+fn click(hwnd: HWND) -> bool {
+    use windows::Win32::Foundation::RECT;
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        INPUT, INPUT_0, INPUT_MOUSE, MOUSE_EVENT_FLAGS, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP,
+        MOUSEINPUT, SendInput,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::{GetWindowRect, SetCursorPos};
+    let mut rect = RECT::default();
+    if unsafe { GetWindowRect(hwnd, &mut rect) }.is_err() {
+        return false;
+    }
+    let (x, y) = ((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2);
+    if unsafe { SetCursorPos(x, y) }.is_err() {
+        return false;
+    }
+    let mouse = |flags: MOUSE_EVENT_FLAGS| INPUT {
+        r#type: INPUT_MOUSE,
+        Anonymous: INPUT_0 {
+            mi: MOUSEINPUT {
+                dx: 0,
+                dy: 0,
+                mouseData: 0,
+                dwFlags: flags,
+                time: 0,
+                dwExtraInfo: 0,
+            },
+        },
+    };
+    let inputs = [mouse(MOUSEEVENTF_LEFTDOWN), mouse(MOUSEEVENTF_LEFTUP)];
+    unsafe { SendInput(&inputs, core::mem::size_of::<INPUT>() as i32) == 2 }
+}
+
+/// A WinForms form with a normal and a password TextBox, hosted by a
+/// separate `powershell.exe` process. Killed on drop.
+struct ForeignForm {
+    child: std::process::Child,
+    form: HWND,
+    text: HWND,
+    password: HWND,
+}
+
+impl ForeignForm {
+    fn launch(title: &str) -> Result<Self, String> {
+        use windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, FindWindowW};
+        let script = format!(
+            "Add-Type -AssemblyName System.Windows.Forms; \
+             $f = New-Object System.Windows.Forms.Form; \
+             $f.Text = '{title}'; $f.TopMost = $true; \
+             $f.StartPosition = 'Manual'; $f.Left = 80; $f.Top = 80; \
+             $f.Width = 420; $f.Height = 220; \
+             $t = New-Object System.Windows.Forms.TextBox; \
+             $t.Left = 10; $t.Top = 10; $t.Width = 360; $f.Controls.Add($t); \
+             $p = New-Object System.Windows.Forms.TextBox; \
+             $p.Left = 10; $p.Top = 60; $p.Width = 360; \
+             $p.UseSystemPasswordChar = $true; $f.Controls.Add($p); \
+             $k = New-Object System.Windows.Forms.Timer; $k.Interval = 120000; \
+             $k.Add_Tick({{ $f.Close() }}); $k.Start(); \
+             [System.Windows.Forms.Application]::Run($f)"
+        );
+        let child = std::process::Command::new("powershell.exe")
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-STA",
+                "-Command",
+                &script,
+            ])
+            .spawn()
+            .map_err(|e| format!("cannot start powershell.exe: {e}"))?;
+        let mut form = ForeignForm {
+            child,
+            form: HWND::default(),
+            text: HWND::default(),
+            password: HWND::default(),
+        };
+        let title_w = wide(title);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+        while form.form.0.is_null() {
+            if std::time::Instant::now() > deadline {
+                return Err("WinForms window did not appear within 60 s".into());
+            }
+            pump(200);
+            if let Ok(hwnd) =
+                unsafe { FindWindowW(windows::core::PCWSTR::null(), pcwstr(&title_w)) }
+            {
+                form.form = hwnd;
+            }
+        }
+        pump(500);
+        let mut prev: Option<HWND> = None;
+        loop {
+            let next = match unsafe {
+                FindWindowExW(
+                    Some(form.form),
+                    prev,
+                    windows::core::PCWSTR::null(),
+                    windows::core::PCWSTR::null(),
+                )
+            } {
+                Ok(hwnd) if !hwnd.0.is_null() => hwnd,
+                _ => break,
+            };
+            let mut name = [0u16; 256];
+            let n = unsafe { GetClassNameW(next, &mut name) };
+            let class = String::from_utf16_lossy(&name[..n.max(0) as usize]);
+            if class
+                .to_ascii_lowercase()
+                .starts_with("windowsforms10.edit")
+            {
+                let style = unsafe { GetWindowLongW(next, GWL_STYLE) };
+                if style & focus::ES_PASSWORD != 0 {
+                    form.password = next;
+                } else {
+                    form.text = next;
+                }
+            }
+            prev = Some(next);
+        }
+        if form.text.0.is_null() || form.password.0.is_null() {
+            return Err("WinForms text boxes not found".into());
+        }
+        Ok(form)
+    }
+}
+
+impl Drop for ForeignForm {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+fn require_or_skip(message: String) {
+    if std::env::var_os("SONES_REQUIRE_INPUT_DESKTOP").is_some_and(|v| v == "1") {
+        panic!("{message} (SONES_REQUIRE_INPUT_DESKTOP=1 forbids skipping)");
+    }
+    eprintln!("SKIP {message}");
+}
+
+#[test]
+fn uia_winforms_field_accepted_password_refused_shell_denied() {
+    use sones::injection::focus::TargetPolicy;
+    let _guard = test_guard();
+    let title = format!("sones uia probe {}", std::process::id());
+    let form = match ForeignForm::launch(&title) {
+        Ok(form) => form,
+        Err(e) => {
+            require_or_skip(format!("uia-winforms: {e}"));
+            return;
+        }
+    };
+    if !click(form.text) {
+        require_or_skip("uia-winforms: cannot click the WinForms text box".into());
+        return;
+    }
+    pump(500);
+    let now = focus::query_current().expect("query");
+    assert_eq!(
+        now.focus,
+        focus::hwnd_id(form.text),
+        "click must focus the text box"
+    );
+    assert_eq!(now.exe_name, "powershell.exe");
+    let facts = now
+        .uia
+        .clone()
+        .expect("UI Automation facts for another process");
+    assert!(!facts.is_password, "{facts:?}");
+    assert!(
+        facts.editable(),
+        "WinForms TextBox must be editable via UIA: {facts:?}"
+    );
+    assert!(
+        !now.element_id.is_empty(),
+        "UIA runtime id is the fingerprint"
+    );
+
+    // The default policy denies shells (the form's host is powershell.exe).
+    let mut default_injector = auto_injector();
+    assert_eq!(
+        default_injector.capture_target(),
+        Err(RefuseReason::AppNotAllowed {
+            exe: "powershell.exe".into()
+        })
+    );
+
+    // With an explicit policy the non-classic WinForms class is accepted
+    // through UI Automation and receives real SendInput text.
+    let mut injector = Injector::new(
+        Win32Platform::new(),
+        InjectorConfig {
+            policy: TargetPolicy {
+                allow_apps: vec!["powershell.exe".into()],
+                deny_apps: vec![],
+            },
+            ..InjectorConfig::default()
+        },
+    );
+    let target = injector
+        .capture_target()
+        .expect("WinForms text box accepted");
+    assert_eq!(target.element_id, now.element_id);
+    let report = injector.commit(&target, "Sones UIA 120/80.");
+    pump(300);
+    assert!(report.fully_delivered(), "{report:?}");
+    assert_eq!(read_text(form.text), "Sones UIA 120/80.");
+
+    // The password box: UI Automation reports IsPassword, nothing is typed,
+    // and the earlier target is refused (focus moved).
+    pump(400);
+    assert!(click(form.password), "cannot click the password box");
+    pump(500);
+    let now = focus::query_current().expect("query");
+    assert_eq!(now.focus, focus::hwnd_id(form.password));
+    assert_eq!(
+        now.uia.as_ref().map(|facts| facts.is_password),
+        Some(true),
+        "UIA IsPassword must be reported: {now:?}"
+    );
+    assert_eq!(injector.capture_target(), Err(RefuseReason::PasswordField));
+    let report = injector.commit(&target, "secret must not appear");
+    pump(300);
+    assert!(report.failure.is_some());
+    assert_eq!(report.recovered_text, "secret must not appear");
+    assert_eq!(read_text(form.text), "Sones UIA 120/80.");
+}
