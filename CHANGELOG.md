@@ -11,14 +11,19 @@ the format follows [Keep a Changelog](https://keepachangelog.com/).
   the tinypar paragraph model: no model load, no committed-word copies, no
   whole-session `Replaced` rewrite at Stop. New `asr.para_live = false`
   opts back in. `--transcribe` (file mode) and `on_stop` mode still load it
-  when `asr.para` names a file. Measurements: `docs/benchmark-step3-quick-wins.md`.
+  when `asr.para` names a file. Measured on a 72 s dictation: CPU unchanged,
+  Stop finalization about 35 ms faster, 2.5 MB less memory, no `Replaced`
+  event (`docs/benchmark-step3-quick-wins.md`).
 - **Audio front-end.** New `src/audio/frontend.rs`: DC blocker + 2nd-order
   Butterworth high-pass (default 80 Hz), streaming with state kept across
   chunks, applied to captured audio after the capture queue and before ASR,
   and to `--transcribe` input. `[audio] highpass = true`,
   `highpass_hz = 80.0` (20–300). Unit tests: DC removed, 1 kHz within
-  0.5 dB, 30 Hz attenuated by more than 12 dB, chunking-invariant. No WER
-  regression on the synthetic Persian set.
+  0.5 dB, 30 Hz attenuated by more than 12 dB, chunking-invariant.
+  Synthetic Persian set: recognizer-only normalized WER unchanged (20.6 %);
+  final text 22.2 % → 22.9 % (3 words on one sample word, caused by a frozen
+  `asr_corrections` rule fitted to the old exact output; details in the
+  measurement doc).
 - **Microphone level meter.** RMS/peak dBFS per chunk; the overlay header
   shows a level bar while listening and warns when input stays below
   −45 dBFS for 4 s (too quiet) or the raw input clips. `UiSnapshot` gains
