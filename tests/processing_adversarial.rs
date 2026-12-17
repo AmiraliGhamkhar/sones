@@ -156,7 +156,11 @@ fn adversarial_abbreviation_cannot_fire_inside_a_larger_word() {
         ("پاسخ", "پاسخ"),
         ("دستگاه", "دستگاه"),
         ("امید", "امید"),
-        ("دمای", "دمای"),
+        // Step 1: «دمای» is the ezafe form of «دما» (a glued «ی» after a
+        // final «ا»), so it is the same word and does match; the adjective
+        // / indefinite «دمایی» is a longer word and does not.
+        ("دمای", "T"),
+        ("دمایی", "دمایی"),
     ] {
         assert_eq!(engine.apply(input, &[]), expected, "{input:?}");
     }
@@ -274,7 +278,15 @@ fn shipped_table_loads_with_context_opt_in_without_errors() {
     // whole shipped table cleanly and stay auditable.
     let mut engine = TerminologyEngine::new(NormalizeOptions::default(), true);
     let loaded = engine.load(&builtin_rule_tables().unwrap()).unwrap();
-    assert_eq!(engine.total_rule_count(), 854);
+    // 854 before the Step 1 audit (docs/rule-audit-2026-12.md): 14 removed,
+    // 1 added.
+    assert_eq!(engine.total_rule_count(), 841);
     assert_eq!(loaded.skipped_dangerous, 3);
-    assert_eq!(engine.rule_count(), 854 - 3);
+    // Every applied rule passes the fidelity check (no rule is refused).
+    assert!(
+        loaded.fidelity_rejected.is_empty(),
+        "{:?}",
+        loaded.fidelity_rejected
+    );
+    assert_eq!(engine.rule_count(), 841 - 3);
 }

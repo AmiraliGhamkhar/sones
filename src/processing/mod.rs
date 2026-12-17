@@ -17,8 +17,9 @@
 //!    next to a protected numeric or negation span.
 //! 3. ASR corrections — stable misrecognitions restored to their Persian
 //!    spelling (`data/asr_corrections.toml`, same guards as terminology).
-//! 4. [`terminology`] — categorized longest-match medical terminology rules
-//!    ([`fst`]) with clinical-safety guardrails: numeric spans ([`numbers`])
+//! 4. [`terminology`] — categorized medical terminology rules matched by an
+//!    overlap-aware Aho-Corasick matcher ([`fst`]: find all → filter →
+//!    choose; space ≡ ZWNJ; ezafe aware) with clinical-safety guardrails: numeric spans ([`numbers`])
 //!    and negation phrases ([`negation`]) are never rewritten, `unsafe`
 //!    rules are never applied, `context_dependent` rules are opt-in.
 //! 5. [`formatter`] — written form only: number–unit spacing (`5 mg`),
@@ -27,6 +28,12 @@
 //! 6. [`cleanup`] typography — Persian `، ؛ ؟` after Persian letters,
 //!    Persian/Latin letter separation (ZWNJ-safe), punctuation spacing.
 //!    Never edits inside a numeric span or next to a digit.
+//! 7. [`fidelity`] guard (Step 1) — compares the final text with the
+//!    normalized input: digit sequences, dose units ([`units`]), digit
+//!    identifiers and negation cues must be identical. On a difference the
+//!    affected sentence is re-run stage by stage, skipping every stage whose
+//!    output breaks fidelity (falling back to the normalized sentence), and
+//!    the event is logged (stage and kind only, never transcript text).
 //!
 //! [`bidi`] keeps logical, display and injected representations strictly
 //! separate ([`bidi::TranscriptView`]); logical order is the canonical form.
@@ -43,6 +50,8 @@
 pub mod bidi;
 /// Disfluency removal and typography (Phase 4 cleanliness stage).
 pub mod cleanup;
+/// Final fidelity guard: numbers, units, digit identifiers, negations.
+pub mod fidelity;
 /// Scientific-format stage: unit spacing/case, fixed symbols (Phase 5).
 pub mod formatter;
 pub mod fst;
@@ -52,7 +61,10 @@ pub mod numbers;
 /// Spoken decimals («۳۸ ممیز پنج دهم») joined into written ones (38.5).
 pub mod spoken_numbers;
 pub mod terminology;
+/// Shared unit lexicon (protection, formatter, fidelity guard).
+pub mod units;
 
+use std::collections::BTreeSet;
 use std::time::Instant;
 
 pub use bidi::TranscriptView;
@@ -96,6 +108,21 @@ pub struct PipelineOutcome {
     pub view: TranscriptView,
     /// `(stage_name, elapsed_ms)` in execution order.
     pub timings_ms: Vec<(&'static str, u64)>,
+    /// Fidelity-guard reverts (empty in the normal case).
+    pub guard_events: Vec<GuardEvent>,
+}
+
+/// One fidelity-guard revert: which sentence, which stage, what changed.
+/// Carries no transcript text (safe to log).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GuardEvent {
+    /// 0-based sentence index in the normalized text.
+    pub sentence: usize,
+    /// Stage whose output was discarded (`"final"` = whole-sentence
+    /// fallback to the normalized text).
+    pub stage: &'static str,
+    /// What the stage would have changed.
+    pub violation: fidelity::Violation,
 }
 
 /// Deterministic medical text pipeline: normalize → disfluencies → ASR
@@ -105,6 +132,16 @@ pub struct Pipeline {
     engine: terminology::TerminologyEngine,
     asr_fixes: terminology::TerminologyEngine,
     remove_fillers: bool,
+    /// Digit identifiers the applied rule targets may introduce (`spo2`).
+    allowed_identifiers: BTreeSet<String>,
+}
+
+fn allowed_identifiers(engines: &[&terminology::TerminologyEngine]) -> BTreeSet<String> {
+    engines
+        .iter()
+        .flat_map(|e| e.active_rules().iter())
+        .flat_map(|r| fidelity::signature(&r.target).identifiers)
+        .collect()
 }
 
 /// The stable ASR-misrecognition corrections (`data/asr_corrections.toml`).
@@ -130,9 +167,39 @@ fn asr_fix_engine(
     Ok(engine)
 }
 
+/// Rewriting stages after normalization, in order.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Stage {
+    Disfluencies,
+    AsrCorrections,
+    Terminology,
+    Format,
+    Typography,
+}
+
+impl Stage {
+    const ALL: [Stage; 5] = [
+        Stage::Disfluencies,
+        Stage::AsrCorrections,
+        Stage::Terminology,
+        Stage::Format,
+        Stage::Typography,
+    ];
+
+    fn timing_name(self) -> &'static str {
+        match self {
+            Stage::Disfluencies => "cleanup",
+            Stage::AsrCorrections => "asr_corrections",
+            Stage::Terminology => "terminology",
+            Stage::Format => "format",
+            Stage::Typography => "typography",
+        }
+    }
+}
+
 impl Pipeline {
     /// Builds the pipeline with the shipped rule set
-    /// (`data/corrections.toml`, 854 rules).
+    /// (`data/corrections.toml`, 841 rules).
     pub fn new(
         options: NormalizeOptions,
         enable_context_dependent: bool,
@@ -140,11 +207,14 @@ impl Pipeline {
         let mut engine = terminology::TerminologyEngine::new(options, enable_context_dependent);
         let raw = terminology::builtin_rule_tables().map_err(PipelineError::Table)?;
         engine.load(&raw)?;
+        let asr_fixes = asr_fix_engine(options)?;
+        let allowed_identifiers = allowed_identifiers(&[&engine, &asr_fixes]);
         Ok(Self {
             options,
             engine,
-            asr_fixes: asr_fix_engine(options)?,
+            asr_fixes,
             remove_fillers: true,
+            allowed_identifiers,
         })
     }
 
@@ -163,11 +233,14 @@ impl Pipeline {
     ) -> Result<Self, PipelineError> {
         let mut engine = terminology::TerminologyEngine::new(options, enable_context_dependent);
         engine.load(raw_rules)?;
+        let asr_fixes = asr_fix_engine(options)?;
+        let allowed_identifiers = allowed_identifiers(&[&engine, &asr_fixes]);
         Ok(Self {
             options,
             engine,
-            asr_fixes: asr_fix_engine(options)?,
+            asr_fixes,
             remove_fillers: true,
+            allowed_identifiers,
         })
     }
 
@@ -180,26 +253,22 @@ impl Pipeline {
         let normalized = normalize::normalize_with(text, &self.options);
         timings_ms.push(("normalize", started.elapsed().as_millis() as u64));
 
-        let started = Instant::now();
-        let cleaned = if self.remove_fillers {
-            cleanup::remove_disfluencies(&normalized)
-        } else {
-            normalized.clone()
-        };
-        let corrected = self.asr_fixes.apply(&cleaned, &[]);
-        timings_ms.push(("cleanup", started.elapsed().as_millis() as u64));
+        let mut stage_input = normalized.clone();
+        for stage in Stage::ALL {
+            let started = Instant::now();
+            stage_input = self.run_stage(stage, &stage_input);
+            timings_ms.push((stage.timing_name(), started.elapsed().as_millis() as u64));
+        }
 
+        // Final fidelity guard: the fast path compares the whole text once.
         let started = Instant::now();
-        let terms = self.engine.apply(&corrected, &[]);
-        timings_ms.push(("terminology", started.elapsed().as_millis() as u64));
-
-        let started = Instant::now();
-        let formatted = formatter::format_scientific(&terms);
-        timings_ms.push(("format", started.elapsed().as_millis() as u64));
-
-        let started = Instant::now();
-        let final_text = cleanup::typography(&formatted);
-        timings_ms.push(("typography", started.elapsed().as_millis() as u64));
+        let mut guard_events = Vec::new();
+        let final_text =
+            match fidelity::check_texts(&normalized, &stage_input, &self.allowed_identifiers) {
+                Ok(()) => stage_input,
+                Err(_) => self.guarded_rerun(&normalized, &mut guard_events),
+            };
+        timings_ms.push(("guard", started.elapsed().as_millis() as u64));
 
         let started = Instant::now();
         let view = bidi::build_transcript_view(&final_text);
@@ -210,7 +279,159 @@ impl Pipeline {
             normalized,
             view,
             timings_ms,
+            guard_events,
         }
+    }
+
+    fn run_stage(&self, stage: Stage, text: &str) -> String {
+        match stage {
+            Stage::Disfluencies => {
+                if self.remove_fillers {
+                    cleanup::remove_disfluencies(text)
+                } else {
+                    text.to_string()
+                }
+            }
+            Stage::AsrCorrections => self.asr_fixes.apply(text, &[]),
+            Stage::Terminology => self.engine.apply(text, &[]),
+            Stage::Format => formatter::format_scientific(text),
+            Stage::Typography => cleanup::typography(text),
+        }
+    }
+
+    /// Slow path of the guard: sentence by sentence, stage by stage. A stage
+    /// whose output breaks fidelity for a sentence is skipped for that
+    /// sentence (its input passes through); if the sentence still differs
+    /// from its normalized form, the normalized sentence is used.
+    fn guarded_rerun(&self, normalized: &str, events: &mut Vec<GuardEvent>) -> String {
+        let mut out = String::with_capacity(normalized.len() + 16);
+        for (index, (sentence, separator)) in fidelity::split_sentences(normalized)
+            .into_iter()
+            .enumerate()
+        {
+            let baseline = fidelity::signature(sentence);
+            let mut current = sentence.to_string();
+            for stage in Stage::ALL {
+                let mut next = self.run_stage(stage, &current);
+                // Rule stages: revert only the offending replacement(s).
+                let engine = match stage {
+                    Stage::AsrCorrections => Some(&self.asr_fixes),
+                    Stage::Terminology => Some(&self.engine),
+                    _ => None,
+                };
+                if let Some(engine) = engine
+                    && fidelity::check(
+                        &baseline,
+                        &fidelity::signature(&next),
+                        &self.allowed_identifiers,
+                    )
+                    .is_err()
+                {
+                    let accept = |candidate: &str| {
+                        fidelity::check(
+                            &baseline,
+                            &fidelity::signature(candidate),
+                            &self.allowed_identifiers,
+                        )
+                        .is_ok()
+                    };
+                    let (selective, reverted) = engine.apply_selective(&current, &accept);
+                    if reverted > 0 {
+                        let violation = fidelity::check(
+                            &baseline,
+                            &fidelity::signature(&next),
+                            &self.allowed_identifiers,
+                        )
+                        .err()
+                        .unwrap_or(fidelity::Violation::Numbers);
+                        tracing::warn!(
+                            sentence = index,
+                            stage = stage.timing_name(),
+                            reverted,
+                            violation = violation.as_str(),
+                            "fidelity guard reverted rule replacements"
+                        );
+                        events.push(GuardEvent {
+                            sentence: index,
+                            stage: stage.timing_name(),
+                            violation,
+                        });
+                    }
+                    next = selective;
+                    if fidelity::check(
+                        &baseline,
+                        &fidelity::signature(&next),
+                        &self.allowed_identifiers,
+                    )
+                    .is_ok()
+                    {
+                        current = next;
+                        continue;
+                    }
+                }
+                match fidelity::check(
+                    &baseline,
+                    &fidelity::signature(&next),
+                    &self.allowed_identifiers,
+                ) {
+                    Ok(()) => current = next,
+                    Err(violation) => {
+                        tracing::warn!(
+                            sentence = index,
+                            stage = stage.timing_name(),
+                            violation = violation.as_str(),
+                            "fidelity guard reverted a stage"
+                        );
+                        events.push(GuardEvent {
+                            sentence: index,
+                            stage: stage.timing_name(),
+                            violation,
+                        });
+                    }
+                }
+            }
+            if let Err(violation) = fidelity::check(
+                &baseline,
+                &fidelity::signature(&current),
+                &self.allowed_identifiers,
+            ) {
+                tracing::warn!(
+                    sentence = index,
+                    violation = violation.as_str(),
+                    "fidelity guard fell back to the normalized sentence"
+                );
+                events.push(GuardEvent {
+                    sentence: index,
+                    stage: "final",
+                    violation,
+                });
+                current = sentence.to_string();
+            }
+            out.push_str(&current);
+            out.push_str(separator);
+        }
+        // Belt and braces: the joined text must still match as a whole.
+        match fidelity::check_texts(normalized, &out, &self.allowed_identifiers) {
+            Ok(()) => out,
+            Err(violation) => {
+                tracing::warn!(
+                    violation = violation.as_str(),
+                    "fidelity guard fell back to the normalized text"
+                );
+                events.push(GuardEvent {
+                    sentence: usize::MAX,
+                    stage: "final",
+                    violation,
+                });
+                normalized.to_string()
+            }
+        }
+    }
+
+    /// Digit identifiers (`spo2`, `hba1c`, `q2h`) that applied rule targets
+    /// may introduce; any other new one is a fidelity violation.
+    pub fn allowed_identifiers(&self) -> &BTreeSet<String> {
+        &self.allowed_identifiers
     }
 
     /// The terminology engine (rule counts, targeted rewriting).
