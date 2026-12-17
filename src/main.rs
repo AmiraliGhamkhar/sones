@@ -180,7 +180,9 @@ fn transcribe(path: &str) -> ExitCode {
         }
     };
     diagnostics::init_from_name(&config.log.level);
-    let engine_cfg = EngineConfig::from_config(&config);
+    // File mode keeps the tinypar paragraph model (the transcript is
+    // printed whole); live dictation leaves it out (`EngineConfig::from_config`).
+    let engine_cfg = EngineConfig::for_file(&config);
 
     // 1. Models: local assets only, loaded once, validated.
     let t0 = Instant::now();
@@ -221,7 +223,17 @@ fn transcribe(path: &str) -> ExitCode {
     let chunk = 8000; // 0.5 s of 16 kHz mono
     let mut events = 0usize;
     let mut first_partial_ms: Option<f64> = None;
+    // Same consumer-side front-end as live dictation (DC removal + high-pass).
+    let mut front_end =
+        sones::audio::FrontEnd::new(sones::audio::FrontEndConfig::from_audio(&config.audio));
+    let mut frame_buf = vec![0.0f32; chunk];
     for frame in samples.chunks(chunk) {
+        let frame = {
+            let buf = &mut frame_buf[..frame.len()];
+            buf.copy_from_slice(frame);
+            front_end.process(buf);
+            &*buf
+        };
         match session.push(frame) {
             Ok(batch) => {
                 if first_partial_ms.is_none()
@@ -285,13 +297,23 @@ fn transcribe(path: &str) -> ExitCode {
         .map(|ms| format!("{ms:.0} ms"))
         .unwrap_or_else(|| "n/a".into());
     eprintln!(
-        "models: {load_ms:.0} ms load (languages: {}); audio: {seconds:.2} s from {} ({} Hz, {} ch); decode: {decode_ms:.0} ms (RTF {:.2}); first_partial: {first_partial}; finalization: {finalize_ms:.0} ms; events: {events}; result: {}",
+        "models: {load_ms:.0} ms load (languages: {}); audio: {seconds:.2} s from {} ({} Hz, {} ch); decode: {decode_ms:.0} ms (RTF {:.2}); first_partial: {first_partial}; finalization: {finalize_ms:.0} ms; events: {events}; result: {}; front-end: {}; tinypar: {}",
         languages.join(", "),
         path,
         info.sample_rate,
         info.channels,
         decode_ms / 1e3 / seconds.max(1e-9),
         transcript.summary(),
+        if front_end.enabled() {
+            format!("dc+hpf {:.0} Hz", config.audio.highpass_hz)
+        } else {
+            "off".into()
+        },
+        if engine_cfg.para_enabled() {
+            "configured"
+        } else {
+            "off"
+        },
     );
     ExitCode::SUCCESS
 }

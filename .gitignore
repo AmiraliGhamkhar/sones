@@ -2,8 +2,10 @@
 /dist/
 *.pdb
 # Runtime ASR assets (never committed; provisioned separately, pinned in CI).
-/models/
+/models
 # Optional language-test recordings (licensed assets provisioned locally).
 /tests/data/lang/
 __pycache__/
+*.pyc
+*.pyo
 /benchmarks/fa_medical_synthetic/wav/

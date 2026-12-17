@@ -72,6 +72,7 @@ struct Palette {
     error: COLORREF,
     button: COLORREF,
     border: COLORREF,
+    meter: COLORREF,
 }
 
 fn palette(high_contrast: bool) -> Palette {
@@ -84,6 +85,7 @@ fn palette(high_contrast: bool) -> Palette {
             error: rgb(255, 255, 255),
             button: rgb(0, 0, 0),
             border: rgb(255, 255, 0),
+            meter: rgb(0, 255, 0),
         }
     } else {
         Palette {
@@ -94,6 +96,7 @@ fn palette(high_contrast: bool) -> Palette {
             error: rgb(255, 138, 128),
             button: rgb(66, 68, 75),
             border: rgb(95, 99, 104),
+            meter: rgb(129, 201, 149),
         }
     }
 }
@@ -438,18 +441,42 @@ fn paint(hwnd: HWND, state: &State) {
     if !snap.microphone_available {
         status.push_str(" · میکروفون در دسترس نیست");
     }
-    let header = layout::header_rect();
+    if let Some(warning) = snap.input_warning {
+        status.push_str(" · ");
+        status.push_str(crate::ui::floating::level_warning_fa(warning));
+    }
+    let status_color = if snap.input_warning.is_some() {
+        colors.error
+    } else {
+        colors.text
+    };
     draw_text(
         hdc,
         &status,
-        layout::Rect {
-            left: header.left + 10,
-            right: header.right - 10,
-            ..header
-        },
-        colors.text,
+        layout::status_text_rect(),
+        status_color,
         DT_SINGLELINE.0 | DT_VCENTER.0 | DT_END_ELLIPSIS.0,
     );
+    if let Some(level_db) = snap.input_level_db {
+        // Microphone level meter (light: one frame + one filled bar).
+        let meter = layout::level_meter_rect();
+        frame(hdc, meter, colors.border);
+        let filled = layout::level_meter_fill(level_db);
+        if filled > 0 {
+            let bar_color = match snap.input_warning {
+                Some(_) => colors.error,
+                None => colors.meter,
+            };
+            fill(
+                hdc,
+                layout::Rect {
+                    right: meter.left + filled,
+                    ..meter
+                },
+                bar_color,
+            );
+        }
+    }
 
     unsafe {
         SelectObject(hdc, HGDIOBJ(state.font.0));

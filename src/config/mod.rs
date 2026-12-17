@@ -71,6 +71,11 @@ pub struct AudioConfig {
     pub queue_capacity_ms: u64,
     /// Session stop policy for queued audio: "drain" or "discard".
     pub shutdown: crate::audio::ShutdownPolicy,
+    /// Remove DC offset and high-pass the input before ASR
+    /// ([`crate::audio::frontend`]).
+    pub highpass: bool,
+    /// High-pass corner frequency in Hz (20..=300).
+    pub highpass_hz: f32,
 }
 
 /// `[asr]` — engine settings.
@@ -86,6 +91,12 @@ pub struct AsrConfig {
     /// tinypar paragraph/line-break model (`.tpar`); empty string disables
     /// it. When the file does not exist it is skipped with a warning.
     pub para: PathBuf,
+    /// Also load tinypar when `injection.mode = "live"`. Off by default:
+    /// live injection is append-only and never types its paragraph breaks,
+    /// so the model would only cost load time, memory and a whole-session
+    /// `Replaced` rewrite at Stop. `--transcribe` (file mode) and on-stop
+    /// mode load it whenever `para` names a file.
+    pub para_live: bool,
     /// Speed/quality preset: "quality" | "balanced" | "low_end". It sets
     /// `beam`, `threads` and `low_cpu`; each of those keys, when written
     /// explicitly, overrides the preset.
@@ -348,6 +359,8 @@ impl Default for AudioConfig {
             block_ms: 80,
             queue_capacity_ms: 2000,
             shutdown: crate::audio::ShutdownPolicy::Drain,
+            highpass: true,
+            highpass_hz: 80.0,
         }
     }
 }
@@ -359,6 +372,7 @@ impl Default for AsrConfig {
             model: PathBuf::from("models/en-fa.tzf"),
             vad: PathBuf::from("models/silero_vad.onnx"),
             para: PathBuf::from("models/tinypar.tpar"),
+            para_live: false,
             profile: "balanced".into(),
             start_lang: "fa".into(),
             beam: None,
@@ -585,6 +599,9 @@ impl Config {
                 "session.transcript_max_words",
                 "must be between 100 and 1000000",
             ));
+        }
+        if !(20.0..=300.0).contains(&self.audio.highpass_hz) {
+            return Err(invalid("audio.highpass_hz", "must be between 20 and 300"));
         }
         if self.asr.engine == "tinyasr" && self.asr.model.as_os_str().is_empty() {
             return Err(invalid(
@@ -884,6 +901,21 @@ mod tests {
         let cfg = Config::from_toml_str("[asr]\ndecode_rtf = 9.0\n").unwrap();
         let err = cfg.validate().unwrap_err();
         assert!(err.to_string().contains("asr.decode_rtf"), "got: {err}");
+
+        let cfg = Config::from_toml_str("[audio]\nhighpass_hz = 5.0\n").unwrap();
+        let err = cfg.validate().unwrap_err();
+        assert!(err.to_string().contains("audio.highpass_hz"), "got: {err}");
+    }
+
+    #[test]
+    fn audio_front_end_defaults_on_and_can_be_disabled() {
+        let cfg = Config::default();
+        assert!(cfg.audio.highpass);
+        assert_eq!(cfg.audio.highpass_hz, 80.0);
+        assert!(!cfg.asr.para_live);
+        let cfg = Config::from_toml_str("[audio]\nhighpass = false\n").unwrap();
+        cfg.validate().unwrap();
+        assert!(!cfg.audio.highpass);
     }
 
     #[test]
