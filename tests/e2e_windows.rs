@@ -133,6 +133,11 @@ struct Form {
 
 impl Form {
     fn new() -> Result<Self, String> {
+        Self::new_at(560, 160)
+    }
+
+    /// A form whose top-left corner is at screen position (`x`, `y`).
+    fn new_at(x: i32, y: i32) -> Result<Self, String> {
         let instance: HINSTANCE = unsafe { GetModuleHandleW(None) }
             .map_err(|e| format!("GetModuleHandleW: {e}"))?
             .into();
@@ -156,8 +161,8 @@ impl Form {
                 pcwstr(&class),
                 pcwstr(&wide("sones e2e form")),
                 WINDOW_STYLE(WS_OVERLAPPEDWINDOW.0 | WS_VISIBLE.0),
-                560,
-                160,
+                x,
+                y,
                 520,
                 460,
                 None,
@@ -655,7 +660,8 @@ fn window_switch_mid_sentence_holds_the_sentence_in_recovery() {
     let Some(form) = form_or_skip("e2e window switch") else {
         return;
     };
-    let other = match Form::new() {
+    // Side by side (no overlap), so a click lands on the other window.
+    let other = match Form::new_at(20, 160) {
         Ok(other) => other,
         Err(e) => {
             skip(format!("e2e window switch: second window: {e}"));
