@@ -1,0 +1,13 @@
+# sones real-speech evaluation: negative controls, version 1 (2026-12-17).
+# Recorded once per speaker session (speaker + room + device). Columns (tab-separated):
+#   id           stable control id
+#   kind         silence | room_noise | cough_keyboard | nonmedical_speech
+#   duration_s   fixed recording length in seconds (0 = the operator stops it)
+#   instruction  what the speaker does, shown by `sones eval record`
+#   reference    verbatim reference for nonmedical_speech; empty for non-speech controls
+# Non-speech controls must produce no words at all; nonmedical_speech must produce no medical term.
+id	kind	duration_s	instruction	reference
+ctl_silence	silence	60	سکوت کامل: حرف نزنید، حرکت نکنید و میکروفون را لمس نکنید.	
+ctl_room_noise	room_noise	60	صدای عادی محیط اتاق یا بخش ضبط می‌شود؛ خودتان حرف نزنید.	
+ctl_cough_keyboard	cough_keyboard	30	چند بار سرفه کنید، گلویتان را صاف کنید و روی صفحه‌کلید تایپ کنید؛ هیچ کلمه‌ای نگویید.	
+ctl_nonmedical	nonmedical_speech	0	متن زیر را با سرعت عادی بخوانید و بعد Enter بزنید.	صبح زود از خانه بیرون آمدم و تا ایستگاه پیاده رفتم. اتوبوس کمی دیر رسید اما خیابان‌ها خلوت بود. عصر با دوستانم در پارک قدم زدیم و چای نوشیدیم.

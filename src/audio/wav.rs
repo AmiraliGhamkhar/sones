@@ -85,6 +85,45 @@ pub fn to_mono_16k(interleaved: &[f32], info: &WavInfo) -> Vec<f32> {
     out
 }
 
+/// Facts about a WAV file without keeping its samples.
+pub fn read_wav_info(path: &Path) -> Result<WavInfo, AudioError> {
+    read_wav(path).map(|(_, info)| info)
+}
+
+/// Encode mono `f32` samples (clamped to [-1, 1]) as a 16-bit PCM mono
+/// RIFF/WAVE file in memory.
+pub fn encode_wav_pcm16_mono(samples: &[f32], sample_rate: u32) -> Vec<u8> {
+    let data_len = (samples.len() * 2) as u32;
+    let mut out = Vec::with_capacity(44 + samples.len() * 2);
+    out.extend_from_slice(b"RIFF");
+    out.extend_from_slice(&(36 + data_len).to_le_bytes());
+    out.extend_from_slice(b"WAVE");
+    out.extend_from_slice(b"fmt ");
+    out.extend_from_slice(&16u32.to_le_bytes());
+    out.extend_from_slice(&1u16.to_le_bytes()); // PCM
+    out.extend_from_slice(&1u16.to_le_bytes()); // mono
+    out.extend_from_slice(&sample_rate.to_le_bytes());
+    out.extend_from_slice(&(sample_rate * 2).to_le_bytes()); // byte rate
+    out.extend_from_slice(&2u16.to_le_bytes()); // block align
+    out.extend_from_slice(&16u16.to_le_bytes()); // bits
+    out.extend_from_slice(b"data");
+    out.extend_from_slice(&data_len.to_le_bytes());
+    for &x in samples {
+        let v = (x.clamp(-1.0, 1.0) * 32767.0).round() as i16;
+        out.extend_from_slice(&v.to_le_bytes());
+    }
+    out
+}
+
+/// Write mono `f32` samples as a 16-bit PCM mono WAV file (via a
+/// temporary file + rename, so a crash never leaves a half-written WAV
+/// under the final name).
+pub fn write_wav_pcm16_mono(path: &Path, samples: &[f32], sample_rate: u32) -> std::io::Result<()> {
+    let tmp = path.with_extension("wav.part");
+    std::fs::write(&tmp, encode_wav_pcm16_mono(samples, sample_rate))?;
+    std::fs::rename(&tmp, path)
+}
+
 // --- container parsing -------------------------------------------------
 
 fn fail<T>(reason: impl Into<String>) -> Result<T, AudioError> {
