@@ -292,9 +292,32 @@ pub struct InjectionConfig {
     pub strategy: String,
     /// Allow the controlled clipboard fallback after SendInput failures.
     pub clipboard_fallback: bool,
+    /// Applications (lower-case executable names, e.g. "chrome.exe") whose
+    /// UI Automation text fields may receive text; "*" = every application
+    /// that is not denied. Classic Win32 edit controls are accepted in any
+    /// application that is not denied.
+    pub allow_apps: Vec<String>,
+    /// Applications that never receive text (wins over `allow_apps`).
+    pub deny_apps: Vec<String>,
 }
 
 impl InjectionConfig {
+    /// The application allow/deny policy for the injector.
+    pub fn target_policy(&self) -> crate::injection::TargetPolicy {
+        crate::injection::TargetPolicy {
+            allow_apps: self
+                .allow_apps
+                .iter()
+                .map(|a| a.trim().to_ascii_lowercase())
+                .collect(),
+            deny_apps: self
+                .deny_apps
+                .iter()
+                .map(|a| a.trim().to_ascii_lowercase())
+                .collect(),
+        }
+    }
+
     /// True when committed sentences are delivered live (`mode = "live"`).
     pub fn live(&self) -> bool {
         self.mode == "live"
@@ -426,6 +449,14 @@ impl Default for InjectionConfig {
             target: "follow_focus".into(),
             strategy: "auto".into(),
             clipboard_fallback: true,
+            allow_apps: crate::injection::focus::DEFAULT_ALLOW_APPS
+                .iter()
+                .map(|a| a.to_string())
+                .collect(),
+            deny_apps: crate::injection::focus::DEFAULT_DENY_APPS
+                .iter()
+                .map(|a| a.to_string())
+                .collect(),
         }
     }
 }
@@ -645,6 +676,22 @@ impl Config {
                 ));
             }
         }
+        for (field, list) in [
+            ("injection.allow_apps", &self.injection.allow_apps),
+            ("injection.deny_apps", &self.injection.deny_apps),
+        ] {
+            for app in list {
+                let app = app.trim();
+                if app.is_empty() || app.contains(['\\', '/', ':']) {
+                    return Err(invalid(
+                        field,
+                        &format!(
+                            "entries must be executable file names like \"chrome.exe\" or \"*\", got \"{app}\""
+                        ),
+                    ));
+                }
+            }
+        }
         if self.injection.strategy == "clipboard" && !self.injection.clipboard_fallback {
             return Err(invalid(
                 "injection.clipboard_fallback",
@@ -786,6 +833,35 @@ mod tests {
         let cfg = Config::from_toml_str("[injection]\ntarget = \"anywhere\"\n").unwrap();
         let err = cfg.validate().unwrap_err();
         assert!(err.to_string().contains("injection.target"), "{err}");
+    }
+
+    #[test]
+    fn injection_app_lists_have_safe_defaults_and_are_validated() {
+        let cfg = Config::default();
+        assert_eq!(cfg.injection.allow_apps, vec!["*".to_string()]);
+        for denied in ["cmd.exe", "windowsterminal.exe", "keepass.exe", "mstsc.exe"] {
+            assert!(
+                cfg.injection.deny_apps.iter().any(|a| a == denied),
+                "{denied} must be denied by default"
+            );
+        }
+        let policy = cfg.injection.target_policy();
+        assert!(policy.denied("CMD.EXE"));
+        assert!(policy.allows_uia("chrome.exe"));
+        let cfg =
+            Config::from_toml_str("[injection]\nallow_apps = [\"Chrome.exe\"]\ndeny_apps = []\n")
+                .unwrap();
+        cfg.validate().unwrap();
+        let policy = cfg.injection.target_policy();
+        assert!(policy.allows_uia("chrome.exe"));
+        assert!(!policy.allows_uia("winword.exe"));
+        assert!(!policy.denied("cmd.exe"));
+        for bad in ["\"\"", "\"C:\\\\x\\\\cmd.exe\""] {
+            let cfg =
+                Config::from_toml_str(&format!("[injection]\ndeny_apps = [{bad}]\n")).unwrap();
+            let err = cfg.validate().unwrap_err();
+            assert!(err.to_string().contains("injection.deny_apps"), "{err}");
+        }
     }
 
     #[test]

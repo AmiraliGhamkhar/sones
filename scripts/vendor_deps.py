@@ -92,6 +92,16 @@ INJECTION_WINDOWS_FEATURES = [
     "Win32_System_Threading",
     "Win32_Security",
     "Win32_Graphics_Gdi",
+    # Step 2 (window/injection safety): UI Automation focused-element
+    # inspection (IUIAutomation::GetFocusedElement, IsPassword, Value/Text
+    # patterns) and the COM runtime it needs (CoInitializeEx /
+    # CoCreateInstance), plus GetTickCount to order GetLastInputInfo
+    # against Sones' own SendInput (explicit-click re-binding).
+    "Win32_UI_Accessibility",
+    "Win32_System_Com",
+    "Win32_System_Ole",
+    "Win32_System_Variant",
+    "Win32_System_SystemInformation",
 ]
 
 ALL_WINDOWS_FEATURES = list(dict.fromkeys(CPAL_WINDOWS_FEATURES + INJECTION_WINDOWS_FEATURES))

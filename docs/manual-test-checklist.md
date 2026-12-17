@@ -2,9 +2,24 @@
 
 For testing the release candidate on a real Windows PC. Automated Windows CI
 already covers live typing into a standard EDIT and a RichEdit control,
-follow-focus between two fields and password refusal
-(`tests/e2e_windows.rs`); this list covers what CI cannot: real
-applications, a real microphone, a browser, and your judgement of the text.
+follow-focus between two fields after a real mouse click, password refusal,
+a sentence interrupted by a click into another window (held in recovery),
+a focus change without user input (not followed) (`tests/e2e_windows.rs`),
+and a WinForms form in another process reached through UI Automation, with
+its password box refused (`tests/injection_windows.rs`). This list covers
+what CI cannot: real applications (Chrome, Edge, Word, Notepad, EMR), a real
+microphone, and your judgement of the text.
+
+**How targets work since Step 2 (window binding).** Each sentence is bound
+to the window and field that had focus when you *started* saying it. If you
+switch windows or fields while saying a sentence, that sentence is **not**
+typed into the new place: it is held under «متن‌های بازیابی» and the overlay
+says the target changed. The *next* sentence goes to the field you clicked
+(or reached with Alt+Tab / a key). A window that grabs focus on its own (a
+pop-up, a notification) never receives text. Password fields, terminals,
+password managers, remote-desktop/Citrix viewers and windows running as
+administrator are always refused (`[injection] deny_apps`, see
+`config.example.toml`).
 
 Tick each box, and write down anything odd (what you said, what was typed,
 which app). **Never dictate real patient information while testing** — use
@@ -35,7 +50,7 @@ For every typed sentence check: **numbers are exactly what you said**,
 as in the style guide (`HR`, `aspirin`, `BID`, `ECG`, `chest`), digits are
 ASCII (`120`, not `۱۲۰`).
 
-## 1. Notepad (standard EDIT control)
+## 1. Notepad (Windows 10: EDIT control; Windows 11: new Notepad)
 
 - [ ] Click into Notepad, press `Ctrl+Alt+Space`, read sentences 1–3 with a
       short pause between them, press `Ctrl+Alt+Space` again.
@@ -45,6 +60,8 @@ ASCII (`120`, not `۱۲۰`).
 - [ ] The Notepad window kept focus the whole time (the caret did not jump,
       the overlay never became the active window).
 - [ ] Sentence 8: the filler «اِ» and the repeated «بیمار» are gone; «ندارد» is kept.
+- [ ] Windows 11 only: the new Notepad (tabs) receives the text too (its
+      editor is `RichEditD2DPT`); note your Windows version and build.
 
 ## 2. Microsoft Word (or WordPad)
 
@@ -55,17 +72,30 @@ ASCII (`120`, not `۱۲۰`).
       what — that is Word, not sones, but worth knowing).
 - [ ] If Word is not installed: WordPad (`write.exe`) uses the same RichEdit
       control as the CI test; check it instead.
+- [ ] Word is reached through UI Automation (its document is not a classic
+      edit control). If nothing is typed and the sentence lands in
+      «متن‌های بازیابی», note the Word version (File → Account) and the
+      overlay message — that is the case to report.
+- [ ] Click into a Word **read-only** document (Protected View, or
+      Review → Restrict Editing): nothing is typed.
 
-## 3. Browser (manual only — not in CI)
+## 3. Browsers: Chrome and Edge (manual only — not in CI)
 
 A headless browser has no focused window for `SendInput`, so browser fields
-are only tested here.
+are only tested here. Browser fields are reached through UI Automation; do
+every box in **Chrome and in Edge** (and Firefox if you use it).
 
-- [ ] Edge or Chrome: a plain `<textarea>` (e.g. any web form, or a new
-      Gmail message body). Dictate sentences 1 and 4: text arrives, in order,
-      once.
+- [ ] A plain `<textarea>` (e.g. any web form, or a new Gmail message
+      body). Dictate sentences 1 and 4: text arrives, in order, once.
+- [ ] The **first** dictation right after opening the browser: text still
+      arrives (the browser builds its accessibility tree on first contact;
+      if the first sentence lands in «متن‌های بازیابی» instead, report it).
 - [ ] A single-line `<input type="text">` (e.g. a search box): sentence 2
       arrives.
+- [ ] Two fields on the **same page**: dictate sentence 1 into field 1,
+      click field 2, dictate sentence 2: it goes to field 2 only.
+- [ ] Click on plain page text (not a field) and dictate: nothing is typed
+      (no keyboard shortcuts fire on the page); the sentence waits.
 - [ ] A rich web editor (Google Docs or similar): text arrives; note
       whether the editor reformats it.
 - [ ] Clicking the overlay's «شروع/توقف» button does not take focus away
@@ -83,14 +113,33 @@ settings dialog, a web form).
 - [ ] A **disabled** field or a button/checkbox focused: same, nothing typed.
 - [ ] After that, click a normal text field: the waiting sentence is typed
       there, once.
+- [ ] Note the EMR's technology if you know it (WinForms, WPF, web/Electron,
+      Citrix/remote desktop). Citrix and remote-desktop viewers are denied by
+      default: the sentence goes to recovery. That is intended (the remote
+      field cannot be checked); report it if your clinic needs it.
+- [ ] An EMR running **as administrator** (elevated): nothing is typed, the
+      sentence is held (Windows would silently drop the keys otherwise).
 
-## 5. Focus switching (follow_focus, the default)
+## 5. Switching windows and fields (follow_focus, the default)
 
 - [ ] Start dictation in field A, say sentence 1, wait until it is typed.
-- [ ] Click field B (same window), say sentence 2: it goes to **B**, and A
-      keeps only sentence 1.
-- [ ] Switch to another application's text field mid-dictation (Alt+Tab or
-      click), say sentence 3: it goes to the newly focused field.
+- [ ] *Between* sentences, click field B (same window), say sentence 2: it
+      goes to **B**, and A keeps only sentence 1.
+- [ ] *Between* sentences, switch to another application's text field
+      (click it, or Alt+Tab), say sentence 3: it goes to the newly focused
+      field.
+- [ ] **Mid-sentence switch:** start saying sentence 4 in Notepad and,
+      while still speaking, click into a Chrome text field; finish the
+      sentence. Sentence 4 is typed **nowhere** (neither Chrome nor
+      Notepad); the overlay reports the target changed and the sentence is
+      under «متن‌های بازیابی». Say sentence 5: it goes to Chrome.
+- [ ] Same mid-sentence switch from Word to Edge, and from a browser field
+      to another field on the same page.
+- [ ] A window that takes focus by itself (e.g. a reminder or chat pop-up
+      appearing while you dictate): the next sentence is **not** typed into
+      it; it is held in recovery.
+- [ ] Alt+Tab to a terminal (cmd / PowerShell / Windows Terminal) and
+      dictate: nothing is typed; the sentence is held.
 - [ ] Optional — `injection.target = "locked"` in
       `%APPDATA%\Sones\config.toml`, restart sones: after you click another
       field, later sentences are **not** typed anywhere; they go to
@@ -101,6 +150,12 @@ settings dialog, a web form).
 - [ ] Focus a password field (Windows sign-in prompts excluded — use e.g. a
       website login form or a desktop app's password box) and dictate
       sentence 1. **Nothing is typed into the password field.**
+- [ ] Repeat in **Chrome**, **Edge** (`<input type="password">`, e.g. any
+      site's sign-in page) and in a desktop app's password box (e.g. a
+      WinForms/WPF login dialog of your EMR test environment).
+- [ ] Mid-sentence: start a sentence in a normal field, click the password
+      field while still speaking, finish: nothing in either field; the
+      sentence is in «متن‌های بازیابی».
 - [ ] The overlay shows the sentence waiting; click a normal field and it is
       typed there — or press Stop first and find it under «متن‌های بازیابی».
 

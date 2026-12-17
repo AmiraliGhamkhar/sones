@@ -242,6 +242,8 @@ pub fn error_message_fa(detail: &str) -> &'static str {
         || normalized.contains("audio")
     {
         "دسترسی به میکروفون قطع شد. دستگاه را بررسی کنید و دوباره تلاش کنید."
+    } else if normalized.contains("target window changed") {
+        "پنجره یا فیلد هدف عوض شد؛ جمله تایپ نشد و در بخش بازیابی نگه داشته شد."
     } else if normalized.contains("model")
         || normalized.contains("engine")
         || normalized.contains("recognition")
