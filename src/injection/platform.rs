@@ -15,9 +15,27 @@ use crate::injection::sendinput;
 use crate::injection::unicode::UnicodeEvent;
 use crate::injection::{CurrentFocus, FocusTarget, RefuseReason};
 
+/// Sones' own synthesized input is processed asynchronously after
+/// `SendInput` returns, and `GetLastInputInfo` records it like any other
+/// input. Input within this many milliseconds after our last `SendInput`
+/// is attributed to Sones, never to the user (conservative: a real click
+/// that close to a delivery does not count as an explicit choice).
+pub const OWN_INPUT_SLACK_MS: u32 = 250;
+
 /// Real Win32 platform: `SendInput`, clipboard APIs, focus capture.
 pub struct Win32Platform {
     start: Instant,
+    /// `GetTickCount` right after Sones' last own `SendInput`.
+    last_own_input_tick: Option<u32>,
+}
+
+/// `a` is strictly later than `b` on the wrapping 32-bit tick clock.
+fn tick_after(a: u32, b: u32) -> bool {
+    (a.wrapping_sub(b) as i32) > 0
+}
+
+fn tick_now() -> u32 {
+    unsafe { windows::Win32::System::SystemInformation::GetTickCount() }
 }
 
 impl Default for Win32Platform {
@@ -31,15 +49,15 @@ impl Win32Platform {
     pub fn new() -> Self {
         Self {
             start: Instant::now(),
+            last_own_input_tick: None,
         }
     }
 }
 
 impl InjectionPlatform for Win32Platform {
     fn capture_focus(&mut self) -> Result<(FocusTarget, CurrentFocus), RefuseReason> {
-        let target = focus::capture(self.now_ms())?;
-        let current = focus::query_current()?;
-        Ok((target, current))
+        let now = self.now_ms();
+        focus::capture_with_current(now)
     }
 
     fn query_focus(&mut self) -> Result<CurrentFocus, RefuseReason> {
@@ -52,7 +70,9 @@ impl InjectionPlatform for Win32Platform {
     }
 
     fn send_unicode(&mut self, events: &[UnicodeEvent]) -> Result<usize, RefuseReason> {
-        sendinput::send_unicode_events(events)
+        let result = sendinput::send_unicode_events(events);
+        self.last_own_input_tick = Some(tick_now());
+        result
     }
 
     fn clipboard_snapshot(&mut self) -> Result<ClipboardSnapshot, RefuseReason> {
@@ -80,10 +100,34 @@ impl InjectionPlatform for Win32Platform {
     }
 
     fn send_paste(&mut self) -> Result<(), RefuseReason> {
-        sendinput::send_ctrl_v()
+        let result = sendinput::send_ctrl_v();
+        self.last_own_input_tick = Some(tick_now());
+        result
     }
 
     fn now_ms(&mut self) -> u64 {
         self.start.elapsed().as_millis() as u64
+    }
+
+    fn user_input_since(&mut self, since_ms: u64) -> bool {
+        use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
+        let now_ms = self.now_ms();
+        let tick = tick_now();
+        let ago = now_ms.saturating_sub(since_ms).min(u64::from(u32::MAX / 2)) as u32;
+        let mut floor = tick.wrapping_sub(ago);
+        if let Some(own) = self.last_own_input_tick {
+            let own_end = own.wrapping_add(OWN_INPUT_SLACK_MS);
+            if tick_after(own_end, floor) {
+                floor = own_end;
+            }
+        }
+        let mut info = LASTINPUTINFO {
+            cbSize: core::mem::size_of::<LASTINPUTINFO>() as u32,
+            dwTime: 0,
+        };
+        if !unsafe { GetLastInputInfo(&mut info) }.as_bool() {
+            return false;
+        }
+        tick_after(info.dwTime, floor)
     }
 }

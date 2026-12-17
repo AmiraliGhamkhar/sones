@@ -265,6 +265,13 @@ impl LiveDelivery {
         words
     }
 
+    /// Committed words not yet handed to delivery (paragraph breaks
+    /// excluded): a sentence is open when this is non-zero.
+    pub fn undelivered(&self, committed: &[Word], truncated: usize) -> usize {
+        let words = committed.iter().filter(|w| !is_layout_break(w)).count();
+        (truncated + words).saturating_sub(self.consumed)
+    }
+
     /// True when at least one segment was delivered or parked.
     pub fn has_text(&self) -> bool {
         !self.text.is_empty()
