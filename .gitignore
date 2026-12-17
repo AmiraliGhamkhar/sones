@@ -7,3 +7,11 @@
 /tests/data/lang/
 __pycache__/
 /benchmarks/fa_medical_synthetic/wav/
+# Real-speech evaluation data never enters the repository
+# (docs/real-speech-protocol.md): recordings, manifests and reports.
+sones-eval/
+test-runs.csv
+eval-dev-*.json
+eval-dev-*.md
+eval-test-*.json
+eval-test-*.md

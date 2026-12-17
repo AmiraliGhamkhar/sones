@@ -1,0 +1,124 @@
+# Medical-term lexicon for `sones eval run` (term recall / precision and
+# hallucination checks). One term per line, written exactly as the style
+# guide (docs/medical-style-guide.md) requires; matching is case-sensitive
+# and whole-word, longest term first. Lines starting with # are comments.
+#
+# Section A: terms the style guide names explicitly (§1-§6).
+# Section B: further style-conformant terms the shipped pipeline writes for
+# the evaluation script (data/eval/script.tsv); every one is a target in
+# data/corrections.toml and therefore checked by tests/style_lint.rs.
+# Adding a term here changes precision/recall: record it in the eval report.
+
+# --- A. Style guide -------------------------------------------------------
+# §2 standard abbreviations
+BP
+HR
+RR
+T
+SpO2
+HbA1c
+ECG
+MI
+ICU
+eGFR
+Cr
+CBC
+CRP
+FBS
+# §2 nursing set
+I&O
+GCS
+Braden scale
+Morse Fall Scale
+NANDA-I
+nursing diagnosis
+NPO
+PRN
+IV
+IM
+SC
+V/S
+pulse oximetry
+pressure injury
+fall risk
+# §3 units
+mg
+mL
+mcg
+mmHg
+mg/dL
+mmol/L
+mEq/L
+bpm
+°C
+/min
+# §5 dosing frequencies
+BID
+TID
+QID
+q1h
+q2h
+q3h
+q4h
+q6h
+q8h
+q12h
+daily
+# §1 generic drug names used as examples
+aspirin
+metformin
+diazepam
+
+# --- B. Pipeline targets used by the evaluation script --------------------
+ABG
+Ax
+BMI
+BNP
+BUN
+CBR
+CCU
+CHF
+COPD
+CPR
+CVA
+CVP
+CXR
+D-dimer
+D5W
+DBP
+DVT
+EF
+ERCP
+ESR
+FHR
+Foley
+INR
+LDL
+MAP
+N&V
+OR
+PT
+RBC
+SBP
+TG
+TSH
+U/A
+WBC
+cefazolin
+central venous catheter
+chest
+diabetes
+epinephrine
+gentamicin
+heparin
+infection
+intra-articular injection
+ischemic
+lidocaine
+lower limb
+normal saline
+semi-sitting
+sterile dressing
+triamcinolone
+troponin
+ultrasound

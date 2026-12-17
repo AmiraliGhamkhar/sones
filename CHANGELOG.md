@@ -3,6 +3,30 @@
 All notable changes to sones. Versions follow [SemVer](https://semver.org/);
 the format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+
+### Step 4 — real-speech evaluation tooling
+- `sones eval` subcommands: `record` (one prompt at a time, 16 kHz mono WAV
+  via the app's capture chain, saved outside the repository, resumable,
+  manifest CSV), `sheet` (printable RTL reading sheet), `check` (manifest and
+  WAV integrity), `run` (offline ASR + text pipeline over the dev or test
+  split; Markdown + JSON report with WER, CER, medical-term recall/precision,
+  number and dose exact match, negation preservation/insertions,
+  hallucinations on negative controls, latency) and `splits`.
+- `data/eval/script.tsv`: 200 invented sentences in 8 categories with
+  expected style-guide terms and negation cues; `data/eval/controls.tsv`:
+  silence, room noise, cough/keyboard and non-medical speech controls;
+  `data/eval/medical_terms.txt`: the term lexicon.
+- Deterministic dev/test split: sentences by stable hash stratified by
+  category; speakers in pairs, each speaker entirely in dev or test and
+  reading only that split. The test split needs `--release` and runs once
+  per release.
+- `data/asr_corrections.toml` frozen: CI fails when it changes without a
+  matching entry (fingerprint + dev-set evidence) in
+  `data/eval/asr-corrections-changelog.md`.
+- `docs/real-speech-protocol.md` rewritten as step-by-step instructions;
+  Persian consent form `docs/consent-form-fa.md`.
+
 ## [0.2.0-rc.1] — 2026-12-14
 
 First release candidate of the live-dictation and medical-style work

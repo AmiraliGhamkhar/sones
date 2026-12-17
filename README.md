@@ -114,7 +114,9 @@ control, across two fields (follow-focus) and against password fields
 pipeline output and checks every number and negation
 (`tests/style_regression.rs`); the benchmark scores term format against
 annotated spellings (`docs/benchmark-term-format.md`). Real-speech
-evaluation is specified but not yet run (`docs/real-speech-protocol.md`);
+evaluation tooling is built in (`sones eval record|check|run`, dev/test
+split by speaker, consent form in `docs/consent-form-fa.md`) but has not
+been run yet (`docs/real-speech-protocol.md`);
 manual Windows checks are in `docs/manual-test-checklist.md`. Changes by
 phase: `CHANGELOG.md`.
 
@@ -295,7 +297,9 @@ separates logical / display / injected).
   `data/asr_corrections.toml`. After terminology, a typography pass writes
   `، ؛ ؟` after Persian text and fixes Persian/Latin and punctuation spacing
   (ZWNJ-safe, never next to a digit). Evidence and numbers:
-  `docs/benchmark-asr-misrecognitions.md`.
+  `docs/benchmark-asr-misrecognitions.md`. The corrections table is frozen:
+  it changes only with real-speech dev-split evidence logged in
+  `data/eval/asr-corrections-changelog.md` (enforced by CI).
 * **BiDi** — `to_injected` adds at most one leading RLM/LRM (never RLE/PDF
   embeddings); `to_display` is a simplified deterministic visual-order
   renderer for UBA-naive surfaces (documented; logical order is canonical).

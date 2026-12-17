@@ -53,11 +53,15 @@ fn main() -> ExitCode {
         }
         Some("--help") | Some("-h") => {
             println!(
-                "sones — offline medical dictation\n\nUSAGE:\n    sones [--help | --version | --licenses | --devices | --transcribe <file.wav> | --injection-lab | --headless]\n\nDEFAULT (no arguments, Windows):\n    Starts the dictation app: a small always-on-top overlay that never\n    takes focus. Put the cursor where the text should go, press the\n    hotkey (ui.hotkey, default Ctrl+Alt+Space) or the overlay's Start\n    button, speak, then press it again to stop. The final text is typed\n    into the window that had focus when you started; if that window is\n    gone or changed, the text is kept for review under \"Recovery\".\n\nCONFIG:\n    SONES_CONFIG=<path> or the platform config dir; see config/default.toml\n\nTRANSCRIBE:\n    Loads the local ASR models once (no network), runs a streaming\n    recognition session over a local WAV recording and prints the final\n    transcript to stdout. Measurements go to stderr.\n\nINJECTION LAB (Windows only):\n    Interactive Win32 test utility for SYNTHETIC text only: exercises\n    focus capture, no-activate overlay behavior, SendInput/clipboard\n    injection and the recovery buffer. Never injects real transcripts."
+                "sones — offline medical dictation\n\nUSAGE:\n    sones [--help | --version | --licenses | --devices | --transcribe <file.wav> | --injection-lab | --headless]\n    sones eval <record|sheet|check|run|splits> ...   (real-speech evaluation; `sones eval --help`)\n\nDEFAULT (no arguments, Windows):\n    Starts the dictation app: a small always-on-top overlay that never\n    takes focus. Put the cursor where the text should go, press the\n    hotkey (ui.hotkey, default Ctrl+Alt+Space) or the overlay's Start\n    button, speak, then press it again to stop. The final text is typed\n    into the window that had focus when you started; if that window is\n    gone or changed, the text is kept for review under \"Recovery\".\n\nCONFIG:\n    SONES_CONFIG=<path> or the platform config dir; see config/default.toml\n\nTRANSCRIBE:\n    Loads the local ASR models once (no network), runs a streaming\n    recognition session over a local WAV recording and prints the final\n    transcript to stdout. Measurements go to stderr.\n\nINJECTION LAB (Windows only):\n    Interactive Win32 test utility for SYNTHETIC text only: exercises\n    focus capture, no-activate overlay behavior, SendInput/clipboard\n    injection and the recovery buffer. Never injects real transcripts."
             );
             return ExitCode::SUCCESS;
         }
         Some("--headless") => return run_headless(),
+        Some("eval") => {
+            let args: Vec<String> = std::env::args().skip(2).collect();
+            return ExitCode::from(sones::eval::cli::main(&args));
+        }
         Some(other) => {
             eprintln!("unknown argument: {other} (try --help)");
             return ExitCode::from(2);

@@ -1,242 +1,271 @@
 # Real-speech evaluation protocol
 
-**Status: Phase 6 (2026-12-14). Not yet run.** Every accuracy number published
-for sones so far comes from synthetic TTS speech
+**Status: Step 4 (2026-12-17). Tooling ready, not yet run.** Every accuracy
+number published for sones so far comes from synthetic TTS speech
 (`docs/benchmark-fa-medical-synthetic.md`, `docs/benchmark-term-format.md`).
-This protocol describes how to measure the app on **real clinician and nurse
-voices** without ever handling patient data. Until it has been run and
-reported, sones must be described as *not clinically validated*.
+This protocol measures the app on **real clinician and nurse voices**
+without ever handling patient data. Until it has been run and reported,
+sones must be described as *not clinically validated*.
+
+The tooling is built into `sones.exe`:
+
+| Command | What it does |
+|---|---|
+| `sones eval splits` | Shows which speaker codes are dev / test and the sentence counts. |
+| `sones eval sheet` | Writes a printable, right-to-left reading sheet for one speaker. |
+| `sones eval record` | Records one prompt at a time (16 kHz mono WAV) and writes the manifest. |
+| `sones eval check` | Validates the manifest and every WAV file. |
+| `sones eval run` | Runs ASR + the text pipeline offline over one split and writes a Markdown + JSON report. |
+
+Everything runs offline on the Windows PC. Reports and console output carry
+sample ids, counts, rates and timings only — never a transcript, a
+reference sentence or audio.
 
 ## 1. Principles
 
-1. **No patient data, ever.** Speakers read *invented* sentences from the
-   script in §4. No real names, dates of birth, file numbers, addresses,
-   phone numbers or free dictation about real patients. A recording that
-   contains anything off-script that could identify a person is deleted,
-   not edited.
-2. **Informed, written consent** from every speaker before recording (§2).
-3. **Recordings stay out of Git** and off shared drives. The repository only
-   ever holds the scripts, the manifest *template* and aggregate results.
-4. **Verbatim references are checked by a second person** and are never
-   "corrected" to match what the app produced.
-5. **Report the limits** with the numbers: speaker count, devices, rooms,
-   and that the sentences were read, not spontaneous.
+1. **No patient data, ever.** Speakers read only the invented sentences of
+   `data/eval/script.tsv`. No real names, dates of birth, file numbers,
+   addresses, phone numbers or free dictation about real patients. A
+   recording with anything off-script that could identify a person is
+   re-recorded (`r`) or deleted, never edited.
+2. **Informed, written consent** from every speaker before recording, on
+   the Persian form `docs/consent-form-fa.md` (§3).
+3. **Recordings stay out of Git** and off shared/cloud drives. The default
+   folder is `%USERPROFILE%\sones-eval\`; `sones eval record` refuses a
+   folder inside a Git working tree. The repository only ever holds the
+   script, the tools and aggregate results.
+4. **Dev for tuning, test for reporting.** Every speaker belongs to exactly
+   one split and reads only that split's sentences (§2). Rules and settings
+   (in particular `data/asr_corrections.toml`) are tuned on **dev only**.
+   The **test** split is run **once per release** and reported as it is.
+5. **References are checked by a second person** against the audio of every
+   sample flagged in a report, and are never "corrected" to match what the
+   app produced.
+6. **Report the limits** with the numbers: speaker count, roles, devices,
+   rooms, and that the sentences were read, not spontaneous.
 
-## 2. Consent
+## 2. What is in the repository
 
-Use a one-page form in Persian (and English if the speaker prefers) that
-states, at minimum:
-
-- the purpose: testing an offline dictation app; the voice is used only to
-  measure recognition accuracy;
-- what is recorded: the speaker reading the provided invented sentences,
-  nothing else; no patient information;
-- where it is kept: on one encrypted device owned by the study lead, never
-  uploaded to cloud services, never committed to a code repository;
-- who can listen: the study lead and the reference checker only;
-- retention: deleted at the end of the evaluation, or at most 12 months
-  after recording, whichever comes first;
-- the right to withdraw at any time without giving a reason, and that
-  withdrawal deletes the speaker's recordings and their rows in any
-  non-aggregated report;
-- that published results are aggregate only, with no names, voices or
-  transcripts of individual speakers;
-- the speaker's role (physician / resident / nurse / other), recorded only
-  as a category; date; signature.
-
-Store the signed forms separately from the recordings. Assign each speaker
-a code (`S01`, `S02`, …); the code-to-name list is kept with the consent
-forms, not with the audio.
-
-## 3. Speakers, devices and conditions
-
-Aim for at least:
-
-| Dimension | Minimum |
+| File | Content |
 |---|---|
-| Speakers | 8 (≥ 3 physicians, ≥ 3 nurses; mixed sexes and ages) |
-| Microphones | 2 kinds: a headset/USB microphone and a laptop built-in microphone |
-| Rooms | quiet office **and** a realistic ward/station with background noise |
-| Speaking rate | natural rate; one pass of §4.4 deliberately fast |
+| `data/eval/script.tsv` | 200 invented sentences: vital signs, medication orders with doses/routes/frequencies, units, negations, labs, nursing terms, abbreviations from the style guide, and 30 general (non-medical) Persian sentences. Columns: id, category, tags, split, verbatim text, expected style-guide terms, negation cues. |
+| `data/eval/controls.tsv` | Negative controls recorded once per session: 60 s silence, 60 s room noise, 30 s coughing / throat clearing / keyboard, and a short non-medical paragraph. |
+| `data/eval/medical_terms.txt` | The style-guide term lexicon used for term recall / precision and hallucination checks. |
+| `data/eval/asr-corrections-changelog.md` | The freeze log of `data/asr_corrections.toml` (§9). |
+| `docs/consent-form-fa.md` | The Persian consent form. |
 
-Record each speaker's metadata as categories only: role, sex, age band
-(e.g. 30–39), first language, microphone kind, room kind. Nothing else.
+**The split.** Sentences are dealt to dev or test by a stable hash, ~50/50
+inside every category (99 dev / 101 test). Speakers are split by code in
+**pairs**: `S01`+`S02`, `S03`+`S04`, … — one of each pair is dev, the other
+test (run `sones eval splits` to see which). A dev speaker reads the dev
+sentences, a test speaker the test sentences, so the test set never shares a
+voice or a sentence with anything used for tuning. CI pins the split
+(`tests/eval_split.rs`); it never changes once recordings exist.
 
-## 4. Script
+## 3. Before the first session (once)
 
-Every sentence below is invented. Speakers read each one once, with a short
-pause between sentences, as they would dictate into a chart. Numbers are
-read naturally (e.g. «صد و بیست روی هشتاد»); the reference is written with
-digits and the exact English terms the style guide requires.
+1. **Install** the release build (installer from the GitHub release; the
+   default per-user install puts `sones.exe` and `models\` in
+   `%LOCALAPPDATA%\Programs\Sones\`). Open **Windows Terminal / PowerShell**
+   (Windows Terminal shows Persian text best) and make the command short:
 
-The full machine-readable script with annotations is the synthetic set,
-`benchmarks/fa_medical_synthetic/sentences.toml` (30 sentences): reading
-the same sentences makes real and synthetic results directly comparable.
-Add the blocks below on top of it.
-
-### 4.1 Vital signs and nursing (from the synthetic set, plus)
-
-- فشار خون بیمار ۱۴۰ روی ۹۰ میلی‌متر جیوه است
-- درجه حرارت ۳۸ و نیم درجه سانتی‌گراد
-- مقیاس کمای گلاسکو ۱۵ از ۱۵ است
-- مقیاس برادن ۱۴ است و خطر سقوط بالا است
-- جذب و دفع مایعات ۱۲۰۰ به ۸۰۰ میلی‌لیتر
-- بیمار از نیمه شب ان پی او است
-
-### 4.2 Medication orders
-
-- سفازولین یک گرم داخل وریدی هر هشت ساعت
-- متفورمین پانصد میلی‌گرم دو بار در روز
-- هپارین پنج هزار واحد زیر جلدی هر دوازده ساعت
-- دوز صفر و پنج دهم میلی‌گرم به جای پنج میلی‌گرم داده نشود
-- وارفارین قطع شود و آی ان آر فردا چک شود
-
-### 4.3 Cardiology, endocrine, respiratory, mixed
-
-- در نوار قلب تغییرات ایسکمیک دیده نشد
-- بیمار در سی سی یو بستری شد
-- هموگلوبین ای وان سی هفت و دو دهم درصد است
-- اشباع اکسیژن نود و چهار درصد در هوای اتاق است
-- بیماری مزمن انسدادی ریوی دارد و سیگار نمی‌کشد
-- CBC و CRP درخواست شد
-- metformin 500 mg دو بار در روز
-- Patient denies chest pain, heart rate 72.
-
-### 4.4 Disfluency block (fillers and repeats)
-
-Read these *with* the marked hesitations; they measure the cleanup stage.
-The reference is the clean sentence (without the marked parts), and
-`spoken_disfluencies` is the number of marked items.
-
-| Read aloud (marked part in brackets) | Reference | spoken_disfluencies |
-|---|---|---|
-| [اِ] بیمار [بیمار] تب ندارد | بیمار تب ندارد | 2 |
-| فشار [فشار] خون ۱۲۰ روی ۸۰ است | فشار خون 120 روی 80 است | 1 |
-| [اوم] آسپرین ۸۰ میلی‌گرم روزانه | aspirin 80 میلی‌گرم روزانه | 1 |
-| [خب] سابقه حساسیت دارویی ندارد | سابقه حساسیت دارویی ندارد | 1 |
-| [um] the patient is [is] stable | the patient is stable | 2 |
-| نه [نه]، درد قفسه سینه ندارد | نه نه، درد chest ندارد | 0 (a repeated negation is kept on purpose) |
-
-The last row checks the safety rule: a repeated negation must survive.
-
-Read §4.4 once at a natural rate and once deliberately fast.
-
-## 5. Recording and files
-
-1. Record mono WAV, 16-bit, at 16 kHz or higher, one file per sentence (or
-   one file per block, split afterwards). Convert to 16 kHz mono if needed:
-
-   ```sh
-   ffmpeg -i input.wav -ac 1 -ar 16000 -sample_fmt s16 S01_q_bp_01.wav
+   ```powershell
+   Set-Alias sones "$env:LOCALAPPDATA\Programs\Sones\sones.exe"
+   sones --version
+   sones eval splits
    ```
 
-2. Name files `<speaker>_<room>_<sentence-id>.wav`, e.g. `S03_ward_bp_01.wav`
-   (`q` = quiet office, `ward` = noisy ward).
-3. Listen to every file once. Delete and re-record any file with off-script
-   speech that could identify a person.
-4. Keep the files in an encrypted folder outside the repository (BitLocker
-   volume or an encrypted archive), e.g. `D:\sones-eval\wav\`.
+2. **Encrypted folder.** Turn on BitLocker for the drive that will hold
+   `%USERPROFILE%\sones-eval\` (or use another BitLocker volume and pass it
+   with `--out D:\sones-eval`). Do not put it in OneDrive, Google Drive,
+   Dropbox or any synced folder.
+3. **Plan speakers.** At least 8 speakers (≥ 3 physicians or residents,
+   ≥ 3 nurses; mixed sexes and ages). Assign codes **in pairs of the same
+   role**: e.g. `S01`+`S02` physicians, `S03`+`S04` nurses, `S05`+`S06`
+   physicians, `S07`+`S08` nurses. Because one of each pair is dev and the
+   other test, both splits get both roles. Keep the code-to-name list **with
+   the consent forms**, never with the audio.
+4. **Microphones and rooms.** Two microphone kinds (a headset or USB
+   microphone, and the laptop's built-in microphone) and two rooms (a quiet
+   office and a realistic ward / nursing station). Use short labels:
+   `--device headset|laptop`, `--room quiet|ward`.
+5. **Consent.** Print `docs/consent-form-fa.md`, have each speaker read and
+   sign it before anything is recorded. Store signed forms separately from
+   the recordings (locked drawer or a separate encrypted folder).
 
-## 6. Manifest
+## 4. Recording a session (per speaker, per room, per microphone)
 
-Write a local manifest next to the recordings (never commit it if it holds
-real paths or speaker codes you consider sensitive). Same format as
-`benchmarks/manifest.example.toml` and the synthetic manifest:
+1. Plug in the microphone, set Windows input volume so normal speech peaks
+   around 50–70 %, and close noisy apps. List devices if needed:
+   `sones --devices`.
+2. Print or open the reading sheet for the speaker (optional but easier to
+   read than the console):
 
-```toml
-description = "Real clinician speech, read invented sentences, 8 speakers (2026-xx)."
+   ```powershell
+   sones eval sheet --speaker S03 --out "$env:USERPROFILE\sones-eval\sheet-S03.html"
+   ```
 
-[[sample]]
-id = "S03_ward_bp_01"
-wav = "D:/sones-eval/wav/S03_ward_bp_01.wav"   # absolute, outside the repo
-language = "fa"
-reference = "فشار خون بیمار 120 روی 80 میلی‌متر جیوه است"
-provenance = "Consented read speech, speaker S03 (nurse), ward room, headset mic."
-authorization = "Written consent form S03, 2026-xx-xx; invented sentence, no patient data."
-categories = ["real", "nurse", "ward", "headset"]
-numbers_units = ["120", "80"]
+3. Start the recorder:
 
-[[sample]]
-id = "S03_ward_dis_01"
-wav = "D:/sones-eval/wav/S03_ward_dis_01.wav"
-language = "fa"
-reference = "بیمار تب ندارد"
-provenance = "Consented read speech, speaker S03 (nurse), ward room, headset mic."
-authorization = "Written consent form S03, 2026-xx-xx; invented sentence, no patient data."
-categories = ["real", "nurse", "ward", "headset", "disfluency"]
-negations = ["ندارد"]
-spoken_disfluencies = 2
-```
+   ```powershell
+   sones eval record --speaker S03 --role nurse --device headset --room quiet
+   # optional: --audio-device "Headset Microphone (USB Audio)"  --out D:\sones-eval
+   ```
 
-Copy the annotation arrays (`numbers_units`, `negations`,
-`medication_dosages`, `medical_terms`, `code_switch_terms`, `term_format`)
-for each sentence from `benchmarks/fa_medical_synthetic/sentences.toml`;
-for the extra sentences in §4, annotate every number, negation, drug + dose
-and English term the same way. Have a second person check every
-`reference` against the audio before scoring.
+   Roles: `physician`, `resident`, `nurse`, `other`.
+4. For every prompt: press **Enter** to start, the speaker reads the
+   sentence once at a natural dictation pace (numbers read naturally, e.g.
+   «صد و بیست روی هشتاد»), press **Enter** to stop. The tool prints length,
+   peak and level and warns about clipping or a too-quiet take; press
+   **Enter** to keep or **r** to redo. **s** skips an item, **q** quits.
+   Fixed-length controls (silence, room noise, cough/keyboard) stop by
+   themselves.
+   - Silence: nobody speaks or moves; do not touch the microphone.
+   - Room noise: record the ward as it is; the speaker stays silent.
+   - Cough/keyboard: cough, clear the throat and type; no words.
+   - Non-medical paragraph: read it at a normal pace.
+5. A session takes ~15–20 minutes (≈100 sentences + 4 controls). It can be
+   stopped with **q** and resumed with the **same command**: items already
+   recorded for that speaker/room/microphone are skipped.
+6. Repeat for the second room and the second microphone when possible
+   (each combination is its own session with the same command and a
+   different `--room` / `--device`).
+7. Delete and re-record any take with off-script speech that could identify
+   a person.
 
-## 7. Running the benchmark
+Files are written as `wav\<speaker>\<speaker>_<room>_<device>_<id>.wav`
+(16 kHz, mono, 16-bit) and listed in `manifest.csv` with columns
+`speaker, role, device, room, item_id, kind, split, file, duration_ms,
+sample_rate, recorded_unix, script_version`. Paths in the manifest are
+relative, so the whole folder can be moved as one unit.
 
-On the Windows PC (or any machine with the release build and models):
+## 5. Check the recordings
 
 ```powershell
-cargo build --release
-# 1) Final text, as the user sees it (pipeline on)
-python scripts\benchmark_asr.py D:\sones-eval\manifest.toml `
-  --binary target\release\sones.exe --out D:\sones-eval\report-final.json
-# 2) Raw recognizer output (pipeline off), for the cleanup comparison
-python scripts\benchmark_asr.py D:\sones-eval\manifest.toml `
-  --binary target\release\sones.exe --no-processing --out D:\sones-eval\report-raw.json
+sones eval check --manifest "$env:USERPROFILE\sones-eval\manifest.csv"
 ```
 
-Optionally repeat with `--beam 8 --threads 4` (≈ `profile = "quality"`) and
-`--beam 2 --threads 1 --low-cpu` (≈ `"low_end"`) to see the profile
-trade-off. Never pass `--include-text` for real speech: the reports then
-contain only scores, no transcript text.
+It prints recordings and speakers per split and fails on any problem: a
+speaker in both splits, a sentence from the other split, an unknown id, a
+missing / non-16 kHz / non-mono WAV, a duplicate, or a non-pseudonym
+speaker code.
 
-## 8. What to report
+## 6. Second-person reference check
 
-From `aggregate` in each report:
+The reference of every sentence is the script text (digits written as
+digits). After the first dev run, a second person listens to every sample
+listed under *Samples to review by ear* in the report and confirms the
+speaker read the script as written. A misread take is re-recorded (delete
+its WAV and its manifest line, then run the same `record` command again) —
+the reference is never edited to match the audio.
 
-| Metric | Field |
+## 7. Running the evaluation
+
+**Dev (as often as needed, the only numbers used for tuning):**
+
+```powershell
+sones eval run --manifest "$env:USERPROFILE\sones-eval\manifest.csv" --split dev
+```
+
+**Test (once per release, after the release candidate is frozen):**
+
+```powershell
+sones eval run --manifest "$env:USERPROFILE\sones-eval\manifest.csv" --split test --release 0.3.0
+```
+
+The test split refuses to run without `--release`, and refuses a second run
+for the same release (logged in `test-runs.csv` next to the manifest).
+`--allow-repeat` exists only to re-run the *identical* build after a crash
+or power failure; never to try again after a change.
+
+Each run loads the models once, streams every recording through the same
+TinyASR session and text pipeline the app uses (taking `asr.profile`,
+`processing.*` and the other settings from the normal sones config, or from
+`--config FILE`), and writes `reports\eval-<split>-<unix time>.md` and
+`.json` next to the manifest (`--out DIR` to change). Exit code 0 = done,
+3 = a negative control hallucinated (gate failed), 1 = error.
+
+To hear what the app wrote for one flagged sample, transcribe that file on
+its own (prints to the console only, nothing is saved):
+
+```powershell
+sones --transcribe "$env:USERPROFILE\sones-eval\wav\S03\S03_quiet_headset_neg_004.wav"
+```
+
+## 8. Metrics
+
+All metrics compare the **final text** (ASR + text pipeline, what the user
+sees) with the final text the pipeline makes from the **verbatim
+reference**, after orthographic normalization (NFKC, lowercase,
+Arabic→Persian yeh/kaf, no ZWNJ/tatweel, ASCII digits, punctuation removed
+except `.`/`/` between digits — the same rules as
+`scripts/benchmark_asr.py`).
+
+| Metric | Definition |
 |---|---|
-| WER / CER (orthography-normalized) | `wer_normalized`, `cer_normalized` |
-| Numbers / units kept | `annotation_counts.numbers_units` |
-| Negations kept | `annotation_counts.negations` |
-| Drug names + doses kept | `annotation_counts.medication_dosages` |
-| Term format accuracy / recall | `term_format_accuracy`, `term_format_recall` |
-| Style violations | `style_violations` |
-| Speed | `mean_rtf`, `mean_first_partial_ms`, `mean_finalization_ms` |
+| WER / CER | word / character edit distance ÷ reference length, over all script sentences |
+| Raw recognizer WER | raw ASR output vs verbatim script text (diagnostic) |
+| Medical-term recall | expected style-guide terms (script `terms` column) found in the output ÷ expected; whole-word, **case-sensitive** (`Cr` ≠ `CR`) |
+| Medical-term precision | expected terms found ÷ all lexicon terms the output contains |
+| Term recall ceiling | the same recall for the pipeline on the perfect transcript (should be 100 %; lower = a pipeline gap, not an ASR error) |
+| Numbers exact | sentences whose numbers (e.g. `120`, `80`, `0.5`) all appear, in order, with nothing extra ÷ sentences with numbers |
+| Number recall | reference numbers found ÷ reference numbers |
+| Doses exact | `dose` sentences with numbers exact **and** every expected drug / route / frequency term |
+| Negation preservation | annotated negation cues (`ندارد`, `نشد`, `انکار`, `denies`, …) kept ÷ annotated |
+| Negation insertions | negation cues in the output that the reference does not have |
+| Hallucinations | words on silence / noise / cough+keyboard controls, plus medical terms on non-medical speech (controls and `general` sentences). **Must be 0** |
+| Latency | end of audio → final text (engine finalization + text pipeline), p50 / p95 / max; first partial; real-time factor |
 
-Break the numbers down by `categories` (role, room, microphone) from the
-per-sample rows. **Read every sample with a missed negation, number or dose
-individually** — those are the clinically dangerous errors, and a good
-average can hide them.
+Latency is measured by replaying the recordings faster than real time, so
+it is the processing cost; the live wait additionally includes the
+end-of-utterance detection delay.
 
-### Fillers and repeats
+Every number is broken down by category, role, microphone and room. **Read
+every sample listed under missed negation, inserted negation, number
+mismatch, dose mismatch and hallucination individually** — those are the
+clinically dangerous errors, and a good average can hide them.
 
-Each sample row has `fillers_left` and `repeats_left` (standalone fillers
-and adjacent exact word repeats remaining in the output, counted the way
-the cleanup stage defines them; numbers, negations, grammatical
-reduplication and spelled-out letter names are not counted) and
-`spoken_disfluencies` (from the manifest). The aggregate sums all three.
+## 9. Tuning rule and the `asr_corrections.toml` freeze
 
-For the disfluency block (`categories` contains `disfluency`):
+`data/asr_corrections.toml` was tuned on the same 60 synthetic samples it
+is scored on, so it is **frozen**:
 
-- recognizer-level disfluencies = `fillers_left + repeats_left` in
-  `report-raw.json` (how many the recognizer actually transcribed — it may
-  already drop some);
-- removed by cleanup = raw count − final count;
-- **residual rate** = final (`fillers_left + repeats_left`) ÷
-  `spoken_disfluencies`;
-- check that the repeated-negation row still contains «نه نه» in the
-  final text (inspect that one sample by hand).
+- It changes only with **dev-split** evidence: the misrecognition must be
+  seen in at least two dev recordings from at least two speakers, and the
+  admission rule in the file header still applies.
+- Every change appends an entry to
+  `data/eval/asr-corrections-changelog.md` with the new fingerprint, the
+  change, the dev-set evidence and the `eval-dev-…` report it comes from.
+  CI (`tests/asr_corrections_freeze.rs`) fails when the file changes without
+  a matching entry, and when any entry cites an `eval-test-…` report.
+- Never open test-split per-sample results while choosing a rule. Test is
+  run once per release, after tuning is finished, and published as it is.
 
-## 9. Data handling after the run
+The same discipline applies to any other setting chosen from evaluation
+results (profile, beam, rule tables): choose on dev, report on test once.
 
-- Commit only a results document (`docs/benchmark-real-speech.md`) with
-  aggregate numbers, speaker/device counts and the limits.
-- Keep `report-*.json` with the recordings; they contain sample ids and
-  scores, not text.
-- Delete recordings and reports at the retention date in the consent form;
-  delete one speaker's material immediately on withdrawal.
+## 10. What to report
+
+Commit only a results document (`docs/benchmark-real-speech.md`) with the
+aggregate tables of the test report (and optionally the dev report, marked
+as dev), speaker / role / microphone / room counts, the release and
+fingerprints from the report header, and the limits (read speech of
+invented sentences, number of speakers). No per-speaker rows, no audio, no
+transcripts.
+
+## 11. Data handling after the run
+
+- Keep `manifest.csv`, `test-runs.csv` and `reports\` with the recordings in
+  the encrypted folder; reports contain ids and scores, not text.
+- Delete recordings and reports at the retention date on the consent form
+  (at most 12 months after recording).
+- On withdrawal, delete that speaker's folder `wav\<code>\` and their
+  manifest lines immediately; re-run dev if needed. Published aggregates
+  are not recomputed retroactively unless the speaker asks and it is
+  feasible.
+
+## Appendix: older synthetic-style manifests
+
+`scripts/benchmark_asr.py` still runs TOML manifests in the synthetic format
+(`benchmarks/manifest.example.toml`); it is kept for the synthetic benchmark
+and for comparisons, but real-speech results come from `sones eval run`.

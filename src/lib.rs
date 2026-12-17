@@ -13,6 +13,7 @@
 //! - [`config`] — TOML configuration loading and validation.
 //! - [`diagnostics`] — structured logging (tracing) and build information.
 //! - [`error`] — centralized error types for the whole crate.
+//! - [`eval`] — real-speech evaluation tooling (`sones eval ...`).
 
 #![deny(missing_docs)]
 
@@ -23,6 +24,7 @@ pub mod config;
 pub mod diagnostics;
 pub mod dictation;
 pub mod error;
+pub mod eval;
 pub mod injection;
 pub mod license;
 pub mod processing;

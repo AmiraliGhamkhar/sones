@@ -1,0 +1,210 @@
+# sones real-speech evaluation script, version 1 (2026-12-17).
+# Every sentence is invented and describes no real patient. Columns (tab-separated):
+#   id        stable sentence id (never reuse or renumber)
+#   category  stratum used for the dev/test split
+#   tags      comma-separated content tags (number, dose, negation, ...)
+#   split     dev|test, computed by sones::eval::split (stable FNV-1a hash, stratified by category); tests/eval_split.rs fails if it drifts
+#   text      verbatim reference: what the speaker reads (digits are read naturally)
+#   terms     ;-separated style-guide terms the final text must contain (data/eval/medical_terms.txt)
+#   negations ;-separated negation cues the final text must keep
+id	category	tags	split	text	terms	negations
+vit_001	vitals	number	dev	فشار خون بیمار 120 روی 80 میلی‌متر جیوه است		
+vit_002	vitals	number	dev	فشار خون 145 روی 95 است و بیمار سردرد دارد		
+vit_003	vitals	number,abbrev	test	ضربان قلب 88 بار در دقیقه و منظم است	HR	
+vit_004	vitals	number,abbrev	test	ضربان قلب 112 است و بیمار تاکیکارد است	HR	
+vit_005	vitals	number,abbrev	dev	تعداد تنفس 18 بار در دقیقه است	RR	
+vit_006	vitals	number,abbrev	test	تعداد تنفس 26 است و بیمار دیسترس تنفسی دارد	RR	
+vit_007	vitals	number,decimal,abbrev	dev	درجه حرارت 37.2 درجه سانتی‌گراد است	T	
+vit_008	vitals	number,decimal,abbrev	test	درجه حرارت 38.6 است و بیمار لرز دارد	T	
+vit_009	vitals	number,abbrev	dev	اشباع اکسیژن 96 درصد با هوای اتاق است	SpO2	
+vit_010	vitals	number,abbrev	dev	اشباع اکسیژن 89 درصد است و اکسیژن با ماسک شروع شد	SpO2	
+vit_011	vitals	abbrev	test	علائم حیاتی پایدار است	V/S	
+vit_012	vitals	number	dev	فشار خون 90 روی 60 است و بیمار رنگ پریده است		
+vit_013	vitals	number,abbrev	test	ضربان قلب 54 است و بیمار برادیکارد است	HR	
+vit_014	vitals	number,abbrev	dev	فشار متوسط شریانی 70 است	MAP	
+vit_015	vitals	number,abbrev	test	فشار ورید مرکزی 8 سانتی‌متر آب است	CVP	
+vit_016	vitals	number	dev	قد 172 سانتی‌متر و وزن 68 کیلوگرم است		
+vit_017	vitals	number,abbrev	test	شاخص توده بدن 31 است	BMI	
+vit_018	vitals	number,abbrev,nursing	dev	علایم حیاتی هر 4 ساعت کنترل شود	V/S	
+vit_019	vitals	nursing	test	پالس اکسیمتری مداوم برای بیمار گذاشته شد	pulse oximetry	
+vit_020	vitals	number,abbrev	test	فشار خون سیستولیک 160 است	SBP	
+vit_021	vitals	number,abbrev	dev	فشار خون دیاستولیک 100 است	DBP	
+vit_022	vitals	number,decimal,abbrev	test	درجه حرارت زیر بغل 36.8 است	T;Ax	
+vit_023	vitals	number,abbrev	dev	ضربان قلب جنین 140 بار در دقیقه است	FHR	
+vit_024	vitals	number,abbrev	test	اشباع اکسیژن بعد از ساکشن به 98 درصد رسید	SpO2	
+vit_025	vitals	number	dev	فشار خون بیمار در وضعیت ایستاده 100 روی 70 شد		
+med_001	medication	drug,dose,number	dev	آسپرین 80 میلی‌گرم روزانه ادامه یابد	aspirin	
+med_002	medication	drug,dose,number,frequency	dev	متفورمین 500 میلی‌گرم دو بار در روز تجویز شد	BID	
+med_003	medication	drug,dose,number,route	test	هپارین 5000 واحد زیر جلدی هر 12 ساعت	heparin;SC	
+med_004	medication	drug,dose,number,route	dev	سفازولین 1 گرم داخل وریدی هر 8 ساعت	cefazolin;IV	
+med_005	medication	drug,dose,number,route,frequency	test	جنتامایسین 80 میلی‌گرم داخل وریدی سه بار در روز	gentamicin;IV;TID	
+med_006	medication	drug,dose,number	dev	لیدوکائین 2 درصد برای بی‌حسی موضعی استفاده شد	lidocaine	
+med_007	medication	drug,dose,number,route	test	اپی‌نفرین 1 میلی‌گرم داخل وریدی تزریق شد	epinephrine;IV	
+med_008	medication	drug,dose,number,route	test	انسولین رگولار 6 واحد زیر جلدی قبل از ناهار	SC	
+med_009	medication	drug,dose,number	dev	وارفارین 5 میلی‌گرم شبانه ادامه یابد		
+med_010	medication	drug,dose,number,frequency	dev	پاراستامول 1 گرم هر 6 ساعت در صورت نیاز	PRN	
+med_011	medication	drug,dose,number,route	test	مورفین 2 میلی‌گرم داخل وریدی در صورت درد شدید	IV	
+med_012	medication	drug,dose,number,route	dev	فوروزماید 40 میلی‌گرم داخل وریدی یک بار تزریق شد	IV	
+med_013	medication	drug,dose,number,route	test	سفتریاکسون 2 گرم داخل وریدی روزانه	IV	
+med_014	medication	drug,dose,number,frequency	dev	آموکسی‌سیلین 500 میلی‌گرم سه بار در روز به مدت 7 روز	TID	
+med_015	medication	drug,dose,number	test	پنتوپرازول 40 میلی‌گرم قبل از صبحانه		
+med_016	medication	drug,dose,number	dev	آتورواستاتین 20 میلی‌گرم شبانه		
+med_017	medication	drug,dose,number	test	لوزارتان 50 میلی‌گرم روزانه		
+med_018	medication	drug,dose,number	dev	کلوپیدوگرل 75 میلی‌گرم روزانه		
+med_019	medication	drug,dose,number,route,frequency	test	دیازپام 5 میلی‌گرم داخل عضلانی در صورت لزوم	IM;PRN	
+med_020	medication	drug,dose,number,route	dev	تریامسینولون 40 میلی‌گرم تزریق داخل مفصلی شد	triamcinolone;intra-articular injection	
+med_021	medication	drug,dose,number,route	test	نرمال سالین 1000 میلی‌لیتر داخل وریدی طی 8 ساعت	normal saline;IV	
+med_022	medication	drug,dose,number	dev	دکستروز 5 درصد در آب 500 میلی‌لیتر انفوزیون شود	D5W	
+med_023	medication	drug,dose,number,route	test	کتورولاک 30 میلی‌گرم داخل عضلانی	IM	
+med_024	medication	drug,dose,number,route	dev	اندانسترون 4 میلی‌گرم داخل وریدی برای تهوع	IV	
+med_025	medication	drug,dose,number,frequency	test	متوکلوپرامید 10 میلی‌گرم سه بار در روز	TID	
+med_026	medication	drug,dose,number,frequency	dev	پردنیزولون 5 میلی‌گرم چهار بار در روز	QID	
+med_027	medication	drug,dose,number,route	test	ونکومایسین 1 گرم داخل وریدی هر 12 ساعت	IV	
+med_028	medication	drug,dose,number	dev	لووتیروکسین 100 میکروگرم روزانه ناشتا		
+med_029	medication	drug,dose,number,frequency	test	سالبوتامول اسپری 2 پاف هر 4 ساعت در صورت نیاز	PRN	
+med_030	medication	drug,dose,number	test	هپارین با دوز 1000 واحد در ساعت انفوزیون شود	heparin	
+med_031	medication	dose,number,decimal,negation	dev	دوز 0.5 میلی‌گرم به جای 5 میلی‌گرم داده نشود		نشود
+med_032	medication	drug,dose,number	test	پتاسیم کلراید 20 میلی‌اکی‌والان در 500 میلی‌لیتر نرمال سالین	normal saline	
+med_033	medication	drug,dose,number,route	dev	منیزیم سولفات 2 گرم داخل وریدی طی 1 ساعت	IV	
+med_034	medication	drug,dose,number	test	آسپرین 325 میلی‌گرم یک بار جویده شود	aspirin	
+med_035	medication	drug,dose,number,decimal	dev	دیگوکسین 0.25 میلی‌گرم روزانه		
+unit_001	units	number,unit	test	حجم ادرار 600 میلی‌لیتر در 8 ساعت بود		
+unit_002	units	number,unit	dev	گلوکز خون 180 میلی‌گرم در دسی‌لیتر است		
+unit_003	units	number,unit	test	سدیم 138 میلی‌مول در لیتر است		
+unit_004	units	number,unit,decimal	test	پتاسیم 5.6 میلی‌اکی‌والان در لیتر است		
+unit_005	units	number,abbrev	dev	قند خون ناشتا 126 است	FBS	
+unit_006	units	number,unit,decimal	test	کراتینین 1.4 میلی‌گرم در دسی‌لیتر است		
+unit_007	units	number,unit	dev	بیمار 2 لیتر اکسیژن با کانولای بینی دریافت می‌کند		
+unit_008	units	number,unit	dev	دمای بدن 39 درجه سانتی‌گراد اندازه‌گیری شد		
+unit_009	units	number,unit	test	وزن نوزاد 3200 گرم است		
+unit_010	units	number,unit	test	دریافت مایعات 2500 میلی‌لیتر در 24 ساعت است		
+unit_011	units	drug,dose,number,unit	dev	ویتامین دی 50000 واحد هفته‌ای یک بار		
+unit_012	units	number,unit	test	سرعت انفوزیون 125 میلی‌لیتر در ساعت تنظیم شد		
+unit_013	units	drug,dose,number,unit,route	dev	فنتانیل 50 میکروگرم داخل وریدی	IV	
+unit_014	units	number,unit,decimal	test	هموگلوبین 9.8 گرم در دسی‌لیتر است		
+unit_015	units	number,unit,decimal	dev	قطر توده 2.5 سانتی‌متر است		
+neg_001	negation	negation	test	بیمار تب ندارد		ندارد
+neg_002	negation	negation	test	درد قفسه سینه را انکار می‌کند	chest	انکار
+neg_003	negation	negation	dev	در سونوگرافی توده‌ای مشاهده نشد	ultrasound	نشد
+neg_004	negation	negation	test	سابقه حساسیت دارویی ندارد		ندارد
+neg_005	negation	negation	dev	تنگی نفس ندارد و سرفه هم ندارد		ندارد;ندارد
+neg_006	negation	negation	test	بیمار سیگار نمی‌کشد و الکل مصرف نمی‌کند		نمی‌کشد;نمی‌کند
+neg_007	negation	negation	dev	ادم اندام تحتانی وجود ندارد	lower limb	ندارد
+neg_008	negation	negation,drug	test	وارفارین قطع شود		قطع
+neg_009	negation	negation	dev	تهوع و استفراغ ندارد	N&V	ندارد
+neg_010	negation	negation,abbrev	test	در نوار قلب تغییرات ایسکمیک دیده نشد	ECG;ischemic	نشد
+neg_011	negation	negation	dev	علائم عفونت در محل زخم دیده نمی‌شود	infection	نمی‌شود
+neg_012	negation	negation	test	بیمار درد شکم را رد می‌کند		رد می‌کند
+neg_013	negation	negation,lab	dev	کشت خون منفی است		منفی
+neg_014	negation	negation	test	خونریزی فعال وجود ندارد		ندارد
+neg_015	negation	negation,abbrev	dev	هیچ ضایعه‌ای در رادیوگرافی قفسه سینه دیده نشد	CXR	نشد
+neg_016	negation	negation	test	بیمار سابقه دیابت ندارد	diabetes	ندارد
+neg_017	negation	negation,drug	dev	آسپرین تا اطلاع ثانوی داده نشود	aspirin	نشود
+neg_018	negation	negation	test	بیمار به سؤالات پاسخ نمی‌دهد		نمی‌دهد
+neg_019	negation	negation	dev	سردرد و تاری دید ندارد		ندارد
+neg_020	negation	negation	test	بدون تب و لرز است		بدون
+neg_021	negation	negation,lab	dev	تست کرونا منفی گزارش شد		منفی
+neg_022	negation	negation	test	بیمار هوشیار است و گیجی ندارد		ندارد
+neg_023	negation	negation	dev	نبض پدال قابل لمس نیست		نیست
+neg_024	negation	negation	test	تا شش ساعت قبل از عمل چیزی نخورد		نخورد
+neg_025	negation	negation,english	dev	Patient denies chest pain and has no fever.	chest	denies;no
+lab_001	labs	number,decimal,unit	test	هموگلوبین 11.2 گرم در دسی‌لیتر است		
+lab_002	labs	number,decimal,abbrev	test	هموگلوبین ای وان سی 7.4 درصد است	HbA1c	
+lab_003	labs	abbrev	dev	سی بی سی و سی آر پی درخواست شد	CBC;CRP	
+lab_004	labs	number,abbrev	dev	گلبول سفید خون 12500 است	WBC	
+lab_005	labs	number	test	پلاکت 210 هزار است		
+lab_006	labs	number,decimal,abbrev	dev	کراتینین 1.1 و نیتروژن اوره خون 18 است	BUN	
+lab_007	labs	number,decimal,abbrev,drug	test	آی ان آر 2.8 است و دوز وارفارین تنظیم شود	INR	
+lab_008	labs	negation	dev	تروپونین منفی است	troponin	منفی
+lab_009	labs	number,abbrev	test	قند خون ناشتا 98 است	FBS	
+lab_010	labs	number,abbrev	test	ای جی اف آر 45 است	eGFR	
+lab_011	labs	number,abbrev	dev	سرعت رسوب گلبول قرمز 40 است	ESR	
+lab_012	labs	number,decimal,abbrev	test	هورمون محرک تیروئید 6.2 است	TSH	
+lab_013	labs	abbrev	dev	گازهای خون شریانی فرستاده شد	ABG	
+lab_014	labs	abbrev	test	تجزیه ادرار طبیعی است	U/A	
+lab_015	labs	number,abbrev	dev	زمان پروترومبین 13 ثانیه است	PT	
+lab_016	labs		test	دی دایمر بالا است	D-dimer	
+lab_017	labs	number,abbrev	dev	کلسترول 220 و تری گلیسرید 180 است	TG	
+lab_018	labs	number,abbrev	test	لیپوپروتئین با چگالی کم 130 است	LDL	
+lab_019	labs	number,decimal	dev	سدیم 132 و پتاسیم 3.4 است		
+lab_020	labs	number,decimal,unit	dev	آلبومین 3.2 گرم در دسی‌لیتر است		
+lab_021	labs	number,decimal,unit	test	لاکتات 2.1 میلی‌مول در لیتر است		
+lab_022	labs		dev	کشت ادرار فردا صبح گرفته شود		
+lab_023	labs	number,abbrev	test	بی ان پی 850 است	BNP	
+lab_024	labs		dev	آزمایش‌های کبدی تکرار شود		
+lab_025	labs	number,decimal,abbrev	test	گلبول قرمز خون 4.5 میلیون است	RBC	
+nur_001	nursing	number,abbrev	test	مقیاس کمای گلاسکو 15 از 15 است	GCS	
+nur_002	nursing	number	dev	مقیاس برادن 14 است و خطر سقوط بالا است	Braden scale;fall risk	
+nur_003	nursing	number,abbrev	test	جذب و دفع مایعات 1200 به 800 میلی‌لیتر	I&O	
+nur_004	nursing	abbrev	test	بیمار از نیمه شب ان پی او است	NPO	
+nur_005	nursing	number	dev	مقیاس سقوط مورس 55 است	Morse Fall Scale	
+nur_006	nursing		test	پانسمان استریل روزانه تعویض شود	sterile dressing	
+nur_007	nursing		dev	سوند فولی برای بیمار گذاشته شد	Foley	
+nur_008	nursing	number	test	بیمار هر 2 ساعت تغییر وضعیت داده شود		
+nur_009	nursing	number	dev	زخم فشاری درجه 2 در ناحیه ساکرال دیده شد	pressure injury	
+nur_010	nursing		test	تشخیص پرستاری خطر عفونت ثبت شد	nursing diagnosis;infection	
+nur_011	nursing		dev	بیمار در وضعیت نیمه‌نشسته قرار گرفت	semi-sitting	
+nur_012	nursing		test	ساکشن ترشحات راه هوایی انجام شد		
+nur_013	nursing		dev	آموزش مراقبت از زخم به همراه بیمار داده شد		
+nur_014	nursing	number	test	میزان درد بیمار 6 از 10 است		
+nur_015	nursing		dev	خطر سقوط بیمار ارزیابی شد	fall risk	
+nur_016	nursing	number	test	کاتتر ورید مرکزی ساعت 10 خارج شد	central venous catheter	
+nur_017	nursing	negation	dev	محل تزریق قرمزی و تورم ندارد		ندارد
+nur_018	nursing		test	بیمار با ویلچر به رادیولوژی منتقل شد		
+nur_019	nursing		dev	نرده‌های کنار تخت بالا است		
+nur_020	nursing	abbrev	test	بیمار استراحت مطلق در بستر است	CBR	
+nur_021	nursing	number,abbrev	dev	جذب و دفع هر 8 ساعت ثبت شود	I&O	
+nur_022	nursing		test	قند خون قبل از غذا و قبل از خواب چک شود		
+nur_023	nursing	number,route	dev	مایعات داخل وریدی با سرعت 100 میلی‌لیتر در ساعت ادامه یابد	IV	
+nur_024	nursing		test	بیمار قادر به راه رفتن با کمک است		
+nur_025	nursing		dev	تشخیص پرستاری نندا برای بیمار ثبت شد	NANDA-I;nursing diagnosis	
+abb_001	abbreviations	abbrev	test	بیمار در سی سی یو بستری شد	CCU	
+abb_002	abbreviations	abbrev	test	بیمار به آی سی یو منتقل شد	ICU	
+abb_003	abbreviations	abbrev	dev	بیمار سابقه ام آی دارد	MI	
+abb_004	abbreviations	abbrev	test	ای سی جی گرفته شد و ریتم سینوسی است	ECG	
+abb_005	abbreviations	abbrev	dev	بیماری مزمن انسدادی ریوی دارد	COPD	
+abb_006	abbreviations	abbrev,negation	test	سی تی اسکن مغز بدون کنتراست انجام شد		بدون
+abb_007	abbreviations	abbrev	dev	رادیوگرافی قفسه سینه درخواست شد	CXR	
+abb_008	abbreviations	abbrev	dev	بیمار با شک به دی وی تی بررسی شود	DVT	
+abb_009	abbreviations	abbrev	test	سابقه سی وی ای دو سال قبل دارد	CVA	
+abb_010	abbreviations	abbrev,number	test	سی اچ اف با کسر جهشی 35 درصد دارد	CHF;EF	
+abb_011	abbreviations	abbrev	dev	مسکن پی آر ان داده شود	PRN	
+abb_012	abbreviations	abbrev,route	test	آنتی‌بیوتیک آی وی شروع شد	IV	
+abb_013	abbreviations	abbrev,route	dev	واکسن آی ام تزریق شد	IM	
+abb_014	abbreviations	abbrev	test	ای بی جی برای بیمار گرفته شد	ABG	
+abb_015	abbreviations	abbrev	dev	بیمار برای ای آر سی پی برنامه‌ریزی شد	ERCP	
+abb_016	abbreviations	abbrev	test	اف بی اس صبح ناشتا گرفته شود	FBS	
+abb_017	abbreviations	abbrev	dev	بی یو ان و کراتینین چک شود	BUN	
+abb_018	abbreviations	abbrev,number	test	سی پی آر به مدت 20 دقیقه انجام شد	CPR	
+abb_019	abbreviations	abbrev	dev	بیمار در اتاق عمل است	OR	
+abb_020	abbreviations	abbrev,number	dev	جی سی اس بیمار 9 است	GCS	
+gen_001	general		dev	امروز هوا آفتابی و کمی سرد است		
+gen_002	general	number	dev	جلسه ساعت 10 صبح در سالن کنفرانس برگزار می‌شود		
+gen_003	general		test	لطفاً در را پشت سرتان ببندید		
+gen_004	general		test	کتاب را روی میز کنار پنجره گذاشتم		
+gen_005	general	number	dev	قطار ساعت 6 عصر حرکت می‌کند		
+gen_006	general		test	فردا برای خرید میوه به بازار می‌روم		
+gen_007	general		dev	پارکینگ طبقه دوم پر شده است		
+gen_008	general		test	این هفته باران زیادی بارید		
+gen_009	general		dev	لطفاً گزارش ماهانه را تا پنجشنبه ارسال کنید		
+gen_010	general	negation	dev	قهوه‌ام را بدون شکر می‌نوشم		بدون
+gen_011	general		test	کلاس زبان انگلیسی دوشنبه‌ها تشکیل می‌شود		
+gen_012	general		dev	تلفن همراهم را در ماشین جا گذاشتم		
+gen_013	general		test	آسانسور ساختمان در حال تعمیر است		
+gen_014	general		dev	بچه‌ها در حیاط مدرسه بازی می‌کنند		
+gen_015	general		test	قیمت نان دوباره بالا رفته است		
+gen_016	general	number	dev	مسیر خانه تا محل کار 20 دقیقه طول می‌کشد		
+gen_017	general		test	شام امشب سبزی پلو با ماهی است		
+gen_018	general		dev	فیلم دیشب خیلی طولانی بود		
+gen_019	general		test	لطفاً چراغ‌ها را قبل از رفتن خاموش کنید		
+gen_020	general		test	باغچه نیاز به آب دادن دارد		
+gen_021	general	number	dev	کتابخانه شهر تا ساعت 8 شب باز است		
+gen_022	general		test	دوچرخه‌ام پنچر شده است		
+gen_023	general		dev	برای سفر آخر هفته بلیت اتوبوس گرفتیم		
+gen_024	general		test	رنگ دیوارهای اتاق را عوض کردیم		
+gen_025	general		dev	گربه همسایه روی دیوار نشسته است		
+gen_026	general		test	صدای موسیقی از طبقه بالا می‌آید		
+gen_027	general		dev	نامه را در صندوق پست انداختم		
+gen_028	general		test	امسال زمستان زودتر شروع شد		
+gen_029	general		dev	لطفاً کمی آهسته‌تر صحبت کنید		
+gen_030	general		test	جاده کوهستانی امروز برفی است		
