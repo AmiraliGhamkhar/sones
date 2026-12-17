@@ -90,12 +90,26 @@ Settings live in `%APPDATA%\Sones\config.toml` (see `config/default.toml`;
   their measured time; `decode_rtf` is only a fallback.
 - `start_lang = "fa"`: the language assumed first when `app.language`
   allows several.
-- `para = "models/tinypar.tpar"`: loaded when present (a missing file is
-  logged and skipped). tinypar adds paragraph/line breaks between
-  sentences of long dictations at Stop; it does **not** add punctuation
-  (the recognizer does). The app never types these breaks (append-only
-  live delivery, and a bare line feed through Unicode `SendInput` is not a
-  verified new line); they appear in `--transcribe` output only.
+- `para = "models/tinypar.tpar"`: tinypar adds paragraph/line breaks
+  between sentences of long dictations at Stop; it does **not** add
+  punctuation (the recognizer does). The app never types these breaks
+  (append-only live delivery, and a bare line feed through Unicode
+  `SendInput` is not a verified new line), so in live injection mode (the
+  default) the model is **not loaded** unless `para_live = true`; it is
+  loaded for `--transcribe` and `injection.mode = "on_stop"` when the file
+  is present (a missing file is logged and skipped).
+
+### Audio front-end and level meter (`[audio]`)
+
+- `highpass = true` (default): captured audio passes a DC blocker and a
+  2nd-order Butterworth high-pass at `highpass_hz = 80` before ASR
+  (streaming, filter state kept across chunks; also applied by
+  `--transcribe`). It removes a microphone's DC offset, rumble, desk thumps
+  and mains hum; the speech band is untouched (1 kHz within 0.5 dB).
+- While listening, the overlay header shows a small microphone level bar
+  (RMS dBFS, −60…0). It warns «صدای میکروفون خیلی ضعیف است» when even
+  speech stays below −45 dBFS for 4 s, and «صدای میکروفون بیش از حد بلند
+  است» for 2 s after the raw input reaches full scale (clipping).
 - `[session] silence_fallback_ms = 1200` (was 1600): the session's
   utterance-boundary signal for models without an end-of-turn head.
   TinyASR's own sentence finalization (1.6 s of silence for such models)

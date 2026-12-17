@@ -82,8 +82,24 @@ pub struct EngineConfig {
 }
 
 impl EngineConfig {
-    /// Engine settings from the application configuration.
+    /// Engine settings for the dictation application.
+    ///
+    /// In live injection mode (`injection.mode = "live"`, the default) the
+    /// tinypar paragraph model is left out unless `asr.para_live` is set:
+    /// live delivery is append-only and drops paragraph breaks, so loading
+    /// and running it only costs CPU at Stop and a `Replaced` rewrite.
     pub fn from_config(config: &Config) -> EngineConfig {
+        let mut cfg = Self::for_file(config);
+        if config.injection.live() && !config.asr.para_live {
+            cfg.para = std::path::PathBuf::new();
+        }
+        cfg
+    }
+
+    /// Engine settings for file transcription (`--transcribe`): the
+    /// paragraph model is loaded whenever `asr.para` names a file, since
+    /// the whole transcript is printed at once and keeps its breaks.
+    pub fn for_file(config: &Config) -> EngineConfig {
         EngineConfig {
             language: config.app.language.clone(),
             start_lang: config.asr.start_lang.clone(),
@@ -95,6 +111,11 @@ impl EngineConfig {
             low_cpu: config.asr.effective_low_cpu(),
             decode_rtf: config.asr.decode_rtf,
         }
+    }
+
+    /// True when the paragraph model is configured for this session.
+    pub fn para_enabled(&self) -> bool {
+        !self.para.as_os_str().is_empty()
     }
 }
 
@@ -227,6 +248,23 @@ fn windows_physical_cores() -> Option<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tinypar_is_off_in_live_mode_and_on_for_files() {
+        let live = Config::default();
+        assert!(live.injection.live());
+        assert!(!EngineConfig::from_config(&live).para_enabled());
+        assert!(EngineConfig::for_file(&live).para_enabled());
+
+        let on_stop = Config::from_toml_str("[injection]\nmode = \"on_stop\"\n").unwrap();
+        assert!(EngineConfig::from_config(&on_stop).para_enabled());
+
+        let opted_in = Config::from_toml_str("[asr]\npara_live = true\n").unwrap();
+        assert!(EngineConfig::from_config(&opted_in).para_enabled());
+
+        let disabled = Config::from_toml_str("[asr]\npara = \"\"\n").unwrap();
+        assert!(!EngineConfig::for_file(&disabled).para_enabled());
+    }
 
     #[test]
     fn null_engine_is_deterministic() {
