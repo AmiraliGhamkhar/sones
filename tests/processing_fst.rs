@@ -54,9 +54,14 @@ fn repeated_rule_applies_each_occurrence() {
 fn persian_zwnj_variants() {
     let fst = load_pairs(&[("سی\u{200c}سی\u{200c}یو", "CCU")]);
     assert_eq!(fst.apply("سی\u{200c}سی\u{200c}یو", &[], false, &[]), "CCU");
-    // No accidental match without the ZWNJ present.
-    let fst_no_match = load_pairs(&[("سی\u{200c}سی\u{200c}یو", "CCU")]);
-    assert_eq!(fst_no_match.apply("سی سی یو", &[], false, &[]), "سی سی یو");
+    // Step 1 separator canonicalization: ZWNJ and space are the same
+    // separator for matching, so the space-separated spelling ASR often
+    // writes matches the ZWNJ rule too (previously it did not, and 22
+    // ZWNJ-only rules missed spoken input). «سی» ends in a joining letter,
+    // so the glued «سیسییو» is a different written word and still does not.
+    let fst = load_pairs(&[("سی\u{200c}سی\u{200c}یو", "CCU")]);
+    assert_eq!(fst.apply("سی سی یو", &[], false, &[]), "CCU");
+    assert_eq!(fst.apply("سیسییو", &[], false, &[]), "سیسییو");
 }
 
 #[test]

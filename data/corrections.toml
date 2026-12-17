@@ -23,6 +23,16 @@
 #     duplicate «پايدار» removed (normalization already maps it);
 #   * nursing domain set appended at the end of the file.
 #
+# Step 1 rule audit (2026-12, docs/rule-audit-2026-12.md): 14 wrong rules
+# removed («Joint حیف», «مفصل حیف», «V/S فوتیدار», the «نرمال‌سالین» → NS
+# duplicate, DS / MD / MN / HR / IV / MI / RR targets from everyday words,
+# a negation-dropping NPO rule),
+# 10 targets corrected (کراتین → creatine, never Cr; ambiguous two-letter
+# targets spelled out), AM/PM made opt-in, «ان اس» → NS added. ZWNJ / space
+# spellings of a source are now one rule (the matcher treats them alike), so
+# a source needs no separate ZWNJ copy. The audit lint is
+# tests/rule_audit_lint.rs.
+#
 # Schema (one [[rules]] entry per rule):
 #   from               - source phrase as it may be dictated
 #   to                 - normalized target text
@@ -133,15 +143,6 @@ dangerous = false
 numeric_in_source = false
 
 [[rules]]
-from = "امی"
-to = "MI"
-category = "context_dependent"
-confidence = "medium"
-requires_context = true
-dangerous = false
-numeric_in_source = false
-
-[[rules]]
 from = "انپو"
 to = "NPO"
 category = "context_dependent"
@@ -189,15 +190,6 @@ numeric_in_source = false
 [[rules]]
 from = "تزریقی"
 to = "inj"
-category = "context_dependent"
-confidence = "medium"
-requires_context = true
-dangerous = false
-numeric_in_source = false
-
-[[rules]]
-from = "تنفس"
-to = "RR"
 category = "context_dependent"
 confidence = "medium"
 requires_context = true
@@ -565,15 +557,6 @@ dangerous = false
 numeric_in_source = false
 
 [[rules]]
-from = "نبض"
-to = "HR"
-category = "context_dependent"
-confidence = "medium"
-requires_context = true
-dangerous = false
-numeric_in_source = false
-
-[[rules]]
 from = "نوارقلب"
 to = "ECG"
 category = "context_dependent"
@@ -630,15 +613,6 @@ numeric_in_source = false
 [[rules]]
 from = "ورید"
 to = "vein"
-category = "context_dependent"
-confidence = "medium"
-requires_context = true
-dangerous = false
-numeric_in_source = false
-
-[[rules]]
-from = "وریدی"
-to = "IV"
 category = "context_dependent"
 confidence = "medium"
 requires_context = true
@@ -755,7 +729,7 @@ numeric_in_source = false
 
 [[rules]]
 from = "کراتین"
-to = "Cr"
+to = "creatine"
 category = "context_dependent"
 confidence = "medium"
 requires_context = true
@@ -3094,24 +3068,6 @@ dangerous = false
 numeric_in_source = false
 
 [[rules]]
-from = "Joint حیف"
-to = "hip"
-category = "specialty_terminology"
-confidence = "high"
-requires_context = false
-dangerous = false
-numeric_in_source = false
-
-[[rules]]
-from = "V/S فوتیدار"
-to = "V/S stable"
-category = "specialty_terminology"
-confidence = "high"
-requires_context = false
-dangerous = false
-numeric_in_source = false
-
-[[rules]]
 from = "V/S پایدار"
 to = "V/S stable"
 category = "specialty_terminology"
@@ -3122,7 +3078,7 @@ numeric_in_source = false
 
 [[rules]]
 from = "آب مقطر"
-to = "DW"
+to = "distilled water"
 category = "specialty_terminology"
 confidence = "high"
 requires_context = false
@@ -3266,7 +3222,7 @@ numeric_in_source = false
 
 [[rules]]
 from = "آنتی بادی"
-to = "Ab"
+to = "antibody"
 category = "specialty_terminology"
 confidence = "high"
 requires_context = false
@@ -3284,7 +3240,7 @@ numeric_in_source = false
 
 [[rules]]
 from = "آنتی\u200Cبادی"
-to = "Ab"
+to = "antibody"
 category = "specialty_terminology"
 confidence = "high"
 requires_context = false
@@ -3402,15 +3358,6 @@ numeric_in_source = false
 [[rules]]
 from = "احیای قلبی ریوی"
 to = "CPR"
-category = "specialty_terminology"
-confidence = "high"
-requires_context = false
-dangerous = false
-numeric_in_source = false
-
-[[rules]]
-from = "از راه دهان چیزی نخورد"
-to = "NPO"
 category = "specialty_terminology"
 confidence = "high"
 requires_context = false
@@ -3978,9 +3925,9 @@ numeric_in_source = false
 [[rules]]
 from = "بعد از ظهر"
 to = "PM"
-category = "specialty_terminology"
-confidence = "high"
-requires_context = false
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
 dangerous = false
 numeric_in_source = false
 
@@ -4399,15 +4346,6 @@ dangerous = false
 numeric_in_source = false
 
 [[rules]]
-from = "تعویض کامل Joint حیف"
-to = "THA"
-category = "specialty_terminology"
-confidence = "high"
-requires_context = false
-dangerous = false
-numeric_in_source = false
-
-[[rules]]
 from = "تعویض کامل Joint هیپ"
 to = "THA"
 category = "specialty_terminology"
@@ -4706,7 +4644,7 @@ numeric_in_source = false
 
 [[rules]]
 from = "داخل جلدی"
-to = "ID"
+to = "intradermal"
 category = "specialty_terminology"
 confidence = "high"
 requires_context = false
@@ -4841,7 +4779,7 @@ numeric_in_source = false
 
 [[rules]]
 from = "دور سر"
-to = "HC"
+to = "head circumference"
 category = "specialty_terminology"
 confidence = "high"
 requires_context = false
@@ -4850,7 +4788,7 @@ numeric_in_source = false
 
 [[rules]]
 from = "دور شکم"
-to = "AC"
+to = "abdominal circumference"
 category = "specialty_terminology"
 confidence = "high"
 requires_context = false
@@ -4904,7 +4842,7 @@ numeric_in_source = true
 
 [[rules]]
 from = "دکستروز سالین"
-to = "DS"
+to = "dextrose saline"
 category = "specialty_terminology"
 confidence = "high"
 requires_context = false
@@ -5165,7 +5103,7 @@ numeric_in_source = false
 
 [[rules]]
 from = "زیر بغل"
-to = "Ax"
+to = "axilla"
 category = "specialty_terminology"
 confidence = "high"
 requires_context = false
@@ -5731,15 +5669,6 @@ dangerous = false
 numeric_in_source = false
 
 [[rules]]
-from = "عدم پیگیری"
-to = "DS"
-category = "context_dependent"
-confidence = "medium"
-requires_context = true
-dangerous = false
-numeric_in_source = false
-
-[[rules]]
 from = "علائم حیاتی"
 to = "V/S"
 category = "specialty_terminology"
@@ -5976,9 +5905,9 @@ numeric_in_source = false
 [[rules]]
 from = "قبل از ظهر"
 to = "AM"
-category = "specialty_terminology"
-confidence = "high"
-requires_context = false
+category = "context_dependent"
+confidence = "medium"
+requires_context = true
 dangerous = false
 numeric_in_source = false
 
@@ -5988,15 +5917,6 @@ to = "BPD"
 category = "specialty_terminology"
 confidence = "high"
 requires_context = false
-dangerous = false
-numeric_in_source = false
-
-[[rules]]
-from = "قطع پیگیری"
-to = "DS"
-category = "context_dependent"
-confidence = "medium"
-requires_context = true
 dangerous = false
 numeric_in_source = false
 
@@ -6307,15 +6227,6 @@ dangerous = false
 numeric_in_source = false
 
 [[rules]]
-from = "مفصل حیف"
-to = "hip"
-category = "specialty_terminology"
-confidence = "high"
-requires_context = false
-dangerous = false
-numeric_in_source = false
-
-[[rules]]
 from = "مفصل ران"
 to = "hip"
 category = "specialty_terminology"
@@ -6390,24 +6301,6 @@ numeric_in_source = false
 [[rules]]
 from = "مچ پا"
 to = "ankle"
-category = "specialty_terminology"
-confidence = "high"
-requires_context = false
-dangerous = false
-numeric_in_source = false
-
-[[rules]]
-from = "میانه روز"
-to = "MD"
-category = "specialty_terminology"
-confidence = "high"
-requires_context = false
-dangerous = false
-numeric_in_source = false
-
-[[rules]]
-from = "میانه شب"
-to = "MN"
 category = "specialty_terminology"
 confidence = "high"
 requires_context = false
@@ -6559,9 +6452,9 @@ dangerous = false
 numeric_in_source = false
 
 [[rules]]
-from = "نرمال\u200Cسالین"
+from = "ان اس"
 to = "NS"
-category = "specialty_terminology"
+category = "abbreviation_expansion"
 confidence = "high"
 requires_context = false
 dangerous = false
@@ -6776,7 +6669,7 @@ numeric_in_source = false
 
 [[rules]]
 from = "هپارین لاک"
-to = "HL"
+to = "heparin lock"
 category = "specialty_terminology"
 confidence = "high"
 requires_context = false

@@ -386,8 +386,13 @@ fn digit_run_validation_normalizes_both_source_and_target() {
     assert_eq!(rules[0].source, "دکستروز 5.0");
     assert_eq!(rules[0].target, "D5.0W");
 
+    // Step 1: `D5.0W` implies "5.0 %" (dextrose in water), which this source
+    // never dictated, so the fidelity check refuses that rule at load time;
+    // the unit-free `D5.0` keeps the source's value and is applied.
     let engine = engine_with(false, vec![rule("دکستروز 5٫0", "D۵٫۰W").pipe_digits()]);
-    assert_eq!(engine.apply("دکستروز 5.0", &[]), "D5.0W");
+    assert_eq!(engine.apply("دکستروز 5.0", &[]), "دکستروز 5.0");
+    let engine = engine_with(false, vec![rule("دکستروز 5٫0", "D۵٫۰").pipe_digits()]);
+    assert_eq!(engine.apply("دکستروز 5.0", &[]), "D5.0");
 }
 
 #[test]
@@ -399,8 +404,10 @@ fn shipped_rule_census_has_no_non_normalized_parsed_entries() {
     .unwrap();
     assert!(!rules.is_empty());
     // 835 ported rules, minus 3 removed garbage/duplicate sources, plus the
-    // 22-rule Phase 5 nursing domain set.
-    assert_eq!(rules.len(), 854);
+    // 22-rule Phase 5 nursing domain set (854), minus the 14 rules removed
+    // and plus the one rule added by the Step 1 audit
+    // (docs/rule-audit-2026-12.md).
+    assert_eq!(rules.len(), 841);
     assert!(
         rules
             .iter()

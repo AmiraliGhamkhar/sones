@@ -44,6 +44,11 @@ thiserror = "=2.0.21"
 # (Arabic presentation forms, unit/fraction glyphs) must not be hand-rolled.
 # MIT/Apache-2.0; single dependency (tinyvec).
 unicode-normalization = "=0.1.24"
+# Step 1: overlap-aware terminology matcher (src/processing/fst.rs). One
+# automaton finds every candidate rule match in a single pass; matches are
+# filtered (word boundaries, protected spans) before winners are chosen.
+# Unlicense OR MIT; default features off (no memchr/log dependency).
+aho-corasick = { version = "=1.1.4", default-features = false, features = ["std"] }
 # ASR engine: offline Zipformer2/RNN-T streaming recognition (TinyASR,
 # vendored at commit 8ca4715e57fce38e7e48a3fc2558776dd29b1d53).
 # NOTE: GPL-3.0-or-later — see src/license/mod.rs before distributing.
@@ -118,6 +123,8 @@ thiserror-impl = { path = "third_party/thiserror-impl" }
 # Phase 5: Unicode normalization (text pipeline) + its only dependency.
 unicode-normalization = { path = "third_party/unicode-normalization" }
 tinyvec = { path = "third_party/tinyvec" }
+# Step 1: Aho-Corasick automaton for the terminology matcher.
+aho-corasick = { path = "third_party/aho-corasick" }
 syn = { path = "third_party/syn" }
 # syn 2 for windows-implement/windows-interface (Phase 2 capture stack).
 # Two `[patch]` entries for the same package name coexist as long as their

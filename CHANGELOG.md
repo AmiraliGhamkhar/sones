@@ -35,6 +35,36 @@ the format follows [Keep a Changelog](https://keepachangelog.com/).
   window switch held in recovery; focus change without input not followed;
   follow-focus re-bind after a real mouse click.
 
+### Step 1 — text safety bundle
+- **Overlap-aware matcher** (`src/processing/fst.rs`): Aho-Corasick
+  (vendored `aho-corasick` 1.1.4) finds every candidate. Invalid ones (word
+  boundaries, protected and numeric spans) are dropped *before*
+  non-overlapping winners are chosen (longest, then priority, then
+  leftmost). Fixes terms hidden behind a letter-name prefix
+  (`برای اف بی اس` → `برای FBS`). Terminology runs ~7x faster per sentence.
+- **Separator canonicalization**: space ≡ ZWNJ when matching; a glued
+  spelling also matches after a non-joining letter; ezafe forms (`ِ`, `ٔ`,
+  `‌ی`, glued `ی` after `ا`/`و`) match, and the marker is dropped for Latin
+  targets. ZWNJ-only rules now match space-separated speech.
+- **Rule audit** (`docs/rule-audit-2026-12.md`): 14 wrong rules removed
+  (`Joint حیف`, `مفصل حیف`, `V/S فوتیدار`, the conflicting
+  `نرمال‌سالین` → NS, DS/MD/MN/HR/IV/MI/RR from everyday words, …).
+  10 targets corrected (`کراتین` → creatine, never Cr; DS, AC, HC, Ax, Ab,
+  DW, HL, ID spelled out). AM/PM made opt-in. `ان اس` → NS added. New CI lint
+  `tests/rule_audit_lint.rs`. SC kept (owner exception).
+- **Fidelity guard** (`src/processing/fidelity.rs`): the last stage checks
+  digits, dose units, digit identifiers and negation cues against the
+  normalized input. On a difference it reverts the offending replacement
+  (or stage) for that sentence, falling back to the normalized sentence,
+  and logs the event without text. Rules that would change their own
+  source's numbers or negations are refused at load.
+- **Negation** (`src/processing/negation.rs`): English cues (`no`, `not`,
+  `denies`, `negative`, `without`, `absent`, `non-…`, `…n't`) and the Persian
+  `ن`/`نمی` verb forms, `عدم`, `نه` are protected and counted.
+- **Shared units** (`src/processing/units.rs`): one lexicon (canonical id,
+  Latin and Persian spoken forms) for numeric protection, the formatter and
+  the guard.
+
 ### Step 3 — quick wins
 - **tinypar off in live mode.** Live injection never types paragraph
   breaks, so `injection.mode = "live"` (the default) no longer loads or runs

@@ -183,3 +183,117 @@ fn negation_inside_a_persian_word_is_not_a_collision() {
     assert_eq!(spans.len(), 1);
     assert_eq!(&"منفی"[spans[0].0..spans[0].1], "منفی");
 }
+
+// -- Step 1: whole-word negation cues (English + Persian verb forms) --------
+
+use sones::processing::negation::{count_negation_cues, is_english_cue, is_persian_cue};
+
+#[test]
+fn english_negation_cues_are_recognized_and_protected() {
+    for text in [
+        "no chest pain",
+        "patient denies dyspnea",
+        "denied fever",
+        "troponin negative",
+        "without edema",
+        "pulses absent",
+        "abdomen non-tender",
+        "does not smoke",
+        "doesn't smoke",
+        "No fever",
+        "NOT reactive",
+    ] {
+        assert!(contains_negation(text), "{text:?}");
+        assert_eq!(count_negation_cues(text), 1, "{text:?}");
+    }
+    // A protected English cue is never rewritten by a terminology rule.
+    let engine = full_engine();
+    let out = engine.apply("no سکته قلبی", &[]);
+    assert!(out.starts_with("no "), "{out:?}");
+}
+
+#[test]
+fn english_cues_do_not_collide_with_ordinary_words() {
+    for text in [
+        "normal sinus rhythm",
+        "note the nodule",
+        "nonetheless stable", // "nonetheless" is not "non-"
+        "knot",
+        "denotes",
+        "notable",
+        "absentee",
+    ] {
+        assert_eq!(count_negation_cues(text), 0, "{text:?}");
+    }
+    assert!(is_english_cue("non-reactive"));
+    assert!(!is_english_cue("non"));
+    assert!(is_english_cue("isn't"));
+}
+
+#[test]
+fn persian_negated_verbs_and_words_are_cues() {
+    for word in [
+        "ندارد",
+        "نداشت",
+        "نیست",
+        "نبود",
+        "نشد",
+        "نشده",
+        "نکرد",
+        "نکرده\u{200c}اند",
+        "ندید",
+        "نمی\u{200c}شود",
+        "نمیشود",
+        "نمی",
+        "نخورد",
+        "نگرفت",
+        "نیامد",
+        "نباید",
+        "نه",
+        "عدم",
+        "منفی",
+        "بدون",
+        "فاقد",
+        "هیچ",
+        "انکار",
+    ] {
+        assert!(is_persian_cue(word), "{word:?}");
+    }
+}
+
+#[test]
+fn persian_words_starting_with_noon_are_not_cues() {
+    for word in [
+        "نبض",
+        "نرمال",
+        "نارسایی",
+        "نوار",
+        "نمونه",
+        "نشانه",
+        "نشان",
+        "نتیجه",
+        "نوزاد",
+        "نفس",
+        "نیاز",
+        "نسبت",
+        "ندول",
+        "نخاع",
+        "نکروز",
+        "نزد",
+        "نمود",
+        "نیز",
+        "نگران",
+        "نرم",
+    ] {
+        assert!(!is_persian_cue(word), "{word:?}");
+    }
+    assert_eq!(count_negation_cues("نبض رادیال نرمال و نمونه ارسال شد"), 0);
+}
+
+#[test]
+fn rad_plus_verb_counts_once() {
+    assert_eq!(count_negation_cues("MI رد شد"), 1);
+    assert_eq!(count_negation_cues("MI رد می\u{200c}شود"), 1);
+    assert_eq!(count_negation_cues("MI رد می شود"), 1);
+    assert_eq!(count_negation_cues("درصد بهبود"), 0);
+}

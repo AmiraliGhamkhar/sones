@@ -17,6 +17,7 @@
 //! inventing or forcing a medical abbreviation. Every transformation is
 //! deterministic and auditable; no generative rewriting.
 
+use crate::processing::fidelity::rule_preserves_fidelity;
 use crate::processing::fst::{DeterministicFST, LoadResult, Rule};
 use crate::processing::negation::find_negation_spans;
 use crate::processing::normalize::{NormalizeOptions, normalize_with};
@@ -88,6 +89,8 @@ pub struct TerminologyRule {
     pub dangerous: bool,
     /// Reviewed digit-preserving rule.
     pub numeric_in_source: bool,
+    /// Overlap tie-break priority (optional `priority` key, default 0).
+    pub priority: i32,
 }
 
 /// Parse raw rule dicts (one `toml::Table` per rule) into normalized
@@ -155,6 +158,10 @@ pub fn parse_rules(
             .get("dangerous")
             .and_then(|v| v.as_bool())
             .unwrap_or_else(|| BLOCKED_CATEGORIES.contains(&category.as_str()));
+        let priority = item
+            .get("priority")
+            .and_then(|v| v.as_integer())
+            .unwrap_or(0) as i32;
         let confidence = item
             .get("confidence")
             .and_then(|v| v.as_str())
@@ -168,6 +175,7 @@ pub fn parse_rules(
             requires_context,
             dangerous,
             numeric_in_source,
+            priority,
         });
     }
     Ok(rules)
@@ -199,6 +207,10 @@ pub struct EngineLoad {
     pub skipped_dangerous: usize,
     /// Context-dependent rules skipped (opt-out).
     pub skipped_context: usize,
+    /// Active rules refused because their target does not preserve the
+    /// numbers, units, digit identifiers or negations of their source
+    /// ([`crate::processing::fidelity::rule_preserves_fidelity`]).
+    pub fidelity_rejected: Vec<(String, String)>,
 }
 
 /// Applies safe terminology rewriting to normalized transcripts.
@@ -226,10 +238,18 @@ impl TerminologyEngine {
     /// Loads (replacing, never unioning) the rule set.
     pub fn load(&mut self, raw_items: &[toml::Table]) -> Result<EngineLoad, RuleLoadError> {
         self.all_rules = parse_rules(raw_items, &self.options)?;
+        let mut fidelity_rejected = Vec::new();
         self.active_rules = self
             .all_rules
             .iter()
             .filter(|r| self.is_active(r))
+            .filter(|r| {
+                let keep = rule_preserves_fidelity(&r.source, &r.target);
+                if !keep {
+                    fidelity_rejected.push((r.source.clone(), r.target.clone()));
+                }
+                keep
+            })
             .cloned()
             .collect();
         let skipped_dangerous = self.all_rules.iter().filter(|r| r.dangerous).count();
@@ -248,6 +268,7 @@ impl TerminologyEngine {
                     source: r.source.clone(),
                     target: r.target.clone(),
                     numeric_in_source: r.numeric_in_source,
+                    priority: r.priority,
                 })
                 .collect(),
         );
@@ -255,6 +276,7 @@ impl TerminologyEngine {
             load_result,
             skipped_dangerous,
             skipped_context,
+            fidelity_rejected,
         })
     }
 
@@ -271,6 +293,11 @@ impl TerminologyEngine {
     /// Active rule count (reference `rule_count`).
     pub fn rule_count(&self) -> usize {
         self.active_rules.len()
+    }
+
+    /// The active (applied) rules.
+    pub fn active_rules(&self) -> &[TerminologyRule] {
+        &self.active_rules
     }
 
     /// Total parsed rule count (reference `total_rule_count`).
@@ -294,11 +321,29 @@ impl TerminologyEngine {
         protected.extend_from_slice(protected_ranges);
         self.fst.apply(text, &protected, true, &numeric)
     }
+
+    /// [`Self::apply`] keeping only the replacements `accept` approves (see
+    /// [`DeterministicFST::apply_selective`]). Returns the text and the
+    /// number of replacements reverted.
+    pub fn apply_selective(&self, text: &str, accept: &dyn Fn(&str) -> bool) -> (String, usize) {
+        if text.is_empty() {
+            return (text.to_string(), 0);
+        }
+        let numeric: Vec<(usize, usize)> = find_numeric_spans(text)
+            .into_iter()
+            .map(|s| (s.start, s.end))
+            .collect();
+        let protected = find_negation_spans(text);
+        self.fst
+            .apply_selective(text, &protected, true, &numeric, accept)
+    }
 }
 
 /// The built-in rule table (`data/corrections.toml`: the 835 rules ported
 /// from the reference repository, style-fixed in Phase 5, minus 3 garbage or
-/// duplicate sources, plus the 22-rule nursing domain set: 854 rules).
+/// duplicate sources, plus the 22-rule nursing domain set: 854 rules; the
+/// Step 1 audit removed 14 and added 1: 841 rules,
+/// `docs/rule-audit-2026-12.md`).
 pub const BUILTIN_RULES_TOML: &str = include_str!("../../data/corrections.toml");
 
 /// Parses the built-in rule table into raw rule dicts.

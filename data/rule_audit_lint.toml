@@ -1,0 +1,57 @@
+# Rule-audit lint configuration (Step 1, 2026-12). Read by
+# tests/rule_audit_lint.rs, which runs in CI (`cargo test`) over
+# data/corrections.toml and data/asr_corrections.toml. Audit record:
+# docs/rule-audit-2026-12.md.
+
+# Everyday Persian words (and bare Latin-letter names) that must never, on
+# their own, trigger a rule whose target is a one- or two-character
+# abbreviation. Checked against every spelling a default-applied rule
+# matches (its source and the generated no-separator variants).
+common_words = [
+  # letter names (only meaningful in a spelled sequence)
+  "ای", "آی", "بی", "پی", "تی", "سی", "دی", "اف", "ال", "ام", "ان", "او",
+  "اس", "آر", "وی", "جی", "یو", "کیو", "اچ",
+  # everyday words that collide with spelled abbreviations or were wrong
+  # sources in the past
+  "ایام", "انس", "انتی", "امی", "نبض", "تنفس", "وریدی", "زیر", "دور", "نه",
+  "دو", "سه", "بعد", "قبل", "ظهر", "شب", "روز", "کم", "زیاد", "خون", "قلب",
+  "سر", "دست", "پا", "چشم", "گوش", "آب", "دما", "درجه", "حرارت", "فشار",
+  "قند", "بغل", "شکم", "میانه", "حیف", "مفصل",
+]
+
+# Single-word sources (after ZWNJ ≡ space) that legitimately map to a one- or
+# two-character target. Every such rule — applied by default or opt-in —
+# must be listed here; anything else fails the lint. Reason in the comment.
+reviewed_short_targets = [
+  # spelled letter names written without a separator (one word on purpose)
+  "آیام",       # IM (spelled «آی ام»); not «ایام» ("days")
+  "آیوی",       # IV (spelled «آی وی»)
+  "اسسی",       # SC (spelled «اس سی»; owner exception, style guide §4)
+  "امآی",       # MI (spelled «ام آی»)
+  "اوآر",       # OR (spelled «او آر»)
+  "بیپی",       # BP (spelled «بی پی»)
+  "پیای",       # PE (spelled «پی ای»)
+  "آرآی",       # RI (generated joined spelling of «آر آی»)
+  "تعدادتنفس",  # RR (generated joined spelling of «تعداد تنفس»)
+  "کسرجهشی",    # EF (generated joined spelling of «کسر جهشی»)
+  # clinical terms whose standard written form is a short symbol
+  "تیروکسین",   # T4 (thyroxine)
+  "زیرجلدی",    # SC (subcutaneous, owner exception)
+  # opt-in (context_dependent) rules: disabled by default, reviewed
+  "آمبولیریوی", # PE
+  "اتاقعمل",    # OR
+  "دبلجی",      # DJ (double-J stent)
+  "دما",        # T (vital-sign line only; opt-in because «دمای اتاق» ≠ T)
+  "سدیم",       # Na
+  "سکتهقلبی",   # MI
+  "شکستگی",     # Fx
+  "فشارخون",    # BP
+  "قندخون",     # BS
+  "منیزیم",     # Mg (magnesium; never re-cased to mg by the formatter)
+  "نارساییقلبی",# HF
+  "هموگلوبین",  # Hb
+  "پتاسیم",     # K
+  "کراتینین",   # Cr (creatinine; «کراتین» = creatine never maps here)
+  "کلسیم",      # Ca
+  "بعدازظهر",   # PM (joined spelling of «بعد از ظهر»; opt-in since Step 1)
+]

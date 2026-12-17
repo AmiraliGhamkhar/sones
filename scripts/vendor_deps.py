@@ -172,6 +172,12 @@ SPECS: list[dict] = [
     # decomposition tables). MIT/Apache-2.0.
     {"name": "tinyvec", "repo": "Lokathor/tinyvec", "ref": "v1.13.3",
      "prune": ["tests", ".github"]},
+    # --- Step 1: overlap-aware terminology matcher ----------------------
+    # Aho-Corasick automaton for processing/fst.rs (all candidate matches,
+    # then filter, then choose). Unlicense/MIT. Built with default features
+    # off (`std` only), so its optional memchr/log deps are stripped.
+    {"name": "aho-corasick", "repo": "BurntSushi/aho-corasick", "ref": "1.1.4",
+     "prune": ["fuzz", "benchmarks", ".github", "aho-corasick-debug"]},
     # --- ASR engine (GPL-3.0-or-later! see src/license/mod.rs) ----------
     # Pinned by commit SHA (no tagged releases).
     {"name": "tinyasr", "repo": "dkaraush/tinyasr", "ref": "8ca4715e57fce38e7e48a3fc2558776dd29b1d53"},
@@ -255,6 +261,7 @@ KEEP_OPTIONAL: dict[str, set[str]] = {
     "proc-macro2": {"unicode-ident"},
     "unicode-ident": set(),
     "tinyasr": set(),
+    "aho-corasick": set(),
     # Phase 2: every cpal optional backend (jack, pipewire, pulseaudio,
     # ASIO, wasm, realtime scheduling) is off; we use the platform default
     # host only (WASAPI on Windows, ALSA on Linux).

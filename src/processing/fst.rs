@@ -1,23 +1,50 @@
-//! Deterministic longest-match text rewriter.
+//! Deterministic, overlap-aware multi-pattern text rewriter.
 //!
-//! Ported from the reference implementation
+//! Originally ported from the reference implementation
 //! (<https://github.com/AmiraliGhamkhar/deepgram-fa-speech> @ `95c36d6c`,
-//! `medical_stt/processing/fst.py`), replacing pyahocorasick with a
-//! hand-rolled left-to-right longest-match scanner (the crate set is
-//! vendored and pinned; the automaton dependency is not needed at our rule
-//! scale).
+//! `medical_stt/processing/fst.py`). Step 1 (2026-12) replaced the
+//! hand-rolled scanner with an Aho-Corasick automaton and changed the order
+//! of operations to **find all → filter → choose**:
 //!
-//! Guarantees (covered by `tests/processing_fst.rs`):
-//! * Left-to-right processing: matches are applied in the order they start.
-//! * Longest valid source match at each position.
+//! 1. **Find all.** One automaton over every rule source (and its separator
+//!    variants, below) reports *every* candidate match, overlapping ones
+//!    included, in a single pass over the text.
+//! 2. **Filter.** Candidates that are not whole words, overlap a protected
+//!    span (negation markers, caller ranges) or a numeric span, are dropped
+//!    *before* any choice is made. The old scanner chose the longest match at
+//!    each position first and filtered afterwards, so an invalid candidate
+//!    starting inside a word (`ای اف` inside «برای اف بی اس») consumed the
+//!    text and hid the valid match behind it.
+//! 3. **Choose.** The surviving candidates are taken longest first, then by
+//!    rule priority, then leftmost; a candidate overlapping an already
+//!    chosen one is discarded. The result is rendered left to right.
+//!
+//! **Separator canonicalization.** Persian ASR writes the space between the
+//! words of a phrase as a space, a ZWNJ (U+200C) or nothing. Matching runs on
+//! a canonical copy of the text where every ZWNJ is a space, against sources
+//! canonicalized the same way, so `آر آی`, `آر‌آی` match one rule. A
+//! no-separator variant (`آرآی`) is also generated when the word before the
+//! separator ends in a non-joining letter (`ا آ د ذ ر ز ژ و`): only then is
+//! the joined spelling visually the same word. After a joining letter the
+//! joined form is a different written word (`ان تی` vs `انتی`) and is matched
+//! only if the rule table lists it explicitly. Word-boundary checks always
+//! run on the original text, where ZWNJ is a word character: a ZWNJ compound
+//! (`میلی‌جیوه`) is still one word.
+//!
+//! **Ezafe.** A match may be followed by an ezafe marker: kasra `ِ` or hamza
+//! `ٔ` after any source; `‌ی` / ` ی` after a source ending in `ه`; a glued `ی`
+//! after a source ending in `ا` or `و`. The marker is consumed with the match.
+//! A Latin target drops it (English has no ezafe); a Persian target keeps it,
+//! written with ZWNJ after a final `ه` (`docs/medical-style-guide.md` §8).
+//!
+//! Other guarantees (covered by `tests/processing_fst.rs`):
 //! * Deterministic under rule-order permutation.
-//! * Rule conflicts (same source, different targets) resolve to the
-//!   lexicographically smallest target and are reported in `conflicts`.
-//! * Word-boundary mode treats ZWNJ/ZWJ as word characters: a ZWNJ-joined
-//!   Persian compound is ONE word ("میلی\u{200c}جیوه" is not "میلی" next to
-//!   "جیوه").
+//! * Rule conflicts (same canonical source, different targets) resolve to
+//!   the lexicographically smallest target and are reported in `conflicts`.
 //! * `numeric_ranges` block matches unless the rule opted into digits AND
 //!   every overlapping numeric span is wholly inside the match.
+
+use aho_corasick::{AhoCorasick, MatchKind};
 
 /// One rewriting rule (reference `fst.Rule`).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -28,6 +55,9 @@ pub struct Rule {
     pub target: String,
     /// Opt-in for rules whose source legitimately contains digits.
     pub numeric_in_source: bool,
+    /// Tie-breaker between equally long overlapping candidates (higher
+    /// wins). Default 0.
+    pub priority: i32,
 }
 
 impl Rule {
@@ -37,6 +67,7 @@ impl Rule {
             source: source.into(),
             target: target.into(),
             numeric_in_source: false,
+            priority: 0,
         }
     }
 
@@ -45,12 +76,18 @@ impl Rule {
         self.numeric_in_source = true;
         self
     }
+
+    /// Sets the overlap tie-break priority.
+    pub fn with_priority(mut self, priority: i32) -> Self {
+        self.priority = priority;
+        self
+    }
 }
 
 /// Result of [`DeterministicFST::load`] (reference `fst.LoadResult`).
 #[derive(Debug, Default, Clone)]
 pub struct LoadResult {
-    /// Distinct sources loaded.
+    /// Distinct (canonical) sources loaded.
     pub rules_loaded: usize,
     /// Conflicts: (source, sorted distinct targets, chosen target).
     pub conflicts: Vec<(String, Vec<String>, String)>,
@@ -58,12 +95,84 @@ pub struct LoadResult {
     pub empty_sources_skipped: usize,
 }
 
-/// Longest-match, left-to-right deterministic text rewriter.
+const ZWNJ: char = '\u{200c}';
+
+/// Letters that do not join to the following letter: a missing separator
+/// after them leaves the written word looking the same.
+fn is_non_joining(ch: char) -> bool {
+    matches!(
+        ch,
+        'ا' | 'آ' | 'أ' | 'إ' | 'د' | 'ذ' | 'ر' | 'ز' | 'ژ' | 'و' | 'ؤ' | 'ة'
+    )
+}
+
+fn is_persian_letter(ch: char) -> bool {
+    matches!(ch, '\u{0600}'..='\u{06FF}' | '\u{FB50}'..='\u{FDFF}' | '\u{FE70}'..='\u{FEFF}')
+        && ch.is_alphabetic()
+}
+
+/// Canonical form used for matching: every ZWNJ becomes a space.
+fn canonical(source: &str) -> String {
+    source.replace(ZWNJ, " ")
+}
+
+/// Canonical source plus its no-separator variants (see module docs).
+/// Bounded: at most 6 optional separators (64 variants) per source.
+fn variants(source: &str) -> Vec<String> {
+    let canon = canonical(source);
+    let chars: Vec<char> = canon.chars().collect();
+    // Separator positions eligible for joining.
+    let joinable: Vec<usize> = (1..chars.len().saturating_sub(1))
+        .filter(|&i| {
+            chars[i] == ' ' && is_non_joining(chars[i - 1]) && is_persian_letter(chars[i + 1])
+        })
+        .take(6)
+        .collect();
+    let mut out = Vec::with_capacity(1 << joinable.len());
+    for mask in 0u32..(1 << joinable.len()) {
+        let variant: String = chars
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| {
+                joinable
+                    .iter()
+                    .position(|j| j == i)
+                    .is_none_or(|bit| mask & (1 << bit) == 0)
+            })
+            .map(|(_, c)| *c)
+            .collect();
+        out.push(variant);
+    }
+    out
+}
+
+/// Every spelling a rule source matches (canonical form plus generated
+/// no-separator variants). Exposed for the rule-audit lint.
+pub fn source_variants(source: &str) -> Vec<String> {
+    variants(source)
+}
+
+/// Overlap-aware deterministic text rewriter.
 #[derive(Debug, Default, Clone)]
 pub struct DeterministicFST {
+    automaton: Option<AhoCorasick>,
+    /// Pattern id → rule index.
+    pattern_rule: Vec<usize>,
     rules: Vec<Rule>,
-    numeric_sources: Vec<String>,
     ready: bool,
+}
+
+/// A candidate match in original-text byte offsets.
+#[derive(Debug, Clone, Copy)]
+struct Candidate {
+    start: usize,
+    /// End of the matched source.
+    end: usize,
+    /// End including a consumed ezafe marker.
+    extent: usize,
+    rule: usize,
+    /// Byte length of the ezafe marker (0 = none).
+    ezafe: usize,
 }
 
 impl DeterministicFST {
@@ -77,47 +186,66 @@ impl DeterministicFST {
     /// engine does exactly that, so `apply()` can never use rules the
     /// engine reports it does not have).
     pub fn load(&mut self, rules: Vec<Rule>) -> LoadResult {
-        let mut by_source: Vec<(String, Vec<String>)> = Vec::new();
-        let mut numeric_allowed: Vec<(String, bool)> = Vec::new();
+        // Group by canonical source (ZWNJ ≡ space).
+        let mut by_source: Vec<(String, String, Vec<Rule>)> = Vec::new();
         let mut empty_sources_skipped = 0;
         for rule in rules {
             if rule.source.is_empty() {
                 empty_sources_skipped += 1;
                 continue;
             }
-            match by_source.iter_mut().find(|(s, _)| *s == rule.source) {
-                Some((_, targets)) => targets.push(rule.target),
-                None => by_source.push((rule.source.clone(), vec![rule.target.clone()])),
-            }
-            // Duplicate sources cannot elevate each other's numeric permission.
-            match numeric_allowed.iter_mut().find(|(s, _)| *s == rule.source) {
-                Some((_, allowed)) => *allowed = *allowed && rule.numeric_in_source,
-                None => numeric_allowed.push((rule.source.clone(), rule.numeric_in_source)),
+            let key = canonical(&rule.source);
+            match by_source.iter_mut().find(|(k, _, _)| *k == key) {
+                Some((_, _, group)) => group.push(rule),
+                None => by_source.push((key, rule.source.clone(), vec![rule])),
             }
         }
 
         let mut conflicts = Vec::new();
         let mut chosen_rules: Vec<Rule> = Vec::new();
-        for (source, targets) in &by_source {
-            let mut unique: Vec<String> = targets.clone();
+        for (_, first_source, group) in &by_source {
+            let mut unique: Vec<String> = group.iter().map(|r| r.target.clone()).collect();
             unique.sort();
             unique.dedup();
             let chosen = unique[0].clone();
             if unique.len() > 1 {
-                conflicts.push((source.clone(), unique, chosen.clone()));
+                conflicts.push((first_source.clone(), unique, chosen.clone()));
             }
             chosen_rules.push(Rule {
-                source: source.clone(),
+                source: first_source.clone(),
                 target: chosen,
-                numeric_in_source: false,
+                // Duplicate sources cannot elevate each other's permission.
+                numeric_in_source: group.iter().all(|r| r.numeric_in_source),
+                priority: group.iter().map(|r| r.priority).max().unwrap_or(0),
             });
         }
 
-        self.numeric_sources = numeric_allowed
-            .into_iter()
-            .filter(|(_, allowed)| *allowed)
-            .map(|(source, _)| source)
-            .collect();
+        // Patterns: every variant of every source; an identical variant from
+        // two different rules keeps the first in deterministic source order.
+        let mut order: Vec<usize> = (0..chosen_rules.len()).collect();
+        order.sort_by(|&a, &b| chosen_rules[a].source.cmp(&chosen_rules[b].source));
+        let mut patterns: Vec<String> = Vec::new();
+        let mut pattern_rule: Vec<usize> = Vec::new();
+        let mut seen = std::collections::HashSet::new();
+        for idx in order {
+            for variant in variants(&chosen_rules[idx].source) {
+                if seen.insert(variant.clone()) {
+                    patterns.push(variant);
+                    pattern_rule.push(idx);
+                }
+            }
+        }
+        self.automaton = if patterns.is_empty() {
+            None
+        } else {
+            Some(
+                AhoCorasick::builder()
+                    .match_kind(MatchKind::Standard)
+                    .build(&patterns)
+                    .expect("rule automaton builds from literal patterns"),
+            )
+        };
+        self.pattern_rule = pattern_rule;
         self.rules = chosen_rules;
         self.ready = true;
         LoadResult {
@@ -137,7 +265,7 @@ impl DeterministicFST {
         self.ready
     }
 
-    /// Rewrites `text` using longest-match rules, left to right.
+    /// Rewrites `text`: find all candidates, filter, choose (module docs).
     ///
     /// `protected_ranges` (e.g. negation markers) are never touched.
     /// `numeric_ranges` also block matches, except when a rule explicitly
@@ -145,14 +273,9 @@ impl DeterministicFST {
     /// wholly inside that rule's match.
     ///
     /// `require_word_boundaries` drops matches glued to a word character on
-    /// either side. Terminology rewriting turns it on; the plain substring
-    /// semantics are pinned by `tests/processing_fst.rs`.
-    ///
-    /// Filtering happens after overlap resolution rather than before, which
-    /// is equivalent here: if a match is rejected because a word character
-    /// touches its start, every shorter match at that same start is rejected
-    /// for the same reason, and if it is rejected because of its end, the
-    /// shorter match ends inside the same run of word characters.
+    /// either side (ZWNJ counts as a word character). Terminology rewriting
+    /// turns it on; the plain substring semantics are pinned by
+    /// `tests/processing_fst.rs`.
     pub fn apply(
         &self,
         text: &str,
@@ -163,78 +286,229 @@ impl DeterministicFST {
         if text.is_empty() || !self.ready || self.rules.is_empty() {
             return text.to_string();
         }
+        let chosen = self.choose(
+            text,
+            protected_ranges,
+            require_word_boundaries,
+            numeric_ranges,
+        );
+        self.render(text, &chosen)
+    }
 
-        let mut matches = self.longest_matches(text);
-
-        if !protected_ranges.is_empty() {
-            let merged = merge_ranges(protected_ranges);
-            matches.retain(|m| !overlaps_any(&merged, m.0, m.1));
+    /// Like [`Self::apply`], but keeps a chosen replacement only if
+    /// `accept` approves the text with it applied (replacements are tried
+    /// left to right, each on top of the ones already kept). Used by the
+    /// fidelity guard to revert exactly the offending replacement instead of
+    /// a whole stage.
+    pub fn apply_selective(
+        &self,
+        text: &str,
+        protected_ranges: &[(usize, usize)],
+        require_word_boundaries: bool,
+        numeric_ranges: &[(usize, usize)],
+        accept: &dyn Fn(&str) -> bool,
+    ) -> (String, usize) {
+        if text.is_empty() || !self.ready || self.rules.is_empty() {
+            return (text.to_string(), 0);
         }
-        if !numeric_ranges.is_empty() {
-            let merged = merge_ranges(numeric_ranges);
-            matches.retain(|m| {
-                let flagged = self.numeric_sources.iter().any(|s| s == &text[m.0..m.1]);
-                let mut blocked = false;
-                for span in &merged {
-                    if span.1 <= m.0 {
-                        continue;
-                    }
-                    if span.0 >= m.1 {
-                        break;
-                    }
-                    // Overlapping numeric span: allowed only when the rule is
-                    // flagged and the span is wholly inside the match.
-                    if !flagged || span.0 < m.0 || span.1 > m.1 {
-                        blocked = true;
-                        break;
-                    }
-                }
-                !blocked
+        let chosen = self.choose(
+            text,
+            protected_ranges,
+            require_word_boundaries,
+            numeric_ranges,
+        );
+        let mut kept: Vec<Candidate> = Vec::with_capacity(chosen.len());
+        let mut rejected = 0;
+        for c in chosen {
+            kept.push(c);
+            if !accept(&self.render(text, &kept)) {
+                kept.pop();
+                rejected += 1;
+            }
+        }
+        (self.render(text, &kept), rejected)
+    }
+
+    /// Steps 1-3 of the module docs: the non-overlapping winners, by start.
+    fn choose(
+        &self,
+        text: &str,
+        protected_ranges: &[(usize, usize)],
+        require_word_boundaries: bool,
+        numeric_ranges: &[(usize, usize)],
+    ) -> Vec<Candidate> {
+        let Some(automaton) = &self.automaton else {
+            return Vec::new();
+        };
+        // Canonical text (ZWNJ -> space) with a byte map back to `text`.
+        let (canon, to_orig) = canonical_with_map(text);
+
+        let protected = merge_ranges(protected_ranges);
+        let numeric = merge_ranges(numeric_ranges);
+
+        // 1) Find all + 2) filter.
+        let mut candidates: Vec<Candidate> = Vec::new();
+        for m in automaton.find_overlapping_iter(&canon) {
+            let rule_idx = self.pattern_rule[m.pattern().as_usize()];
+            let start = to_orig[m.start()];
+            let end = to_orig[m.end()];
+            if !text.is_char_boundary(start) || !text.is_char_boundary(end) {
+                continue;
+            }
+            let rule = &self.rules[rule_idx];
+            let ezafe = if require_word_boundaries {
+                ezafe_len(text, end, &rule.source)
+            } else {
+                0
+            };
+            let extent = end + ezafe;
+            if require_word_boundaries && !is_whole_word(text, start, extent) {
+                continue;
+            }
+            if overlaps_any(&protected, start, extent) {
+                continue;
+            }
+            if !numeric.is_empty() && numeric_blocked(&numeric, start, end, extent, rule) {
+                continue;
+            }
+            candidates.push(Candidate {
+                start,
+                end,
+                extent,
+                rule: rule_idx,
+                ezafe,
             });
         }
-        if require_word_boundaries {
-            matches.retain(|m| is_whole_word(text, m.0, m.1));
-        }
 
-        render(text, &matches)
+        // 3) Choose: longest, then priority, then leftmost.
+        candidates.sort_by(|a, b| {
+            (b.end - b.start)
+                .cmp(&(a.end - a.start))
+                .then(
+                    self.rules[b.rule]
+                        .priority
+                        .cmp(&self.rules[a.rule].priority),
+                )
+                .then(a.start.cmp(&b.start))
+                .then(a.rule.cmp(&b.rule))
+        });
+        let mut chosen: Vec<Candidate> = Vec::new();
+        let mut occupied = vec![false; text.len()];
+        for c in candidates {
+            if occupied[c.start..c.extent].iter().all(|o| !o) {
+                occupied[c.start..c.extent].fill(true);
+                chosen.push(c);
+            }
+        }
+        chosen.sort_by_key(|c| c.start);
+        chosen
     }
 
-    /// Non-overlapping `(start, end, target)` triples: leftmost-longest at
-    /// each scan position. Equivalent to the reference's `iter_long` output
-    /// re-resolved by `(start, -len)` with a cursor (see module docs).
-    fn longest_matches(&self, text: &str) -> Vec<(usize, usize, String)> {
-        let mut out = Vec::new();
+    fn render(&self, text: &str, chosen: &[Candidate]) -> String {
+        let mut out = String::with_capacity(text.len());
         let mut cursor = 0;
-        while cursor < text.len() {
-            let mut best: Option<(usize, usize, String)> = None;
-            for rule in &self.rules {
-                let end = cursor + rule.source.len();
-                if end > text.len() || !text.is_char_boundary(end) {
-                    continue;
-                }
-                if text[cursor..end] == rule.source[..] {
-                    match &best {
-                        Some((_, best_end, _)) if *best_end >= end => {}
-                        _ => best = Some((cursor, end, rule.target.clone())),
-                    }
+        for c in chosen {
+            out.push_str(&text[cursor..c.start]);
+            let target = &self.rules[c.rule].target;
+            out.push_str(target);
+            if c.ezafe > 0 && ends_with_persian_letter(target) {
+                let marker = &text[c.end..c.extent];
+                let yeh = matches!(marker, "ی" | " ی" | "\u{200c}ی");
+                if yeh && target.ends_with('ه') {
+                    // Style guide §8: «ه» + ezafe is written «ه‌ی».
+                    out.push_str("\u{200c}ی");
+                } else if yeh && (target.ends_with('ا') || target.ends_with('و')) {
+                    out.push('ی');
+                } else {
+                    out.push_str(marker);
                 }
             }
-            match best {
-                Some((start, end, target)) => {
-                    out.push((start, end, target));
-                    cursor = end;
-                }
-                None => cursor = next_char_boundary(text, cursor),
-            }
+            cursor = c.extent;
         }
+        out.push_str(&text[cursor..]);
         out
     }
+}
+
+fn ends_with_persian_letter(text: &str) -> bool {
+    text.chars().next_back().is_some_and(is_persian_letter)
+}
+
+/// Byte length of an ezafe marker right after a match ending at `end` whose
+/// rule source is `source` (0 if none). See module docs.
+fn ezafe_len(text: &str, end: usize, source: &str) -> usize {
+    let rest = &text[end..];
+    let last = source.chars().next_back();
+    let boundary_after = |len: usize| !rest[len..].chars().next().is_some_and(is_word_char);
+    for mark in ['\u{0650}', '\u{0654}'] {
+        if rest.starts_with(mark) && boundary_after(mark.len_utf8()) {
+            return mark.len_utf8();
+        }
+    }
+    match last {
+        Some('ه') => {
+            for marker in ["\u{200c}ی", " ی"] {
+                if rest.starts_with(marker) && boundary_after(marker.len()) {
+                    return marker.len();
+                }
+            }
+            0
+        }
+        Some('ا' | 'و') if rest.starts_with('ی') && boundary_after('ی'.len_utf8()) => {
+            'ی'.len_utf8()
+        }
+        _ => 0,
+    }
+}
+
+/// Canonical text (ZWNJ → space) plus `map[i]` = original byte offset of
+/// canonical byte `i` (length `canon.len() + 1`).
+fn canonical_with_map(text: &str) -> (String, Vec<usize>) {
+    let mut canon = String::with_capacity(text.len());
+    let mut map = Vec::with_capacity(text.len() + 1);
+    for (i, ch) in text.char_indices() {
+        if ch == ZWNJ {
+            canon.push(' ');
+            map.push(i);
+        } else {
+            let len = ch.len_utf8();
+            canon.push(ch);
+            for k in 0..len {
+                map.push(i + k);
+            }
+        }
+    }
+    map.push(text.len());
+    (canon, map)
+}
+
+fn numeric_blocked(
+    numeric: &[(usize, usize)],
+    start: usize,
+    end: usize,
+    extent: usize,
+    rule: &Rule,
+) -> bool {
+    for span in numeric {
+        if span.1 <= start {
+            continue;
+        }
+        if span.0 >= extent {
+            break;
+        }
+        // Overlapping numeric span: allowed only when the rule is flagged
+        // and the span is wholly inside the matched source.
+        if !rule.numeric_in_source || span.0 < start || span.1 > end {
+            return true;
+        }
+    }
+    false
 }
 
 /// Characters that continue a word beyond what `is_alphanumeric()` covers
 /// (reference `_WORD_JOINERS`): ZWNJ and ZWJ.
 fn is_word_char(ch: char) -> bool {
-    ch.is_alphanumeric() || ch == '\u{200c}' || ch == '\u{200d}'
+    ch.is_alphanumeric() || ch == ZWNJ || ch == '\u{200d}'
 }
 
 /// True if `text[start..end]` is a complete word, not a fragment of one.
@@ -242,14 +516,6 @@ fn is_whole_word(text: &str, start: usize, end: usize) -> bool {
     let before = text[..start].chars().next_back();
     let after = text[end..].chars().next();
     !before.is_some_and(is_word_char) && !after.is_some_and(is_word_char)
-}
-
-fn next_char_boundary(text: &str, mut i: usize) -> usize {
-    i += 1;
-    while i < text.len() && !text.is_char_boundary(i) {
-        i += 1;
-    }
-    i
 }
 
 fn merge_ranges(ranges: &[(usize, usize)]) -> Vec<(usize, usize)> {
@@ -267,18 +533,6 @@ fn merge_ranges(ranges: &[(usize, usize)]) -> Vec<(usize, usize)> {
 
 fn overlaps_any(merged: &[(usize, usize)], start: usize, end: usize) -> bool {
     merged.iter().any(|(s, e)| *s < end && *e > start)
-}
-
-fn render(text: &str, matches: &[(usize, usize, String)]) -> String {
-    let mut out = String::with_capacity(text.len());
-    let mut cursor = 0;
-    for (start, end, target) in matches {
-        out.push_str(&text[cursor..*start]);
-        out.push_str(target);
-        cursor = *end;
-    }
-    out.push_str(&text[cursor..]);
-    out
 }
 
 #[cfg(test)]
@@ -314,5 +568,30 @@ mod tests {
     fn substring_semantics_without_boundaries() {
         let f = fst(&[("pre", "PRE-"), ("fix", "-FIX")]);
         assert_eq!(f.apply("prefix", &[], false, &[]), "PRE--FIX");
+    }
+
+    #[test]
+    fn variants_join_only_after_non_joining_letters() {
+        assert_eq!(variants("آر آی"), ["آر آی", "آرآی"]);
+        assert_eq!(variants("ان تی"), ["ان تی"]);
+        assert_eq!(variants("آر\u{200c}آی"), ["آر آی", "آرآی"]);
+    }
+
+    #[test]
+    fn invalid_candidate_does_not_hide_a_valid_one() {
+        // «ای اف» starts inside «برای»; it must be filtered before choosing,
+        // so «اف بی اس» (FBS) behind it still matches.
+        let f = fst(&[("ای اف", "EF"), ("اف بی اس", "FBS")]);
+        assert_eq!(f.apply("برای اف بی اس", &[], true, &[]), "برای FBS");
+    }
+
+    #[test]
+    fn priority_breaks_equal_length_ties() {
+        let mut f = DeterministicFST::new();
+        f.load(vec![
+            Rule::new("ab", "L"),
+            Rule::new("bc", "R").with_priority(1),
+        ]);
+        assert_eq!(f.apply("abc", &[], false, &[]), "aR");
     }
 }
