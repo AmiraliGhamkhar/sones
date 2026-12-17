@@ -87,6 +87,13 @@ pub const NOTICES: &[Notice] = &[
         reason: "dependency of unicode-normalization (decomposition buffers)",
     },
     Notice {
+        component: "aho-corasick",
+        version: "1.1.4",
+        license: "Unlicense OR MIT",
+        source: "https://github.com/BurntSushi/aho-corasick",
+        reason: "multi-pattern automaton for the terminology matcher (processing::fst)",
+    },
+    Notice {
         component: "tracing",
         version: "0.1.44",
         license: "MIT",

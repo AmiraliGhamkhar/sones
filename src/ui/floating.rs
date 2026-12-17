@@ -8,6 +8,7 @@
 use std::sync::mpsc::{SyncSender, TrySendError};
 use std::sync::{Arc, RwLock, TryLockError, mpsc};
 
+use crate::audio::LevelWarning;
 use crate::dictation::state::DictationState;
 
 /// Reading direction inferred from the first strong script character.
@@ -59,6 +60,11 @@ pub struct UiSnapshot {
     /// Live sentences held because no valid text field has focus
     /// (`injection.target = "follow_focus"`); shown in the overlay.
     pub pending_segments: usize,
+    /// Smoothed microphone RMS level in dBFS while capturing (`None` when
+    /// not listening); drives the overlay level meter.
+    pub input_level_db: Option<i16>,
+    /// Input too quiet or clipping, while capturing.
+    pub input_warning: Option<LevelWarning>,
     /// Whether a transcript inspection/details panel is open.
     pub inspect_text: bool,
     /// Whether the explicit pending-recovery review panel is open.
@@ -80,6 +86,8 @@ impl Default for UiSnapshot {
             provisional_text: String::new(),
             error_fa: None,
             pending_segments: 0,
+            input_level_db: None,
+            input_warning: None,
             inspect_text: false,
             inspect_recovery: false,
             recovery_text: String::new(),
@@ -215,6 +223,14 @@ pub fn pending_message_fa(count: usize) -> String {
     format!(
         "{count} جمله منتظر یک فیلد متنی است؛ روی فیلد مقصد کلیک کنید (فیلد رمز پذیرفته نمی‌شود)."
     )
+}
+
+/// Short Persian warning for an input-level problem (overlay header).
+pub fn level_warning_fa(warning: LevelWarning) -> &'static str {
+    match warning {
+        LevelWarning::TooQuiet => "صدای میکروفون خیلی ضعیف است",
+        LevelWarning::Clipping => "صدای میکروفون بیش از حد بلند است",
+    }
 }
 
 /// Convert known lower-level failures to short, recoverable Persian copy.

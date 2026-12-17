@@ -27,6 +27,63 @@ the format follows [Keep a Changelog](https://keepachangelog.com/).
 - `docs/real-speech-protocol.md` rewritten as step-by-step instructions;
   Persian consent form `docs/consent-form-fa.md`.
 
+### Step 1 — text safety bundle
+- **Overlap-aware matcher** (`src/processing/fst.rs`): Aho-Corasick
+  (vendored `aho-corasick` 1.1.4) finds every candidate. Invalid ones (word
+  boundaries, protected and numeric spans) are dropped *before*
+  non-overlapping winners are chosen (longest, then priority, then
+  leftmost). Fixes terms hidden behind a letter-name prefix
+  (`برای اف بی اس` → `برای FBS`). Terminology runs ~7x faster per sentence.
+- **Separator canonicalization**: space ≡ ZWNJ when matching; a glued
+  spelling also matches after a non-joining letter; ezafe forms (`ِ`, `ٔ`,
+  `‌ی`, glued `ی` after `ا`/`و`) match, and the marker is dropped for Latin
+  targets. ZWNJ-only rules now match space-separated speech.
+- **Rule audit** (`docs/rule-audit-2026-12.md`): 14 wrong rules removed
+  (`Joint حیف`, `مفصل حیف`, `V/S فوتیدار`, the conflicting
+  `نرمال‌سالین` → NS, DS/MD/MN/HR/IV/MI/RR from everyday words, …).
+  10 targets corrected (`کراتین` → creatine, never Cr; DS, AC, HC, Ax, Ab,
+  DW, HL, ID spelled out). AM/PM made opt-in. `ان اس` → NS added. New CI lint
+  `tests/rule_audit_lint.rs`. SC kept (owner exception).
+- **Fidelity guard** (`src/processing/fidelity.rs`): the last stage checks
+  digits, dose units, digit identifiers and negation cues against the
+  normalized input. On a difference it reverts the offending replacement
+  (or stage) for that sentence, falling back to the normalized sentence,
+  and logs the event without text. Rules that would change their own
+  source's numbers or negations are refused at load.
+- **Negation** (`src/processing/negation.rs`): English cues (`no`, `not`,
+  `denies`, `negative`, `without`, `absent`, `non-…`, `…n't`) and the Persian
+  `ن`/`نمی` verb forms, `عدم`, `نه` are protected and counted.
+- **Shared units** (`src/processing/units.rs`): one lexicon (canonical id,
+  Latin and Persian spoken forms) for numeric protection, the formatter and
+  the guard.
+
+### Step 3 — quick wins
+- **tinypar off in live mode.** Live injection never types paragraph
+  breaks, so `injection.mode = "live"` (the default) no longer loads or runs
+  the tinypar paragraph model: no model load, no committed-word copies, no
+  whole-session `Replaced` rewrite at Stop. New `asr.para_live = false`
+  opts back in. `--transcribe` (file mode) and `on_stop` mode still load it
+  when `asr.para` names a file. Measured on a 72 s dictation: CPU unchanged,
+  Stop finalization about 35 ms faster, 2.5 MB less memory, no `Replaced`
+  event (`docs/benchmark-step3-quick-wins.md`).
+- **Audio front-end.** New `src/audio/frontend.rs`: DC blocker + 2nd-order
+  Butterworth high-pass (default 80 Hz), streaming with state kept across
+  chunks, applied to captured audio after the capture queue and before ASR,
+  and to `--transcribe` input. `[audio] highpass = true`,
+  `highpass_hz = 80.0` (20–300). Unit tests: DC removed, 1 kHz within
+  0.5 dB, 30 Hz attenuated by more than 12 dB, chunking-invariant.
+  Synthetic Persian set: recognizer-only normalized WER unchanged (20.6 %);
+  final text 22.2 % → 22.9 % (3 words on one sample word, caused by a frozen
+  `asr_corrections` rule fitted to the old exact output; details in the
+  measurement doc).
+- **Microphone level meter.** RMS/peak dBFS per chunk; the overlay header
+  shows a level bar while listening and warns when input stays below
+  −45 dBFS for 4 s (too quiet) or the raw input clips. `UiSnapshot` gains
+  `input_level_db` / `input_warning`.
+- `--transcribe` stats line now also reports `front-end:` and `tinypar:`.
+- Removed the committed `scripts/__pycache__/*.pyc`; `.gitignore` covers
+  `*.pyc` / `*.pyo` / `__pycache__/` and a `models` symlink.
+
 ## [0.2.0-rc.1] — 2026-12-14
 
 First release candidate of the live-dictation and medical-style work

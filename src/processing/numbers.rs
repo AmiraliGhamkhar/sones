@@ -164,6 +164,8 @@ fn skip_spaces(chars: &[(usize, char)], mut i: usize) -> usize {
 // Units (reference alternation, longest first, case-insensitive).
 // ---------------------------------------------------------------------------
 
+use crate::processing::units;
+
 const PERSIAN_ZWNJ: char = '\u{200c}';
 
 /// Tries one literal unit token at char index `i`, returning end index.
@@ -200,12 +202,13 @@ fn unit_persian_compound(
     unit_literal(chars, j, part2, false)
 }
 
-/// Unit alternation (reference `UNITS`, longest-first priority list).
+/// Unit alternation (reference `UNITS`, longest-first priority list; the
+/// tables live in the shared [`super::units`] module).
 /// Returns the end index of the unit matched at `i`.
 fn match_unit(chars: &[(usize, char)], i: usize, time_units: bool) -> Option<usize> {
     if time_units {
         // Spec extension set: time units only.
-        for token in ["دقیقه", "ساعت", "هفته", "ماه"] {
+        for token in units::PROTECTION_TIME_FA {
             if let Some(end) = unit_literal(chars, i, token, false) {
                 return Some(end);
             }
@@ -213,60 +216,23 @@ fn match_unit(chars: &[(usize, char)], i: usize, time_units: bool) -> Option<usi
         return None;
     }
     // Latin units, exactly the reference alternation order (case-insensitive).
-    for token in [
-        "mg/kg/day",
-        "mg/kg",
-        "mcg/kg",
-        "mmHg",
-        "mmol/l",
-        "mEq/l",
-        "mcg",
-        "mg",
-        "ml",
-        "mm",
-        "km",
-        "kg",
-        "cm",
-        "cc",
-        "g",
-        "l",
-        "IU",
-    ] {
-        if let Some(end) = unit_literal(chars, i, token, true) {
-            return Some(end);
-        }
-    }
-    if let Some(end) = unit_literal(chars, i, "units", true) {
-        return Some(end);
-    }
-    if let Some(end) = unit_literal(chars, i, "unit", true) {
-        return Some(end);
-    }
-    if let Some(end) = unit_literal(chars, i, "bpm", true) {
-        return Some(end);
-    }
-    for token in ["C", "F"] {
+    for token in units::PROTECTION_LATIN {
         if let Some(end) = unit_literal(chars, i, token, true) {
             return Some(end);
         }
     }
     // Persian units, reference order; compounds accept ZWNJ or space.
-    for token in ["درصد", "درجه", "کیلوگرم"] {
+    for token in units::PROTECTION_PERSIAN {
         if let Some(end) = unit_literal(chars, i, token, false) {
             return Some(end);
         }
     }
-    for (part1, part2) in [
-        ("میلی", "گرم"),
-        ("میلی", "لیتر"),
-        ("میلی", "مول"),
-        ("سانتی", "متر"),
-    ] {
+    for (part1, part2) in units::PROTECTION_PERSIAN_COMPOUND {
         if let Some(end) = unit_persian_compound(chars, i, part1, part2) {
             return Some(end);
         }
     }
-    for token in ["گرم", "روز"] {
+    for token in units::PROTECTION_PERSIAN_TAIL {
         if let Some(end) = unit_literal(chars, i, token, false) {
             return Some(end);
         }

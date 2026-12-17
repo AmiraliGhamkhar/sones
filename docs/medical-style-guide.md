@@ -5,6 +5,7 @@
 - **Rule lint** (`tests/style_lint.rs`, configured by `data/style_lint.toml`, runs in CI with `cargo test`): every target in `data/corrections.toml` and `data/asr_corrections.toml` must follow §1–§5. A violation fails the build.
 - **Formatter stage** (`src/processing/formatter.rs`, after terminology): fixes the written form of units and fixed symbols in the dictated text itself (§3, §6). Form only: it never changes a digit.
 - **Typography** (`src/processing/cleanup.rs`, last text stage): Persian punctuation and Persian/Latin spacing.
+- **Fidelity guard** (`src/processing/fidelity.rs`, after typography): digits, dose units and negations must survive every stage (§9). The rule-audit lint (`tests/rule_audit_lint.rs`) keeps the rule table free of conflicts and of short abbreviations produced from everyday words.
 
 Sections marked *guidance* describe preferred writing that no stage rewrites automatically, because doing so would change a value or swap one unit for another.
 
@@ -133,6 +134,38 @@ BP: 120/80 mmHg, HR: 88 bpm, RR: 18/min, T: 37.2 °C, SpO2: 98%
 - No duplicate source after normalization, and no case-conflicting targets (`CR`/`Cr`).
 - No garbage source: a token welding Persian and Latin letters (`آنزیمهای Heartی`, `Cسی یو` — both removed in Phase 5), an empty source, or a source equal to its target.
 - The lint's own test proves each check fires on a known-bad example.
+
+## 8. Persian separators (ZWNJ) and ezafe (Step 1)
+
+ASR writes the gap inside a Persian phrase three ways: a space (`آی سی یو`), a zero-width non-joiner U+200C (`آی‌سی‌یو`) or nothing (`آرآی`). For **matching**, the terminology stage treats them alike:
+
+- Space and ZWNJ are always the same separator.
+- "Nothing" counts as a separator only after a non-joining letter (`ا آ د ذ ر ز ژ و`), where the glued spelling looks the same. After a joining letter, the glued form is a different written word (`انتی` is not `ان تی`) and matches only if the rule table lists it.
+- A ZWNJ inside a word still joins it. `میلی‌جیوه` is one word, so no rule fires on half of it.
+
+For **output**:
+
+- Text that no rule rewrites is left exactly as dictated, separators included.
+- A Persian rule target (ASR corrections) is written with its standard ZWNJ (`دسی‌لیتر`, `می‌شود`, plural `‌ها`).
+
+**Ezafe.** A match may carry an ezafe marker: kasra `ِ` or hamza `ٔ` after any word, `‌ی` / ` ی` after a final `ه` (`معده‌ی`), or a glued `ی` after a final `ا`/`و` (`زانوی`).
+
+- A Latin target drops the marker, since English has no ezafe: `زانوی چپ` → `knee چپ`.
+- A Persian target keeps it, written `ه‌ی` after a final `ه`.
+- A `ی` on a consonant-final word (`خونی`) is not ezafe and does not match.
+
+## 9. Fidelity guard (Step 1)
+
+The last stage of the pipeline (`src/processing/fidelity.rs`) checks that the output still carries exactly the dictated:
+
+- digit sequences, with their decimal and ratio separators;
+- dose units after them, compared by canonical unit (`src/processing/units.rs`), so `میلی‌گرم` and `mg` are the same unit;
+- digit identifiers (`SpO2`, `HbA1c`, `q8h`). A new one may appear only when a rule target writes it;
+- negation cues: Persian `نه`, `نمی‌…`, `ن`-verbs such as `ندارد` / `نیست` / `نشد`, `عدم`, `منفی`, `بدون`, `فاقد`, `هیچ`, `انکار`, `رد شد`; English `no`, `not`, `denies`, `negative`, `without`, `absent`, `non-…`, `…n't`.
+
+If any of these changed, the guard reverts the offending rule replacement or stage for that sentence. If the sentence still differs, the guard uses the normalized sentence. It logs the stage and the kind of change, never the text.
+
+Rules are held to the same standard when they load: a rule whose target would change its own source's numbers, units, identifiers or negations is refused. `D5W` counts as "5 %", so `دکستروز 5 درصد در آب` → `D5W` passes.
 
 ## Sources
 

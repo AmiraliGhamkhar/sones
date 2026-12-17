@@ -177,6 +177,8 @@ fn original_non_dextrose_corpus_is_byte_identical() {
         .cases
         .iter()
         .filter(|c| !normalize(&c.input).contains("دکستروز"))
+        // Step 1 cases carry must_contain / must_not_contain, not baselines.
+        .filter(|c| !c.id.starts_with("s1_"))
         .collect();
     let ids: HashSet<&String> = unaffected.iter().map(|c| &c.id).collect();
     let baseline_ids: HashSet<&String> = corpus.baseline.keys().collect();
