@@ -184,6 +184,54 @@ must_not_contain = ["دکستروز"]
 persian_digits_input = "دکستروز ۵% در سالین"
 expected = "D5S"
 
+# --- Step 1 (2026-12): matcher, separators, rule audit ---------------
+[[cases]]
+id = "s1_letter_prefix_does_not_hide_term"
+input = "برای اف بی اس نمونه گرفته شد"
+must_contain = ["FBS", "برای"]
+
+[[cases]]
+id = "s1_zwnj_and_space_spellings_match"
+input = "بیمار در آی\u200Cسی یو بستری شد"
+must_contain = ["ICU"]
+
+[[cases]]
+id = "s1_normal_saline_spoken"
+input = "نرمال\u200Cسالین 500 ml"
+must_contain = ["normal saline", "500 ml"]
+must_not_contain = ["NS"]
+
+[[cases]]
+id = "s1_ns_only_from_letters"
+input = "سرم ان اس"
+must_contain = ["NS"]
+
+[[cases]]
+id = "s1_creatine_is_not_creatinine"
+input = "کراتین سرم"
+must_not_contain = ["Cr"]
+
+[[cases]]
+id = "s1_garbage_hip_rule_removed"
+input = "مفصل حیف و Joint حیف"
+must_not_contain = ["hip"]
+
+[[cases]]
+id = "s1_garbage_vs_rule_removed"
+input = "V/S فوتیدار"
+must_not_contain = ["stable"]
+
+[[cases]]
+id = "s1_negation_next_to_term"
+input = "سکته قلبی ندارد"
+must_contain = ["MI", "ندارد"]
+preserves_negation = true
+
+[[cases]]
+id = "s1_digit_glued_to_term"
+input = "قند خون120 بود"
+must_contain = ["قند خون120"]
+
 # --- exact baseline outputs (non-دکستروز cases) -----------------------
 [baseline]
 "icu_admission" = "بیمار در ICU بستری شد"

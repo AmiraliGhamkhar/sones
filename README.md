@@ -141,8 +141,9 @@ whitespace/ZWNJ cleanup, configurable digit handling (`processing.digits` =
 numeric-expression protection (doses with routes, ranges, dates, times,
 blood pressure incl. Persian "روی" ratios, SpO2/percent, frequency codes and
 Persian time-unit durations), negation/fidelity protection, deterministic
-longest-match terminology rewriting over 854 categorized rules shipped as
-`data/corrections.toml`, and Persian-English BiDi handling with strict
+overlap-aware terminology rewriting (Aho-Corasick; space/ZWNJ-insensitive)
+over 841 categorized rules shipped as `data/corrections.toml`, a final
+fidelity guard (digits, dose units, negations), and Persian-English BiDi handling with strict
 logical/display/injected separation. Clinical safety is binding: no
 diagnosis from measurements, no altered doses/units/negations, `unsafe`
 rules never apply, `context_dependent` rules are opt-in, uncertain text is
@@ -215,9 +216,10 @@ workspace.
 | `src/asr` | TinyASR integration: model assets + validation, one `AsrModels` per process, streaming session per dictation, transcript assembly |
 | `src/dictation` | **Phase 4** session controller: explicit state machine, ASR worker thread, endpointing policies, bounded transcript, deterministic test fixtures |
 | `src/session` | legacy simple session (Phase 2; superseded by `src/dictation`) |
-| `src/processing` | **Phase 5** deterministic medical text pipeline: normalize → cleanup (fillers, repeats, ASR corrections) → terminology (longest-match, guarded) → typography + negation/numeric protection + BiDi views |
-| `data/corrections.toml` | 854 medical terminology rules (835 ported from the reference project, style-fixed per `docs/medical-style-guide.md`, plus a nursing set) |
+| `src/processing` | **Phase 5** deterministic medical text pipeline: normalize → cleanup (fillers, repeats, ASR corrections) → terminology (overlap-aware Aho-Corasick, guarded) → format → typography → fidelity guard + negation/numeric protection + BiDi views |
+| `data/corrections.toml` | 841 medical terminology rules (835 ported from the reference project, style-fixed per `docs/medical-style-guide.md`, plus a nursing set; audited in `docs/rule-audit-2026-12.md`) |
 | `data/style_lint.toml` | Rule-table style lint configuration (`tests/style_lint.rs`, runs in CI) |
+| `data/rule_audit_lint.toml` | Rule-audit lint configuration (`tests/rule_audit_lint.rs`, runs in CI): duplicates, conflicts, short targets from everyday words |
 | `src/windows` | Win32 entry glue (console control handler) |
 | `src/ui` | thread-safe floating UI contract and nonblocking snapshot/action mailbox; renderer remains to be integrated |
 | `src/license` | third-party license inventory (`sones --licenses`) |
@@ -289,13 +291,26 @@ separates logical / display / injected).
   (`q8h`, `BID`, …) and Persian time-unit durations (`8 ساعت`) are single
   protected spans; negation/fidelity phrases (`ندارد`, `نداشت`, `منفی است`,
   `رد می‌شود`, …) are hard boundaries. Rules can never rewrite inside them.
-* **Terminology** — 854 categorized rules (`data/corrections.toml`, ported
-  from the reference project and style-fixed in Phase 5) applied by longest-match with word
-  boundaries (ZWNJ compounds are one word) and deterministic conflict
-  resolution. `unsafe` rules **never** apply; `context_dependent` rules are
+* **Terminology** — 841 categorized rules (`data/corrections.toml`, ported
+  from the reference project, style-fixed in Phase 5, audited in Step 1)
+  applied by an Aho-Corasick matcher that finds every candidate, drops
+  invalid ones (word boundaries — ZWNJ compounds are one word — protected
+  and numeric spans) and then picks non-overlapping winners (longest, then
+  priority, then leftmost). Space, ZWNJ and (after non-joining letters) no
+  separator are the same separator for matching; ezafe forms (`ِ`, `‌ی`)
+  match too. Deterministic conflict resolution. `unsafe` rules **never** apply; `context_dependent` rules are
   opt-in (`processing.enable_context_dependent_terms`, default off).
   Digit-bearing rules require explicit `numeric_in_source` review and
   identical digit sequences on both sides.
+* **Fidelity guard** (`src/processing/fidelity.rs`, Step 1) — the last
+  stage compares the output with the normalized input: every digit
+  sequence, the dose unit after it (by canonical unit from
+  `src/processing/units.rs`), every digit identifier (`SpO2`, `q8h`) and
+  the number of negation cues (Persian `ندارد`, `نیست`, `نمی‌…`, `عدم`,
+  `منفی`, `بدون`, …; English `no`, `not`, `denies`, `negative`, `without`,
+  `absent`, `non-…`) must be identical. Otherwise the offending replacement
+  (or stage) is reverted for that sentence, falling back to the normalized
+  sentence, and the event is logged without transcript text.
 * **Formatter** (`src/processing/formatter.rs`) — after terminology, the
   written form of units and fixed symbols only: `5mg` → `5 mg`,
   `98 %` → `98%`, `ml` → `mL`, `mg/dl` → `mg/dL`, `mm Hg` → `mmHg`,

@@ -1,0 +1,19 @@
+# Vendored by scripts/vendor_deps.py — do not edit by hand.
+[package]
+name = "aho-corasick"
+version = "1.1.4"
+edition = "2021"
+rust-version = "1.60.0"
+license = "Unlicense OR MIT"
+description = "Fast multiple substring searching."
+
+[lib]
+name = "aho_corasick"
+
+[features]
+default = ["std", "perf-literal"]
+std = []
+perf-literal = []
+logging = []
+
+[dependencies]

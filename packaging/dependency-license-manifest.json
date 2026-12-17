@@ -2,8 +2,21 @@
   "schema_version": 1,
   "status": "inventory_only_not_approved_for_distribution",
   "source": "Cargo.lock plus exact name/version matches against vendored third_party/*/Cargo.toml and license-named files",
-  "package_count": 46,
+  "package_count": 47,
   "packages": [
+    {
+      "name": "aho-corasick",
+      "version": "1.1.4",
+      "vendor_path": "third_party/aho-corasick",
+      "license_expression": "Unlicense OR MIT",
+      "license_file": null,
+      "vendored": true,
+      "license_text_files": [
+        "third_party/aho-corasick/COPYING",
+        "third_party/aho-corasick/LICENSE-MIT"
+      ],
+      "review_status": "pending_legal_review"
+    },
     {
       "name": "alsa",
       "version": "0.11.0",

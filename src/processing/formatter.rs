@@ -22,47 +22,11 @@
 //! Fail-closed guard: if the digit sequence of the output differs from the
 //! input in any way, the input is returned unchanged.
 
-/// Units and symbols recognized anywhere (case-insensitive key → canonical).
-const ANYWHERE: &[(&str, &str)] = &[
-    ("mg/dl", "mg/dL"),
-    ("g/dl", "g/dL"),
-    ("mmol/l", "mmol/L"),
-    ("meq/l", "mEq/L"),
-    ("ng/ml", "ng/mL"),
-    ("pg/ml", "pg/mL"),
-    ("ml/min", "mL/min"),
-    ("ml/h", "mL/h"),
-    ("ml/hr", "mL/hr"),
-    ("ml/kg", "mL/kg"),
-    ("mmhg", "mmHg"),
-    ("cmh2o", "cmH2O"),
-    ("spo2", "SpO2"),
-    ("hba1c", "HbA1c"),
-];
-
-/// Units re-cased / spaced only right after a number (case-insensitive key
-/// → canonical). Single letters are matched case-sensitively below.
-const AFTER_NUMBER: &[(&str, &str)] = &[
-    ("mg", "mg"),
-    ("mcg", "mcg"),
-    ("kg", "kg"),
-    ("ml", "mL"),
-    ("dl", "dL"),
-    ("bpm", "bpm"),
-    ("cm", "cm"),
-    ("mm", "mm"),
-    ("meq", "mEq"),
-    ("units", "units"),
-    ("mg/kg", "mg/kg"),
-    ("mcg/kg/min", "mcg/kg/min"),
-    ("°c", "°C"),
-];
-
-/// Case-sensitive single-letter units spaced after a number.
-const SINGLE_LETTER: &[&str] = &["g", "L"];
-
-/// Never re-cased (magnesium, not milligrams).
-const NEVER: &[&str] = &["Mg"];
+// Unit tables come from the shared lexicon module (Step 1).
+use crate::processing::units::{
+    FORMAT_AFTER_NUMBER as AFTER_NUMBER, FORMAT_ANYWHERE as ANYWHERE, FORMAT_NEVER as NEVER,
+    FORMAT_SINGLE_LETTER as SINGLE_LETTER,
+};
 
 /// Trailing punctuation kept attached to a token.
 const TRAIL: &[char] = &['.', ',', '،', ';', '؛', ':', '!', '?', '؟', ')', ']', '»'];
