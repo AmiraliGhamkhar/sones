@@ -32,6 +32,18 @@ struct FakeInjection {
     /// Whether the "user" clicked or pressed a key (real input) since the
     /// last delivery: what makes a focus change an explicit choice.
     user_input: Arc<Mutex<bool>>,
+    /// The simulated text field: everything typed into it, in order
+    /// (Sones never sends Backspace).
+    field: Arc<Mutex<String>>,
+}
+
+/// Monotonic origin for the fake platform clock.
+fn fake_clock_ms() -> u64 {
+    static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    2 + START
+        .get_or_init(std::time::Instant::now)
+        .elapsed()
+        .as_millis() as u64
 }
 
 impl InjectionPlatform for FakeInjection {
@@ -66,6 +78,10 @@ impl InjectionPlatform for FakeInjection {
             .filter(|event| !event.key_up)
             .map(|event| event.unit)
             .collect();
+        self.field
+            .lock()
+            .unwrap()
+            .push_str(&String::from_utf16(&units).unwrap());
         let focus = self.current.lock().unwrap().focus;
         self.sent_to
             .lock()
@@ -110,7 +126,7 @@ impl InjectionPlatform for FakeInjection {
     }
 
     fn now_ms(&mut self) -> u64 {
-        2
+        fake_clock_ms()
     }
 
     fn user_input_since(&mut self, _since_ms: u64) -> bool {
@@ -218,6 +234,7 @@ struct Handles {
     sent_to: Arc<Mutex<Vec<(WindowId, String)>>>,
     after_send: Arc<Mutex<Option<CurrentFocus>>>,
     user_input: Arc<Mutex<bool>>,
+    field: Arc<Mutex<String>>,
 }
 
 fn build_core_full(
@@ -230,6 +247,7 @@ fn build_core_full(
     let sent_to = Arc::new(Mutex::new(Vec::new()));
     let after_send = Arc::new(Mutex::new(None));
     let user_input = Arc::new(Mutex::new(false));
+    let field = Arc::new(Mutex::new(String::new()));
     let sent = Arc::new(Mutex::new(Vec::new()));
     let fail_sends = Arc::new(Mutex::new(0));
     let shared_focus = Arc::new(Mutex::new(focus));
@@ -263,6 +281,7 @@ fn build_core_full(
             sent_to: Arc::clone(&sent_to),
             after_send: Arc::clone(&after_send),
             user_input: Arc::clone(&user_input),
+            field: Arc::clone(&field),
         },
         RecoveryStore::in_dir(&dir),
     )
@@ -277,6 +296,7 @@ fn build_core_full(
             sent_to,
             after_send,
             user_input,
+            field,
         },
     )
 }
@@ -1061,4 +1081,203 @@ fn input_level_is_metered_while_listening_and_dc_is_removed_before_asr() {
         assert_eq!(snap.input_warning, None);
         let _ = std::fs::remove_dir_all(dir);
     }
+}
+
+// ---------------------------------------------------------------------------
+// injection.mode = "streaming" (processed text typed while speaking,
+// append-only, bound to the sentence's window + control)
+// ---------------------------------------------------------------------------
+
+fn field(handles: &Handles) -> String {
+    handles.field.lock().unwrap().clone()
+}
+
+fn streaming_core(
+    focus: CurrentFocus,
+    script: sones::dictation::EngineFactory,
+) -> (ApplicationCore<MockHost, FakeInjection>, Handles) {
+    build_core_full(
+        focus,
+        MockFailures::default(),
+        "streaming",
+        script,
+        |config| {
+            config.processing.enabled = true;
+            config.injection.stream_stable_ms = 100;
+        },
+    )
+}
+
+#[test]
+fn streaming_types_processed_text_before_the_sentence_is_final_and_only_appends() {
+    let focus = make_current(10, 11, "Edit", true, true, 0);
+    let script = ScriptedEngine::builder()
+        .on_frames(
+            1600,
+            vec![AsrEvent::Partial {
+                open: vec![word("بیمار", 0.0, 0.3), word("آسپرین", 0.3, 0.6)],
+                tail: vec![word("مصرف", 0.6, 0.9)],
+            }],
+        )
+        .finish_with(vec![AsrEvent::Committed(vec![
+            word("بیمار", 0.0, 0.3),
+            word("آسپرین", 0.3, 0.6),
+            word("مصرف", 0.6, 0.9),
+            word("کرد.", 0.9, 1.1),
+        ])])
+        .build_factory(&["fa"]);
+    let (mut app, h) = streaming_core(focus, script);
+    app.start().unwrap();
+    // The bilingual term reaches the field while the sentence is open; the
+    // newest word waits (it may still be part of a term or a number).
+    pump_until(&mut app, |_| field(&h).contains("(aspirin)"));
+    assert_eq!(field(&h), "بیمار آسپرین (aspirin)");
+    app.stop().unwrap();
+    // The commit only appends the rest.
+    assert_eq!(field(&h), "بیمار آسپرین (aspirin) مصرف کرد.");
+    assert!(app.review_recovery().unwrap().is_empty());
+    let _ = std::fs::remove_dir_all(h.dir);
+}
+
+#[test]
+fn streaming_holds_back_numbers_until_they_are_final_and_never_erases() {
+    let focus = make_current(10, 11, "Edit", true, true, 0);
+    let script = ScriptedEngine::builder()
+        .on_frames(
+            1600,
+            vec![AsrEvent::Partial {
+                open: vec![word("دما", 0.0, 0.3), word("\u{06F3}\u{06F7}", 0.3, 0.6)],
+                tail: vec![],
+            }],
+        )
+        .finish_with(vec![AsrEvent::Committed(vec![
+            word("دما", 0.0, 0.3),
+            word("\u{06F3}\u{06F7}", 0.3, 0.6),
+        ])])
+        .build_factory(&["fa"]);
+    let (mut app, h) = streaming_core(focus, script);
+    app.start().unwrap();
+    pump_until(&mut app, |_| field(&h).contains("دما"));
+    // Persian digits are never typed raw: the number waits for the commit
+    // and is typed once, already ASCII.
+    assert!(!field(&h).contains('\u{06F3}'), "{:?}", field(&h));
+    app.stop().unwrap();
+    assert_eq!(field(&h), "دما 37.");
+    let _ = std::fs::remove_dir_all(h.dir);
+}
+
+#[test]
+fn streaming_window_switch_mid_sentence_stops_typing_and_parks_the_rest() {
+    let first = make_current(10, 11, "Edit", true, true, 0);
+    let script = ScriptedEngine::builder()
+        .on_frames(
+            1600,
+            vec![AsrEvent::Partial {
+                open: vec![word("one", 0.0, 0.3), word("two", 0.3, 0.6)],
+                tail: vec![word("three", 0.6, 0.9)],
+            }],
+        )
+        .finish_with(vec![AsrEvent::Committed(vec![
+            word("one", 0.0, 0.3),
+            word("two", 0.3, 0.6),
+            word("three", 0.6, 0.9),
+            word("four.", 0.9, 1.1),
+        ])])
+        .build_factory(&["en"]);
+    let (mut app, h) = streaming_core(first, script);
+    app.start().unwrap();
+    pump_until(&mut app, |_| field(&h).contains("two"));
+    // Mid-sentence the user clicks a text field in another window: even an
+    // explicit click never moves the open sentence there.
+    *h.focus.lock().unwrap() = make_current(20, 21, "Edit", true, true, 0);
+    *h.user_input.lock().unwrap() = true;
+    for _ in 0..40 {
+        app.pump_audio().unwrap();
+        app.pump_live().unwrap();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    app.stop().unwrap();
+    assert!(
+        sent_to(&h).iter().all(|(focus, _)| *focus == 11),
+        "typed into the window the user switched to: {:?}",
+        sent_to(&h)
+    );
+    // Nothing typed was erased, nothing more was typed into window 10, and
+    // the rest of the sentence waits in the recovery store.
+    assert_eq!(field(&h), "one two");
+    assert_eq!(
+        app.review_recovery().unwrap(),
+        vec!["three four.".to_string()]
+    );
+    let _ = std::fs::remove_dir_all(h.dir);
+}
+
+#[test]
+fn streaming_never_types_into_a_password_field() {
+    let mut password_uia = editable_uia();
+    password_uia.is_password = true;
+    let focus = browser_field("42.4000.9").with_uia("42.4000.9", Some(password_uia));
+    let script = ScriptedEngine::builder()
+        .on_frames(
+            1600,
+            vec![AsrEvent::Partial {
+                open: vec![word("one", 0.0, 0.3), word("two", 0.3, 0.6)],
+                tail: vec![word("three", 0.6, 0.9)],
+            }],
+        )
+        .finish_with(vec![AsrEvent::Committed(vec![
+            word("one", 0.0, 0.3),
+            word("two", 0.3, 0.6),
+            word("three.", 0.6, 0.9),
+        ])])
+        .build_factory(&["en"]);
+    let (mut app, h) = streaming_core(focus, script);
+    app.start().unwrap();
+    for _ in 0..80 {
+        app.pump_audio().unwrap();
+        app.pump_live().unwrap();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    app.stop().unwrap();
+    assert!(sent_to(&h).is_empty(), "{:?}", sent_to(&h));
+    assert_eq!(
+        app.review_recovery().unwrap(),
+        vec!["one two three.".to_string()]
+    );
+    let _ = std::fs::remove_dir_all(h.dir);
+}
+
+#[test]
+fn streaming_bilingual_term_next_to_a_dose_keeps_digits_and_units() {
+    let focus = make_current(10, 11, "Edit", true, true, 0);
+    let script = ScriptedEngine::builder()
+        .on_frames(
+            1600,
+            vec![AsrEvent::Partial {
+                open: vec![
+                    word("آسپرین", 0.0, 0.3),
+                    word("\u{06F8}\u{06F0}", 0.3, 0.6),
+                    word("میلی", 0.6, 0.8),
+                    word("گرم", 0.8, 1.0),
+                ],
+                tail: vec![word("روزانه", 1.0, 1.2)],
+            }],
+        )
+        .finish_with(vec![AsrEvent::Committed(vec![
+            word("آسپرین", 0.0, 0.3),
+            word("\u{06F8}\u{06F0}", 0.3, 0.6),
+            word("میلی", 0.6, 0.8),
+            word("گرم", 0.8, 1.0),
+            word("روزانه.", 1.0, 1.2),
+        ])])
+        .build_factory(&["fa"]);
+    let (mut app, h) = streaming_core(focus, script);
+    app.start().unwrap();
+    pump_until(&mut app, |_| field(&h).contains("(aspirin)"));
+    app.stop().unwrap();
+    let text = field(&h);
+    // The gloss never touches the dose: digits ASCII, unit as dictated.
+    assert_eq!(text, "آسپرین (aspirin) 80 میلی گرم روزانه.");
+    assert!(app.review_recovery().unwrap().is_empty());
+    let _ = std::fs::remove_dir_all(h.dir);
 }

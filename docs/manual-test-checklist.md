@@ -1,4 +1,4 @@
-# Manual test checklist (Windows) — v0.2.0-rc.1
+# Manual test checklist (Windows) — v0.2.0-rc.3
 
 For testing the release candidate on a real Windows PC. Automated Windows CI
 already covers live typing into a standard EDIT and a RichEdit control,
@@ -21,6 +21,15 @@ password managers, remote-desktop/Citrix viewers and windows running as
 administrator are always refused (`[injection] deny_apps`, see
 `config.example.toml`).
 
+**Streaming, caret bubble and bilingual terms (rc.3).** By default
+(`injection.mode = "streaming"`) words appear while you speak, already
+processed: a term appears with its English gloss («آسپرین (aspirin)») once
+the next word is known, and a number or dose appears only once the sentence
+is final (never as Persian digits that change later). Nothing typed is ever
+erased. If you switch windows mid-sentence, typing stops and the rest of
+that sentence goes to «متن‌های بازیابی». A small bubble next to the cursor
+shows the words still being recognized; it only displays text.
+
 Tick each box, and write down anything odd (what you said, what was typed,
 which app). **Never dictate real patient information while testing** — use
 the sentences in §0.
@@ -29,7 +38,7 @@ the sentences in §0.
 
 - [ ] Unzip `sones-windows-x64` (CI artifact or release zip) into a folder,
       e.g. `C:\sones`. `sones.exe` sits next to the `models` folder.
-- [ ] Run `sones.exe --version` in a terminal: it prints `0.2.0-rc.1`.
+- [ ] Run `sones.exe --version` in a terminal: it prints `0.2.0-rc.3`.
 - [ ] Run `sones.exe --devices`: your microphone is listed.
 - [ ] Start `sones.exe` (double-click). The small overlay appears at the
       top-left; Windows does not ask for network access.
@@ -60,6 +69,16 @@ ASCII (`120`, not `۱۲۰`).
 - [ ] The Notepad window kept focus the whole time (the caret did not jump,
       the overlay never became the active window).
 - [ ] Sentence 8: the filler «اِ» and the repeated «بیمار» are gone; «ندارد» is kept.
+- [ ] Streaming: words appear before you finish the sentence; no character
+      is ever deleted by sones (watch the end of the line while speaking).
+- [ ] Bilingual terms: sentence 3 reads `آسپرین (aspirin) 80 میلی‌گرم …` —
+      the dose is written once, digits ASCII.
+- [ ] Caret bubble: the not-yet-final words show in a small bubble next to
+      the text cursor; clicking through it reaches Notepad; the bubble
+      never types anything and never takes focus.
+- [ ] Switch to another window in the middle of a sentence (click it): the
+      rest of that sentence is **not** typed there; it is under
+      «متن‌های بازیابی»; the next sentence goes to the window you clicked.
 - [ ] Windows 11 only: the new Notepad (tabs) receives the text too (its
       editor is `RichEditD2DPT`); note your Windows version and build.
 

@@ -332,6 +332,11 @@ pub enum RefuseReason {
     /// press after the last delivery (e.g. a window that stole focus), so
     /// the text is not re-bound to it.
     UnconfirmedFocusChange,
+    /// `mode = "streaming"`: the final sentence no longer continues the
+    /// text already typed while speaking (the recognizer or the medical
+    /// pipeline rewrote it). Streaming is append-only and never erases, so
+    /// the final sentence is held for recovery instead.
+    StreamedTextDiverged,
     /// The target control is disabled (`WS_DISABLED`).
     ControlDisabled,
     /// `SendInput` delivered fewer events than planned.
@@ -401,6 +406,10 @@ impl core::fmt::Display for RefuseReason {
             Self::UnconfirmedFocusChange => {
                 write!(f, "focus moved without a user click; text not re-bound")
             }
+            Self::StreamedTextDiverged => write!(
+                f,
+                "final sentence differs from the text streamed while speaking"
+            ),
             Self::ControlDisabled => write!(f, "target control is disabled"),
             Self::SendInputFailed {
                 delivered_units,

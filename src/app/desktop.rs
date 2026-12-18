@@ -47,6 +47,7 @@ pub fn run(mut config: Config) -> Result<(), Error> {
             config.ui.position_y.unwrap_or(24),
         ),
         high_contrast: config.ui.high_contrast,
+        caret_preview: config.ui.caret_preview,
         ..UiSnapshot::default()
     };
 

@@ -39,9 +39,59 @@ device.
 Settings live in `%APPDATA%\Sones\config.toml` (see `config/default.toml`;
 `ui.hotkey`, microphone, overlay position, high contrast).
 
+### Live words next to the cursor (`ui.caret_preview`)
+
+With `caret_preview = true` (default) the live (not yet final) words also
+appear in a small bubble right next to the text cursor (caret) of the field
+you dictate into, found through `GetGUIThreadInfo` of the foreground
+window; applications that expose no Win32 caret get it next to the mouse
+pointer. The bubble never takes focus and lets clicks through.
+
+### Supported fields (`injection.allow_apps`, `deny_apps`, `extra_target_classes`)
+
+Standard `Edit`/RichEdit controls are accepted in any application that is
+not denied. Other fields (Chrome/Edge/Firefox, Word, the Windows 11
+Notepad, WinForms/WPF EMR forms) are accepted when UI Automation reports an
+enabled, editable element that is not a password field (`IsPassword`).
+`deny_apps` (default: terminals, password managers and credential prompts,
+remote-desktop/VM/Citrix viewers, Sones/Hark) always wins; elevated windows
+are refused. `extra_target_classes` (default empty) lists extra classes to
+treat like a classic edit control; use it only for a specific EMR control
+that needs it.
+
+### English term beside the Persian (`processing.term_style`)
+
+`term_style = "bilingual"` (default) keeps the dictated Persian words and
+adds the English term after them: `فشار خون (BP)`, `آسپرین (aspirin)`.
+`"replace"` writes only the English term (previous behavior). A term whose
+source or target carries a number, dose unit or negation (e.g. `دکستروز 5
+درصد در آب` → `D5W`) is always written once, in replace style, so the
+fidelity guard never sees a dose or negation twice. Because the
+Persian always stays in bilingual mode, `enable_context_dependent_terms =
+true` is a safe way to get glosses for everyday words such as فشار خون,
+قند خون or نبض.
+
 ### Live injection (`injection.mode`)
 
-- `mode = "live"` (default): as soon as the recognizer commits a finished
+- `mode = "streaming"` (default): text of the open sentence is typed into
+  the field **while you speak**, append-only (no Backspace, ever). A word
+  becomes ready once the recognizer has kept it unchanged for
+  `injection.stream_stable_ms` (default 600 ms; the newest word waits twice
+  as long, and a word continued by a joined sub-word waits for it). What is
+  typed is already processed by the medical pipeline (numbers, units, terms,
+  fidelity guard): only the part the pipeline writes the same way with and
+  without the words that follow, cut at a word boundary, so a term, number
+  or dose still being spoken waits (e.g. `آسپرین (aspirin)` appears as
+  soon as the next word is known; Persian digits are never typed raw). When
+  the sentence is committed only the missing rest is typed. The sentence is
+  bound to the window + field it started in and that target is re-checked
+  before every chunk: if you switch windows or fields mid-sentence, typing
+  stops and the rest of the sentence goes to the recovery list (the next
+  sentence follows your click). If the recognizer rewrites words already
+  typed, nothing is erased: the full final sentence goes to the recovery
+  list and the overlay says so. Streaming waits while earlier sentences are
+  pending, so text always arrives in order.
+- `mode = "live"`: as soon as the recognizer commits a finished
   sentence (or an utterance boundary arrives with no sentence open), only
   that new segment runs through the medical text pipeline and is typed into
   the target captured at Start, through the same guarded injector
@@ -134,7 +184,11 @@ Settings live in `%APPDATA%\Sones\config.toml` (see `config/default.toml`;
 
 ## Status
 
-**v0.2.0-rc.1 — release candidate (Phase 6, quality assurance).** Windows
+**v0.2.0-rc.3 — release candidate.** Combines the Step 1–4 safety and
+evaluation work with the rc.2 features (append-only streaming typing bound
+to the sentence's window, caret preview bubble, bilingual terms checked by
+the fidelity guard). Unsigned; accuracy on real clinical speech not yet
+measured; Citrix/RDP viewers denied by default. Windows
 CI runs end-to-end live-dictation tests into a standard EDIT, a RichEdit
 control, across two fields (follow-focus) and against password fields
 (`tests/e2e_windows.rs`); a 67-case style regression corpus pins the

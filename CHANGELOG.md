@@ -5,6 +5,49 @@ the format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.2.0-rc.3] — 2026-12-18
+
+First release candidate that contains both the Step 1–4 safety and
+evaluation work (main) and the rc.2 features (streaming typing, caret
+bubble, bilingual terms), which rc.2 shipped from a side branch. The rc.2
+features were reworked where they collided with the safety rules:
+
+### rc.2 features merged into main (with safety changes)
+- **Streaming typing is append-only again.** `injection.mode = "streaming"`
+  (default) types the open sentence while you speak, but never sends
+  Backspace: what is typed is the *processed* text (numbers, units, terms,
+  fidelity guard), and only the part the pipeline gives identically with
+  and without the words that follow (cut at a word boundary; the newest
+  word waits). At the sentence's commit only the missing rest is typed. If
+  the final sentence no longer continues what was typed, nothing is erased
+  and the full sentence goes to the recovery list with a message. The
+  Backspace path (`send_backspaces`, `Injector::erase`) was removed.
+- **Streaming obeys window binding (Step 2).** A streamed sentence is bound
+  to the window + control fixed when it started (follow_focus) or at Start
+  (locked); that target is revalidated before every chunk. On a mismatch
+  typing stops for that sentence and the rest goes to recovery; even an
+  explicit click mid-sentence never moves it. A sentence with no valid,
+  explicitly chosen target is not streamed (held as in live mode). Password
+  (UI Automation `IsPassword` too), denied-app and elevated targets are
+  never typed into.
+- **Bilingual terms pass the fidelity guard.** `processing.term_style =
+  "bilingual"` (default) writes «فشار خون (BP)», «آسپرین (aspirin)». A pair
+  whose source or target carries a number, dose unit or negation cue is
+  written in replace style instead (writing both would duplicate the dose or
+  negation and the guard would revert it). The guard's selective revert now
+  judges the bilingual text itself. ASR-misrecognition fixes always replace;
+  `data/asr_corrections.toml` is unchanged (freeze test passes).
+- **Caret bubble** (`ui.caret_preview = true`): display-only preview of the
+  words still being recognized; it never injects text and its window class
+  is one of Sones' own (never a target).
+- `injection.extra_target_classes` is kept but defaults to empty: browsers,
+  Word and Windows 11 Notepad are reached through UI Automation (which
+  reports password fields) instead of class names that skip that check.
+- tinypar stays off in live/streaming mode; the DC blocker + 80 Hz
+  high-pass stay on.
+- Version 0.2.0-rc.3. Still unsigned; accuracy on real clinical speech not
+  yet measured; Citrix/RDP viewers denied by default.
+
 ### Step 4 — real-speech evaluation tooling
 - `sones eval` subcommands: `record` (one prompt at a time, 16 kHz mono WAV
   via the app's capture chain, saved outside the repository, resumable,
@@ -113,6 +156,27 @@ the format follows [Keep a Changelog](https://keepachangelog.com/).
 - `--transcribe` stats line now also reports `front-end:` and `tinypar:`.
 - Removed the committed `scripts/__pycache__/*.pyc`; `.gitignore` covers
   `*.pyc` / `*.pyo` / `__pycache__/` and a `models` symlink.
+
+## [0.2.0-rc.2] — 2026-12-15
+
+Released from the `feat/caret-live-bilingual` branch (not main); merged
+into main with the changes listed under 0.2.0-rc.3.
+
+### Live words at the caret, streaming typing, bilingual terms
+- `injection.mode = "streaming"` (new default): words are typed into the
+  focused field while the user speaks, once a word has been stable for
+  `injection.stream_stable_ms` (default 600 ms). When the recogniser revises
+  recent words, only the changed tail is corrected with Backspace. This
+  replaces the Phase 1 append-only guarantee for streaming mode; `"live"`
+  (sentence by sentence, append-only) and `"on_stop"` remain available.
+- `ui.caret_preview = true`: a small bubble next to the text caret (mouse
+  cursor as fallback) shows the words still being recognised.
+- `processing.term_style = "bilingual"` (new default): scientific terms are
+  written as Persian with the English term beside it, e.g. «آسپرین (aspirin)»;
+  `"replace"` keeps the previous behaviour.
+- `injection.extra_target_classes`: Chrome, Firefox, Word and WordPad
+  editors are accepted as typing targets by default.
+- Not yet verified on real Windows hardware.
 
 ## [0.2.0-rc.1] — 2026-12-14
 
