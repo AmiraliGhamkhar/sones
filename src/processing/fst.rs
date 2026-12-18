@@ -283,6 +283,28 @@ impl DeterministicFST {
         require_word_boundaries: bool,
         numeric_ranges: &[(usize, usize)],
     ) -> String {
+        self.apply_styled(
+            text,
+            protected_ranges,
+            require_word_boundaries,
+            numeric_ranges,
+            false,
+        )
+    }
+
+    /// Like [`DeterministicFST::apply`]; with `gloss` a match whose source is
+    /// Persian (Arabic-script) and whose target is Latin keeps the dictated
+    /// source and adds the target after it in parentheses
+    /// (`«فشار خون (BP)»`) instead of replacing it. Every other match
+    /// (Persian→Persian, Latin→Latin spelling fixes) still replaces.
+    pub fn apply_styled(
+        &self,
+        text: &str,
+        protected_ranges: &[(usize, usize)],
+        require_word_boundaries: bool,
+        numeric_ranges: &[(usize, usize)],
+        gloss: bool,
+    ) -> String {
         if text.is_empty() || !self.ready || self.rules.is_empty() {
             return text.to_string();
         }
@@ -292,7 +314,7 @@ impl DeterministicFST {
             require_word_boundaries,
             numeric_ranges,
         );
-        self.render(text, &chosen)
+        self.render(text, &chosen, gloss)
     }
 
     /// Like [`Self::apply`], but keeps a chosen replacement only if
@@ -308,6 +330,28 @@ impl DeterministicFST {
         numeric_ranges: &[(usize, usize)],
         accept: &dyn Fn(&str) -> bool,
     ) -> (String, usize) {
+        self.apply_selective_styled(
+            text,
+            protected_ranges,
+            require_word_boundaries,
+            numeric_ranges,
+            false,
+            accept,
+        )
+    }
+
+    /// [`Self::apply_selective`] with the term style of
+    /// [`Self::apply_styled`] (`gloss`), so the guard judges exactly the
+    /// text the pipeline would write.
+    pub fn apply_selective_styled(
+        &self,
+        text: &str,
+        protected_ranges: &[(usize, usize)],
+        require_word_boundaries: bool,
+        numeric_ranges: &[(usize, usize)],
+        gloss: bool,
+        accept: &dyn Fn(&str) -> bool,
+    ) -> (String, usize) {
         if text.is_empty() || !self.ready || self.rules.is_empty() {
             return (text.to_string(), 0);
         }
@@ -321,12 +365,12 @@ impl DeterministicFST {
         let mut rejected = 0;
         for c in chosen {
             kept.push(c);
-            if !accept(&self.render(text, &kept)) {
+            if !accept(&self.render(text, &kept, gloss)) {
                 kept.pop();
                 rejected += 1;
             }
         }
-        (self.render(text, &kept), rejected)
+        (self.render(text, &kept, gloss), rejected)
     }
 
     /// Steps 1-3 of the module docs: the non-overlapping winners, by start.
@@ -404,12 +448,32 @@ impl DeterministicFST {
         chosen
     }
 
-    fn render(&self, text: &str, chosen: &[Candidate]) -> String {
-        let mut out = String::with_capacity(text.len());
+    /// Render the chosen matches left to right. With `gloss`, a Persian→Latin
+    /// match whose pair passes [`is_gloss_pair`] keeps the dictated source
+    /// (and its ezafe marker) and adds the target in parentheses
+    /// (`«فشار خون (BP)»`); a target already following in parentheses
+    /// (text processed twice) is not repeated.
+    fn render(&self, text: &str, chosen: &[Candidate], gloss: bool) -> String {
+        let mut out = String::with_capacity(text.len() + chosen.len() * 12);
         let mut cursor = 0;
         for c in chosen {
             out.push_str(&text[cursor..c.start]);
             let target = &self.rules[c.rule].target;
+            let source = &text[c.start..c.end];
+            if gloss && is_gloss_pair(source, target) {
+                out.push_str(&text[c.start..c.extent]);
+                let already = text[c.extent..]
+                    .trim_start_matches(' ')
+                    .strip_prefix('(')
+                    .is_some_and(|rest| rest.starts_with(target.as_str()));
+                if !already {
+                    out.push_str(" (");
+                    out.push_str(target);
+                    out.push(')');
+                }
+                cursor = c.extent;
+                continue;
+            }
             out.push_str(target);
             if c.ezafe > 0 && ends_with_persian_letter(target) {
                 let marker = &text[c.end..c.extent];
@@ -535,6 +599,47 @@ fn overlaps_any(merged: &[(usize, usize)], start: usize, end: usize) -> bool {
     merged.iter().any(|(s, e)| *s < end && *e > start)
 }
 
+/// True for a letter of the Arabic script (Persian included).
+fn is_arabic_letter(ch: char) -> bool {
+    ch.is_alphabetic()
+        && matches!(ch as u32, 0x0600..=0x06FF | 0x0750..=0x077F | 0x08A0..=0x08FF | 0xFB50..=0xFDFF | 0xFE70..=0xFEFF)
+}
+
+/// True when a match should be written as `source (target)`: the dictated
+/// source contains Persian letters, the target is a Latin term (has a
+/// Latin letter and no Arabic-script letter), and writing both keeps the
+/// fidelity signature unchanged: neither side carries a number, a dose
+/// unit, a digit-bearing identifier or a negation cue. Otherwise the
+/// number / negation would appear twice and the fidelity guard would
+/// revert the rule, so such a pair is written in replace style (target
+/// only), whose fidelity the terminology loader already verified.
+pub fn is_gloss_pair(source: &str, target: &str) -> bool {
+    use super::fidelity::signature;
+    if !(source.chars().any(is_arabic_letter)
+        && target.chars().any(|c| c.is_ascii_alphabetic())
+        && !target.chars().any(is_arabic_letter))
+    {
+        return false;
+    }
+    let neutral = |text: &str| {
+        let sig = signature(text);
+        sig.numbers.is_empty() && sig.identifiers.is_empty() && sig.negations == 0
+    };
+    if source
+        .chars()
+        .any(|c| c.is_ascii_digit() || ('\u{06F0}'..='\u{06F9}').contains(&c))
+    {
+        return false;
+    }
+    neutral(source)
+        && (neutral(target) || {
+            // A digit-bearing identifier target (`SpO2`) is fine once: the
+            // Persian source carries no number of its own.
+            let sig = signature(target);
+            sig.numbers.is_empty() && sig.negations == 0
+        })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -562,6 +667,43 @@ mod tests {
         assert_eq!(result.rules_loaded, 1);
         assert_eq!(result.conflicts.len(), 1);
         assert_eq!(f.apply("term!", &[], false, &[]), "aaa!");
+    }
+
+    #[test]
+    fn gloss_keeps_persian_source_and_adds_latin_target() {
+        let f = fst(&[("فشار خون", "BP"), ("آسپرین", "aspirin"), ("EKG", "ECG")]);
+        assert_eq!(
+            f.apply_styled("فشار خون بالا و آسپرین", &[], true, &[], true),
+            "فشار خون (BP) بالا و آسپرین (aspirin)"
+        );
+        // Latin -> Latin spelling fixes still replace.
+        assert_eq!(
+            f.apply_styled("EKG نرمال", &[], true, &[], true),
+            "ECG نرمال"
+        );
+        // Without gloss the old replacement behavior is unchanged.
+        assert_eq!(f.apply("آسپرین", &[], true, &[]), "aspirin");
+        // An existing gloss is not repeated.
+        assert_eq!(
+            f.apply_styled("آسپرین (aspirin)", &[], true, &[], true),
+            "آسپرین (aspirin)"
+        );
+    }
+
+    #[test]
+    fn gloss_falls_back_to_replace_when_it_would_duplicate_numbers_or_negations() {
+        // Writing both sides would count the dose / negation twice and the
+        // fidelity guard would revert the rule: these pairs replace.
+        assert!(!is_gloss_pair("دکستروز 5 درصد در آب", "D5W"));
+        assert!(!is_gloss_pair("منفی", "negative"));
+        assert!(!is_gloss_pair("پنج میلی گرم", "5 mg"));
+        assert!(is_gloss_pair("فشار خون", "BP"));
+        assert!(is_gloss_pair("اشباع اکسیژن", "SpO2"));
+        let f = fst(&[("دکستروز 5 درصد در آب", "D5W"), ("آسپرین", "aspirin")]);
+        assert_eq!(
+            f.apply_styled("آسپرین و دکستروز 5 درصد در آب", &[], true, &[], true),
+            "آسپرین (aspirin) و D5W"
+        );
     }
 
     #[test]

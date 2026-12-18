@@ -217,6 +217,9 @@ pub struct EngineLoad {
 pub struct TerminologyEngine {
     /// Opt-in switch for `context_dependent` rules (default: off).
     pub enable_context_dependent: bool,
+    /// Bilingual term style: Persian→Latin rules keep the dictated Persian
+    /// and add the Latin term in parentheses (default: off = replace).
+    pub gloss: bool,
     options: NormalizeOptions,
     fst: DeterministicFST,
     all_rules: Vec<TerminologyRule>,
@@ -228,6 +231,7 @@ impl TerminologyEngine {
     pub fn new(options: NormalizeOptions, enable_context_dependent: bool) -> Self {
         Self {
             enable_context_dependent,
+            gloss: false,
             options,
             fst: DeterministicFST::new(),
             all_rules: Vec::new(),
@@ -319,7 +323,8 @@ impl TerminologyEngine {
         // numeric-in-source exception.
         let mut protected = find_negation_spans(text);
         protected.extend_from_slice(protected_ranges);
-        self.fst.apply(text, &protected, true, &numeric)
+        self.fst
+            .apply_styled(text, &protected, true, &numeric, self.gloss)
     }
 
     /// [`Self::apply`] keeping only the replacements `accept` approves (see
@@ -335,7 +340,7 @@ impl TerminologyEngine {
             .collect();
         let protected = find_negation_spans(text);
         self.fst
-            .apply_selective(text, &protected, true, &numeric, accept)
+            .apply_selective_styled(text, &protected, true, &numeric, self.gloss, accept)
     }
 }
 

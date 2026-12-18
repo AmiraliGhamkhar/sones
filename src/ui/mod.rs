@@ -5,6 +5,9 @@
 //! it consumes immutable snapshots and posts bounded, nonblocking actions.
 //! [`NullUi`] serves tests and headless/dry runs.
 
+/// Live-words bubble next to the text cursor (Win32).
+#[cfg(windows)]
+pub mod caret;
 /// Floating-interface snapshots, direction helpers and nonblocking mailbox.
 pub mod floating;
 /// Global start/stop hotkey parsing.

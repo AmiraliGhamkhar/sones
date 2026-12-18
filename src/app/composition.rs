@@ -28,7 +28,8 @@ use crate::injection::{
 };
 
 use super::live::{LiveDelivery, compose_segment};
-use crate::processing::{NormalizeOptions, Pipeline};
+use super::stream::{AppendPlan, StreamState, plan_append};
+use crate::processing::{NormalizeOptions, Pipeline, TermStyle};
 use crate::ui::floating::{UiAction, UiMailbox, UiSnapshot, error_message_fa};
 
 /// Minimum spacing between focus probes while sentences are pending
@@ -95,6 +96,9 @@ pub struct ApplicationCore<H: CaptureHost, P: InjectionPlatform> {
     front_end: FrontEnd,
     /// Input level for the overlay meter and quiet/clipping warnings.
     level: LevelMonitor,
+    /// streaming: text of the open sentence typed while speaking, and the
+    /// window + control it is bound to.
+    stream: StreamState,
 }
 
 impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
@@ -115,7 +119,8 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
             },
             config.processing.enable_context_dependent_terms,
         )?
-        .with_remove_fillers(config.processing.remove_fillers);
+        .with_remove_fillers(config.processing.remove_fillers)
+        .with_term_style(TermStyle::from_config(&config.processing.term_style));
         let spec = DictationSpec {
             engine_factory,
             queue_capacity_frames: (config.audio.queue_capacity_ms as usize)
@@ -140,7 +145,7 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
                 strategy: config.injection.strategy(),
                 clipboard_fallback: config.injection.clipboard_fallback,
                 policy: config.injection.target_policy(),
-                ..InjectorConfig::default()
+                extra_target_classes: config.injection.extra_target_classes.clone(),
             },
         );
         let mut core = Self {
@@ -171,6 +176,7 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
             pending_probe: None,
             front_end: FrontEnd::new(front_end_config),
             level: LevelMonitor::default(),
+            stream: StreamState::new(),
         };
         core.refresh_microphone();
         Ok(core)
@@ -233,6 +239,7 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
             self.sentence = None;
             self.front_end.reset();
             self.level.reset();
+            self.stream = StreamState::new();
             match self.injector.capture_target() {
                 Ok(target) => {
                     tracing::info!(
@@ -369,6 +376,7 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
             self.live_active = false;
             self.sentence = None;
             self.bound = None;
+            self.stream = StreamState::new();
             StopOutcome {
                 finalized_text: self.live.text().to_string(),
                 delivery: self.live.report().cloned(),
@@ -455,7 +463,226 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
         if delivered == 0 && self.follows_focus() && !self.pending.is_empty() {
             self.retry_pending()?;
         }
+        if self.config.injection.streaming() {
+            self.stream_open_sentence();
+        }
         Ok(delivered)
+    }
+
+    /// streaming: type the safe, already processed text of the open
+    /// sentence (see [`super::stream`]). Only when no earlier text waits
+    /// (held sentences, committed words not yet delivered) and delivery has
+    /// not failed, so the field always receives text in order.
+    ///
+    /// Window safety: the sentence goes only to the window + control it is
+    /// bound to (follow_focus: the binding fixed when its first word
+    /// appeared; locked: the field focused at Start), never to a target
+    /// with no binding. The target is revalidated immediately before every
+    /// chunk (and again inside the injector); on a mismatch typing stops
+    /// for this sentence and the rest goes to recovery at its commit.
+    /// Append-only: nothing typed is ever erased.
+    fn stream_open_sentence(&mut self) {
+        if !self.pending.is_empty() || self.live.failure().is_some() {
+            return;
+        }
+        let transcript = self.controller.transcript();
+        if self
+            .live
+            .undelivered(&transcript.committed, transcript.truncated_words)
+            > 0
+        {
+            return;
+        }
+        let now = self.injector.now_ms();
+        self.stream.observe(&transcript.provisional, now);
+        let stable_ms = self.config.injection.stream_stable_ms;
+        let Some((stable_raw, whole_raw)) = self.stream.raw_to_evaluate(now, stable_ms) else {
+            return;
+        };
+        let target = if self.follows_focus() {
+            match self.sentence.as_ref() {
+                Some(BindingDecision::Keep(target) | BindingDecision::Rebind(target)) => {
+                    target.clone()
+                }
+                // No valid, explicitly chosen field: the sentence is held
+                // at its commit like in live mode; nothing is streamed.
+                Some(BindingDecision::Unbound(_)) | None => return,
+            }
+        } else {
+            match self.target.clone() {
+                Some(target) => target,
+                None => return,
+            }
+        };
+        if let Some(bound) = self.stream.target()
+            && !crate::injection::same_target(bound, &target)
+        {
+            // Never happens by construction (one binding per sentence);
+            // refuse rather than split a sentence over two fields.
+            self.stream.stop(RefuseReason::ElementChanged);
+            return;
+        }
+        let (stable, whole) = if self.config.processing.enabled {
+            (
+                self.pipeline.process(&stable_raw).text,
+                self.pipeline.process(&whole_raw).text,
+            )
+        } else {
+            (stable_raw, whole_raw)
+        };
+        let safe = super::stream::safe_prefix(&stable, &whole);
+        let key = (target.focus, target.element_id.clone());
+        let separator =
+            self.live.has_text() && (!self.follows_focus() || self.delivered_to.contains(&key));
+        let Some(chunk) = self.stream.next_chunk(safe, separator) else {
+            return;
+        };
+        // Re-check the bound window + control right before typing.
+        if let Err(reason) = self.injector.revalidate_now(&target) {
+            tracing::warn!(
+                reason = %reason,
+                bound = %target.fingerprint(),
+                typed = self.stream.typed().chars().count(),
+                "streaming: focus left the bound field; typing stopped, the rest goes to recovery"
+            );
+            if !self.stream.typed().is_empty() {
+                self.last_error_fa = Some(error_message_fa("target window changed").into());
+            }
+            self.stream.stop(reason);
+            return;
+        }
+        let recovery_before = self.injector.recovery().len();
+        let mut report = self.injector.commit(&target, &chunk);
+        // A chunk's undelivered rest is not parked on its own: the whole
+        // rest of the sentence is parked once, at its commit.
+        let parked: Vec<u64> = self.injector.recovery().entries()[recovery_before..]
+            .iter()
+            .map(|entry| entry.id)
+            .collect();
+        for id in parked {
+            self.injector.recovery_mut().take(id);
+        }
+        let failure = if report.fully_delivered() {
+            None
+        } else {
+            Some(
+                report
+                    .failure
+                    .clone()
+                    .unwrap_or(RefuseReason::TargetDestroyed),
+            )
+        };
+        self.stream
+            .mark_typed(&report.delivered_text, &target, failure.clone());
+        if report.delivered_units > 0 {
+            self.bind_mark_ms = self.injector.now_ms();
+            if !self.delivered_to.contains(&key) {
+                self.delivered_to.push(key);
+            }
+        }
+        if let Some(reason) = failure {
+            tracing::warn!(
+                reason = %reason,
+                "streaming chunk not fully delivered; typing stopped for this sentence"
+            );
+            if is_target_refusal(&reason) {
+                self.last_error_fa = Some(error_message_fa("target window changed").into());
+            } else {
+                self.live.fail(reason);
+                self.last_error_fa = Some(error_message_fa("injection failure").into());
+            }
+        } else if report.clipboard_restore_error.is_some() {
+            self.last_error_fa = Some(error_message_fa("injection failure").into());
+        }
+        report.recovered_text.clear();
+        report.failure = None;
+        self.live.merge(report);
+    }
+
+    /// streaming: the open sentence was committed as `segment` (processed,
+    /// composed). Complete it in its bound field, append-only: type only
+    /// the rest after what was already typed. Nothing is ever erased. The
+    /// rest goes to recovery instead when typing stopped (the bound target
+    /// changed or delivery failed), when the bound target is not focused
+    /// now, or when the final text no longer continues what was typed (then
+    /// the full final sentence is parked). Returns false when nothing was
+    /// streamed (the caller delivers the segment the usual way).
+    fn finish_streamed(&mut self, segment: &str) -> bool {
+        let Some(done) = self.stream.finish() else {
+            return false;
+        };
+        let target = done.target;
+        let rest = match plan_append(&done.typed, segment) {
+            AppendPlan::Append(rest) => rest,
+            AppendPlan::Diverged(full) => {
+                tracing::warn!(
+                    typed = done.typed.chars().count(),
+                    "streamed text is not a prefix of the final sentence; final sentence held in recovery"
+                );
+                let reason = done.stopped.unwrap_or(RefuseReason::StreamedTextDiverged);
+                self.park_text(&full, reason, &target);
+                self.last_error_fa = Some(error_message_fa("streamed text changed").into());
+                return true;
+            }
+        };
+        if rest.trim().is_empty() {
+            return true;
+        }
+        let blocked = done
+            .stopped
+            .or_else(|| self.live.failure().cloned())
+            .map(Err)
+            .unwrap_or_else(|| self.injector.revalidate_now(&target));
+        if let Err(reason) = blocked {
+            tracing::warn!(
+                reason = %reason,
+                bound = %target.fingerprint(),
+                "streamed sentence: bound field not available; the rest goes to recovery"
+            );
+            let message = if is_target_refusal(&reason) {
+                "target window changed"
+            } else {
+                "injection failure"
+            };
+            self.park_text(rest.trim_start(), reason, &target);
+            self.last_error_fa = Some(error_message_fa(message).into());
+            return true;
+        }
+        let report = self.injector.commit(&target, &rest);
+        if report.fully_delivered() {
+            self.bind_mark_ms = self.injector.now_ms();
+            if report.clipboard_restore_error.is_some() {
+                self.last_error_fa = Some(error_message_fa("injection failure").into());
+            }
+        } else {
+            let reason = report
+                .failure
+                .clone()
+                .unwrap_or(RefuseReason::TargetDestroyed);
+            if is_target_refusal(&reason) {
+                self.last_error_fa = Some(error_message_fa("target window changed").into());
+            } else {
+                self.live.fail(reason);
+                self.last_error_fa = Some(error_message_fa("injection failure").into());
+            }
+        }
+        self.live.merge(report);
+        true
+    }
+
+    /// Park `text` (never typed) in the recovery buffer for `target`.
+    fn park_text(&mut self, text: &str, reason: RefuseReason, target: &FocusTarget) {
+        if text.trim().is_empty() {
+            return;
+        }
+        let now = self.injector.now_ms();
+        self.injector.recovery_mut().push(
+            text,
+            reason,
+            &TargetDescriptor::from_target(target),
+            now,
+        );
+        self.live.note_parked(text);
     }
 
     /// True when live sentences follow the focused field this episode.
@@ -725,6 +952,21 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
         };
         self.live.record(&segment);
 
+        if self.config.injection.streaming() && self.finish_streamed(&segment) {
+            if self.follows_focus() {
+                // This sentence's binding is used up; the next sentence may
+                // already be under way: bind it now.
+                self.sentence = None;
+                if !flush {
+                    self.open_sentence_if_started();
+                }
+            }
+            if !flush {
+                self.persist_recovery()?;
+            }
+            return Ok(1);
+        }
+
         if self.follows_focus() {
             // The sentence goes where it was bound when it started; a
             // sentence with no binding yet is resolved now.
@@ -838,6 +1080,7 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
             } else {
                 String::new()
             },
+            caret_preview: self.config.ui.caret_preview,
         }
     }
 

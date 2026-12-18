@@ -12,7 +12,7 @@ use sones::processing::fidelity::{self, Violation, check_texts, signature};
 use sones::processing::negation::count_negation_cues;
 use sones::processing::normalize::normalize;
 use sones::processing::terminology::{TerminologyEngine, builtin_rule_tables};
-use sones::processing::{NormalizeOptions, Pipeline};
+use sones::processing::{NormalizeOptions, Pipeline, TermStyle};
 
 fn rule(from: &str, to: &str) -> toml::Table {
     let mut t = toml::Table::new();
@@ -319,15 +319,22 @@ fn random_sentence(rng: &mut Rng, vocab: &[String]) -> String {
 #[test]
 fn property_guard_never_lets_digits_units_or_negations_change() {
     let vocab = vocabulary();
+    let bilingual = |context: bool| {
+        Pipeline::new(NormalizeOptions::default(), context)
+            .unwrap()
+            .with_term_style(TermStyle::Bilingual)
+    };
     let pipelines = [
         Pipeline::new(NormalizeOptions::default(), false).unwrap(),
         Pipeline::new(NormalizeOptions::default(), true).unwrap(),
+        bilingual(false),
+        bilingual(true),
     ];
     let mut rng = Rng(0x5EED_0F5A_FE00);
     let mut reverted = 0usize;
     for case in 0..3000 {
         let input = random_sentence(&mut rng, &vocab);
-        let p = &pipelines[case % 2];
+        let p = &pipelines[case % pipelines.len()];
         let outcome = p.process(&input);
         let before = signature(&outcome.normalized);
         let after = signature(&outcome.text);
@@ -366,6 +373,9 @@ fn property_terminology_alone_never_changes_digits_or_negations() {
     let mut rng = Rng(0xC0FFEE);
     for case in 0..3000 {
         let input = normalize(&random_sentence(&mut rng, &vocab));
+        // Both term styles: bilingual must not duplicate a number or a
+        // negation either.
+        engine.gloss = case % 2 == 1;
         let out = engine.apply(&input, &[]);
         let digits = |t: &str| -> Vec<String> {
             signature(t).numbers.into_iter().map(|n| n.value).collect()
@@ -381,4 +391,32 @@ fn property_terminology_alone_never_changes_digits_or_negations() {
             "case {case}: {input:?} -> {out:?}"
         );
     }
+}
+
+// -- bilingual term style ------------------------------------------------------
+
+#[test]
+fn bilingual_terms_next_to_doses_keep_digits_units_and_negations() {
+    let p = Pipeline::new(NormalizeOptions::default(), false)
+        .unwrap()
+        .with_term_style(TermStyle::Bilingual);
+    let input = "بیمار آسپرین ۸۰ میلی گرم و دکستروز ۵ درصد در آب دریافت کرد و درد قفسه سینه ندارد";
+    let outcome = p.process(input);
+    let out = &outcome.text;
+    // The term is glossed, the dose right after it is untouched.
+    assert!(out.contains("آسپرین (aspirin) 80 میلی گرم"), "{out:?}");
+    // A term whose source carries a dose is written once (replace style):
+    // glossing it would write «5» twice.
+    assert!(out.contains("D5W"), "{out:?}");
+    assert!(!out.contains("دکستروز 5 درصد در آب (D5W)"), "{out:?}");
+    let before = signature(&outcome.normalized);
+    let after = signature(out);
+    assert_eq!(before.numbers, after.numbers, "{out:?}");
+    assert_eq!(before.negations, after.negations, "{out:?}");
+    assert!(fidelity::check(&before, &after, p.allowed_identifiers()).is_ok());
+    assert!(
+        outcome.guard_events.is_empty(),
+        "{:?}",
+        outcome.guard_events
+    );
 }

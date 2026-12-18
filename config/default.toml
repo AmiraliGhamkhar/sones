@@ -125,17 +125,40 @@ enable_context_dependent_terms = false
 # unit, frequency or negation, nor a word next to one; «نه نه» and Persian
 # reduplication («کم کم», «قطره قطره») are kept.
 remove_fillers = true
+# How a terminology rule writes its scientific term:
+#   "bilingual" - keep the dictated Persian words and add the English term
+#                 after them in parentheses: «فشار خون (BP)»,
+#                 «آسپرین (aspirin)». Nothing the clinician said is removed.
+#   "replace"   - write only the English term (previous behavior).
+# ASR-misrecognition fixes (data/asr_corrections.toml) always replace.
+# In bilingual mode enable_context_dependent_terms is safe to turn on for
+# more glosses (فشار خون, قند خون, نبض, …): the Persian word always stays.
+term_style = "bilingual"
 
 [injection]
 # When dictated text is typed into the target captured at Start:
+#   "streaming" - words are typed into the field WHILE you speak, already
+#               processed (terms, numbers, units): text of the open sentence
+#               is typed once the recognizer has kept it unchanged for
+#               stream_stable_ms and the medical pipeline gives the same
+#               text for it with or without the words that follow. Append-
+#               only: nothing already typed is ever backspaced. When the
+#               sentence is final, only the missing rest is typed. The
+#               sentence is bound to the window + field focused when its
+#               first word was typed; that target is re-checked before every
+#               chunk, and if it changed (or the final text no longer
+#               continues what was typed) typing stops and the rest of the
+#               sentence goes to the recovery list.
 #   "live"    - each finished sentence is typed as soon as the recognizer
 #               commits it (append-only: text already typed is never
 #               backspaced or rewritten; partial text stays in the overlay).
 #               Stop types only the last, still-open sentence.
 #   "on_stop" - everything is typed once, at Stop (previous behavior).
-mode = "live"
-# Where live sentences are typed (live mode only; on_stop always uses the
-# field that had focus at Start):
+mode = "streaming"
+# streaming: ms a word must stay unchanged before it is typed (100..10000).
+stream_stable_ms = 600
+# Where live sentences are typed (streaming and live modes; on_stop always
+# uses the field that had focus at Start):
 #   "follow_focus" - each finished sentence goes to the text field that has
 #                    focus when it is ready, so clicking another field
 #                    mid-dictation sends the next sentence there. Password
@@ -188,6 +211,12 @@ deny_apps = [
     # Sones itself (another instance) and the Hark desktop app
     "sones.exe", "hark.exe",
 ]
+# Extra window classes treated like classic EDIT/RichEdit controls (opt-in).
+# Browsers, Word and Windows 11 Notepad already work through their editable
+# UI Automation element, which also reports password fields; a class listed
+# here skips that editable check (password, deny-list and elevation checks
+# still apply). Leave empty unless a specific EMR control needs it.
+extra_target_classes = []
 
 [ui]
 # Show the floating overlay.
@@ -199,3 +228,7 @@ position_y = 24
 high_contrast = false
 # Global start/stop hotkey (needs Ctrl, Alt or Win). Examples: "Ctrl+Alt+Space", "Ctrl+Shift+F9".
 hotkey = "Ctrl+Alt+Space"
+# Show the live (not yet final) words in a small bubble right next to the
+# text cursor of the field you dictate into (mouse pointer when the
+# application has no caret).
+caret_preview = true

@@ -55,7 +55,7 @@ use sones::dictation::DictationState;
 use sones::dictation::fixtures::{ScriptedEngine, word};
 use sones::injection::platform::Win32Platform;
 use sones::injection::recovery_store::RecoveryStore;
-use sones::processing::{NormalizeOptions, Pipeline};
+use sones::processing::{NormalizeOptions, Pipeline, TermStyle};
 use sones::ui::floating::{UiAction, UiMailbox, UiSnapshot};
 
 // ---------------------------------------------------------------------------
@@ -493,9 +493,10 @@ fn live_sentence_reaches_standard_edit_processed_and_once() {
     )
     .unwrap()
     .with_remove_fillers(config.processing.remove_fillers)
+    .with_term_style(TermStyle::from_config(&config.processing.term_style))
     .process(spoken)
     .text;
-    assert!(expected.contains("HR 96"), "pipeline: {expected:?}");
+    assert!(expected.contains("(HR) 96"), "pipeline: {expected:?}");
     assert!(expected.contains("120/80 mmHg"), "pipeline: {expected:?}");
 
     let run = Running::spawn("e2e-edit", config, spoken, None);
