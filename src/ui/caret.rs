@@ -2,8 +2,10 @@
 //!
 //! A tiny top-most popup that shows the recognizer's current (not yet
 //! final) words right next to the caret of the field the user dictates
-//! into, so the eyes never leave the text. It never takes focus and never
-//! receives the mouse:
+//! into, so the eyes never leave the text. Since rc.4 (the overlay is a
+//! single round button) it also shows Persian error messages and, on
+//! request, the recovery texts. It is display only: it never takes focus
+//! and never receives the mouse:
 //!
 //! * `WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST` plus
 //!   `WS_EX_TRANSPARENT | WS_EX_LAYERED` (clicks fall through to the field);
@@ -42,8 +44,10 @@ const MA_NOACTIVATE: isize = 3;
 const HT_TRANSPARENT: isize = -1;
 /// Inner padding (pixels).
 const PAD: i32 = 8;
-/// Characters of the live hypothesis shown (newest words).
+/// Characters of the live hypothesis or a message shown (newest words).
 const MAX_CHARS: usize = 220;
+/// Characters of recovery text shown on request (newest entries).
+const MAX_INFO_CHARS: usize = 600;
 
 fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain(std::iter::once(0)).collect()
@@ -53,9 +57,21 @@ fn rgb(r: u8, g: u8, b: u8) -> COLORREF {
     COLORREF(u32::from(r) | (u32::from(g) << 8) | (u32::from(b) << 16))
 }
 
+/// How the bubble's text is styled.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BubbleKind {
+    /// Live (not yet final) words.
+    Live,
+    /// Information the user asked for (recovery texts).
+    Info,
+    /// A Persian error or warning (orange).
+    Alert,
+}
+
 struct BubbleState {
     text: String,
     high_contrast: bool,
+    kind: BubbleKind,
     font: HFONT,
 }
 
@@ -159,6 +175,7 @@ impl CaretBubble {
         let mut state = Box::new(BubbleState {
             text: String::new(),
             high_contrast: false,
+            kind: BubbleKind::Live,
             font,
         });
         let name = wide("sones_caret_bubble");
@@ -204,9 +221,20 @@ impl CaretBubble {
         self.hwnd
     }
 
-    /// Show `text` next to the caret, or hide the bubble when it is empty.
+    /// Show live words next to the caret, or hide the bubble when empty.
     pub fn update(&mut self, text: &str, high_contrast: bool) {
-        let text = layout::tail_chars(text.trim(), MAX_CHARS);
+        self.show(text, high_contrast, BubbleKind::Live);
+    }
+
+    /// Show `text` styled as `kind` next to the caret (display only), or
+    /// hide the bubble when it is empty.
+    pub fn show(&mut self, text: &str, high_contrast: bool, kind: BubbleKind) {
+        let limit = if kind == BubbleKind::Info {
+            MAX_INFO_CHARS
+        } else {
+            MAX_CHARS
+        };
+        let text = layout::tail_chars(text.trim(), limit);
         if text.is_empty() {
             self.hide();
             return;
@@ -215,10 +243,13 @@ impl CaretBubble {
             self.hide();
             return;
         };
-        let changed = self.state.text != text || self.state.high_contrast != high_contrast;
+        let changed = self.state.text != text
+            || self.state.high_contrast != high_contrast
+            || self.state.kind != kind;
         if changed {
             self.state.text = text.to_string();
             self.state.high_contrast = high_contrast;
+            self.state.kind = kind;
         }
         let (w, h) = self.measure(text);
         let rtl = text_direction(text) == TextDirection::RightToLeft;
@@ -289,7 +320,7 @@ impl CaretBubble {
             ReleaseDC(Some(self.hwnd), hdc);
         }
         let w = (r.right - r.left + 2 * PAD).clamp(40, BUBBLE_MAX_WIDTH);
-        let h = (r.bottom - r.top + 2 * PAD).clamp(24, 200);
+        let h = (r.bottom - r.top + 2 * PAD).clamp(24, 320);
         (w, h)
     }
 }
@@ -304,10 +335,12 @@ impl Drop for CaretBubble {
 }
 
 fn paint(hwnd: HWND, state: &BubbleState) {
-    let (bg, fg, border) = if state.high_contrast {
-        (rgb(0, 0, 0), rgb(255, 255, 0), rgb(255, 255, 0))
-    } else {
-        (rgb(32, 33, 36), rgb(235, 235, 235), rgb(95, 99, 104))
+    let (bg, fg, border) = match (state.high_contrast, state.kind) {
+        (true, BubbleKind::Alert) => (rgb(0, 0, 0), rgb(255, 255, 255), rgb(255, 140, 0)),
+        (true, _) => (rgb(0, 0, 0), rgb(255, 255, 0), rgb(255, 255, 0)),
+        (false, BubbleKind::Alert) => (rgb(32, 33, 36), rgb(255, 196, 140), rgb(245, 124, 0)),
+        (false, BubbleKind::Info) => (rgb(32, 33, 36), rgb(235, 235, 235), rgb(130, 177, 255)),
+        (false, BubbleKind::Live) => (rgb(32, 33, 36), rgb(235, 235, 235), rgb(95, 99, 104)),
     };
     let mut ps = PAINTSTRUCT::default();
     let hdc = unsafe { BeginPaint(hwnd, &mut ps) };

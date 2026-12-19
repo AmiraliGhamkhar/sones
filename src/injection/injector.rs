@@ -230,6 +230,20 @@ pub trait InjectionPlatform {
         let _ = since_ms;
         false
     }
+
+    /// Synthesize `count` Backspace key presses (goes to the current input
+    /// destination); returns how many were delivered. Used only by
+    /// streaming delivery to correct text Sones itself typed moments
+    /// earlier into the same, revalidated field ([`Injector::erase`]).
+    ///
+    /// The default refuses without sending anything, so a platform that
+    /// cannot synthesize keys never erases (streaming then appends).
+    fn send_backspaces(&mut self, count: usize) -> Result<usize, RefuseReason> {
+        Err(RefuseReason::SendInputFailed {
+            delivered_units: 0,
+            planned_units: count,
+        })
+    }
 }
 
 /// Orchestrates capture, validation, delivery and recovery.
@@ -329,6 +343,27 @@ impl<P: InjectionPlatform> Injector<P> {
         let now = self.platform.query_focus()?;
         revalidate(target, &now)?;
         classify_target_with(&now, &self.config.extra_target_classes, &self.config.policy)
+    }
+
+    /// Erase the last `count` characters Sones itself typed into `target`
+    /// (streaming correction). The target is revalidated (window, control,
+    /// password/deny/elevation policy) immediately before the key presses,
+    /// exactly like [`Injector::commit`]; nothing is erased when it fails.
+    /// Returns the number of Backspaces delivered; a short count is an
+    /// error carrying the delivered number.
+    pub fn erase(&mut self, target: &FocusTarget, count: usize) -> Result<usize, RefuseReason> {
+        if count == 0 {
+            return Ok(0);
+        }
+        self.revalidate_now(target)?;
+        let sent = self.platform.send_backspaces(count)?;
+        if sent < count {
+            return Err(RefuseReason::SendInputFailed {
+                delivered_units: sent,
+                planned_units: count,
+            });
+        }
+        Ok(sent)
     }
 
     /// Commit `text` to the captured `target` (requirements 6–16).

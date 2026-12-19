@@ -313,6 +313,17 @@ pub struct InjectionConfig {
     /// `mode = "streaming"`: how long (ms) a word of the open sentence must
     /// stay unchanged in the recognizer's hypothesis before it is typed.
     pub stream_stable_ms: u64,
+    /// `mode = "streaming"`: what happens when a sentence's final text no
+    /// longer continues what was typed while speaking: "replace" (erase,
+    /// with Backspace, only the diverged tail of the text Sones itself
+    /// typed in that sentence, then type the final rest; only when the
+    /// same field is still focused, there was no user input since, the
+    /// tail is short and contains no number or negation) | "append" (never
+    /// erase: type the final words after the common prefix).
+    pub stream_correction: String,
+    /// `stream_correction = "replace"`: most characters one correction may
+    /// erase (0 = never erase). Longer corrections append instead.
+    pub stream_max_backspace: usize,
     /// Extra window classes treated like classic EDIT/RichEdit controls
     /// (opt-in, default empty). Browsers, Word and Windows 11 Notepad are
     /// already accepted through their editable UI Automation element, which
@@ -348,6 +359,12 @@ impl InjectionConfig {
     /// user is still speaking (`mode = "streaming"`).
     pub fn streaming(&self) -> bool {
         self.mode == "streaming"
+    }
+
+    /// True when a diverged streamed sentence may be corrected with
+    /// Backspace (`stream_correction = "replace"` and a non-zero cap).
+    pub fn stream_replace(&self) -> bool {
+        self.stream_correction == "replace" && self.stream_max_backspace > 0
     }
 
     /// True when live sentences follow the focused text field
@@ -487,6 +504,8 @@ impl Default for InjectionConfig {
                 .map(|a| a.to_string())
                 .collect(),
             stream_stable_ms: 600,
+            stream_correction: "replace".into(),
+            stream_max_backspace: 60,
             extra_target_classes: Vec::new(),
         }
     }
@@ -695,6 +714,21 @@ impl Config {
                 "must be between 100 and 10000",
             ));
         }
+        match self.injection.stream_correction.as_str() {
+            "replace" | "append" => {}
+            other => {
+                return Err(invalid(
+                    "injection.stream_correction",
+                    &format!("must be replace|append, got \"{other}\""),
+                ));
+            }
+        }
+        if self.injection.stream_max_backspace > 500 {
+            return Err(invalid(
+                "injection.stream_max_backspace",
+                "must be between 0 and 500",
+            ));
+        }
         if self
             .injection
             .extra_target_classes
@@ -846,6 +880,28 @@ mod tests {
         assert_eq!(cfg.asr.para, PathBuf::from("models/tinypar.tpar"));
         assert_eq!(cfg.session.silence_fallback_ms, 1200);
         cfg.validate().expect("defaults are valid");
+    }
+
+    #[test]
+    fn stream_correction_is_validated() {
+        let cfg = Config::default();
+        assert_eq!(cfg.injection.stream_correction, "replace");
+        assert_eq!(cfg.injection.stream_max_backspace, 60);
+        assert!(cfg.injection.stream_replace());
+        let cfg = Config::from_toml_str("[injection]\nstream_correction = \"append\"\n").unwrap();
+        assert!(!cfg.injection.stream_replace());
+        let cfg = Config::from_toml_str("[injection]\nstream_max_backspace = 0\n").unwrap();
+        assert!(!cfg.injection.stream_replace());
+        let err = Config::from_toml_str("[injection]\nstream_correction = \"erase\"\n")
+            .unwrap()
+            .validate()
+            .unwrap_err();
+        assert!(err.to_string().contains("stream_correction"), "{err}");
+        let err = Config::from_toml_str("[injection]\nstream_max_backspace = 9999\n")
+            .unwrap()
+            .validate()
+            .unwrap_err();
+        assert!(err.to_string().contains("stream_max_backspace"), "{err}");
     }
 
     #[test]

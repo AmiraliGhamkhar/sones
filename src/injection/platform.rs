@@ -109,6 +109,12 @@ impl InjectionPlatform for Win32Platform {
         self.start.elapsed().as_millis() as u64
     }
 
+    fn send_backspaces(&mut self, count: usize) -> Result<usize, RefuseReason> {
+        let result = sendinput::send_backspaces(count);
+        self.last_own_input_tick = Some(tick_now());
+        result
+    }
+
     fn user_input_since(&mut self, since_ms: u64) -> bool {
         use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
         let now_ms = self.now_ms();

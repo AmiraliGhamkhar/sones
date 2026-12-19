@@ -28,7 +28,7 @@ use crate::injection::{
 };
 
 use super::live::{LiveDelivery, compose_segment};
-use super::stream::{AppendPlan, StreamState, plan_append};
+use super::stream::{AppendPlan, Correction, StreamState, StreamedSentence, plan_append};
 use crate::processing::{NormalizeOptions, Pipeline, TermStyle};
 use crate::ui::floating::{UiAction, UiMailbox, UiSnapshot, error_message_fa};
 
@@ -61,6 +61,9 @@ pub struct ApplicationCore<H: CaptureHost, P: InjectionPlatform> {
     pipeline: Pipeline,
     recovery_store: RecoveryStore,
     persisted_recovery_count: usize,
+    /// Recovery entries already on disk when this core started (earlier
+    /// sessions); the badge count adds this session's entries.
+    recovery_baseline: usize,
     target: Option<FocusTarget>,
     target_capture_error: Option<RefuseReason>,
     microphone_available: bool,
@@ -157,6 +160,7 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
             pipeline,
             recovery_store,
             persisted_recovery_count: 0,
+            recovery_baseline: 0,
             target: None,
             target_capture_error: None,
             microphone_available: false,
@@ -179,6 +183,11 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
             stream: StreamState::new(),
         };
         core.refresh_microphone();
+        core.recovery_baseline = core
+            .recovery_store
+            .review()
+            .map(|entries| entries.len())
+            .unwrap_or(0);
         Ok(core)
     }
 
@@ -480,7 +489,9 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
     /// with no binding. The target is revalidated immediately before every
     /// chunk (and again inside the injector); on a mismatch typing stops
     /// for this sentence and the rest goes to recovery at its commit.
-    /// Append-only: nothing typed is ever erased.
+    /// Numbers, doses, units and negations are held for the commit
+    /// ([`super::stream::hold_clinical`]). Real user input seen between
+    /// chunks is recorded so the commit never erases this sentence.
     fn stream_open_sentence(&mut self) {
         if !self.pending.is_empty() || self.live.failure().is_some() {
             return;
@@ -530,13 +541,22 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
         } else {
             (stable_raw, whole_raw)
         };
-        let safe = super::stream::safe_prefix(&stable, &whole);
+        let safe = super::stream::hold_clinical(super::stream::safe_prefix(&stable, &whole));
         let key = (target.focus, target.element_id.clone());
         let separator =
             self.live.has_text() && (!self.follows_focus() || self.delivered_to.contains(&key));
         let Some(chunk) = self.stream.next_chunk(safe, separator) else {
             return;
         };
+        // Input since our last chunk (GetLastInputInfo only keeps the
+        // newest input, so it must be sampled before we type again).
+        if let Some(last) = self.stream.last_typed_ms()
+            && !self.stream.user_input()
+            && self.injector.user_input_since(last)
+        {
+            tracing::info!("streaming: user input during the sentence; it will not be erased");
+            self.stream.note_user_input();
+        }
         // Re-check the bound window + control right before typing.
         if let Err(reason) = self.injector.revalidate_now(&target) {
             tracing::warn!(
@@ -572,8 +592,9 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
                     .unwrap_or(RefuseReason::TargetDestroyed),
             )
         };
+        let typed_at = self.injector.now_ms();
         self.stream
-            .mark_typed(&report.delivered_text, &target, failure.clone());
+            .mark_typed(&report.delivered_text, &target, failure.clone(), typed_at);
         if report.delivered_units > 0 {
             self.bind_mark_ms = self.injector.now_ms();
             if !self.delivered_to.contains(&key) {
@@ -600,55 +621,126 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
     }
 
     /// streaming: the open sentence was committed as `segment` (processed,
-    /// composed). Complete it in its bound field, append-only: type only
-    /// the rest after what was already typed. Nothing is ever erased. The
-    /// rest goes to recovery instead when typing stopped (the bound target
-    /// changed or delivery failed), when the bound target is not focused
-    /// now, or when the final text no longer continues what was typed (then
-    /// the full final sentence is parked). Returns false when nothing was
-    /// streamed (the caller delivers the segment the usual way).
+    /// composed). Complete it in its bound field:
+    ///
+    /// * the final text continues what was typed: type only the rest;
+    /// * it does not ([`super::stream::plan_correction`]): with
+    ///   `stream_correction = "replace"`, erase with Backspace only the
+    ///   diverged tail of the text Sones typed in this sentence and type
+    ///   the final rest, when every precondition holds (same window +
+    ///   control focused and valid, no user input since the sentence's
+    ///   first chunk, tail within `stream_max_backspace`, no number or
+    ///   negation in it, unambiguous Backspace count); otherwise nothing is
+    ///   erased and the final words after the common prefix are typed.
+    ///
+    /// Recovery is only for real safety refusals: typing stopped (the bound
+    /// target changed or delivery failed), the bound field is not focused
+    /// or no longer valid (password, denied, elevated), or injection
+    /// failed. Returns false when nothing was streamed (the caller
+    /// delivers the segment the usual way).
     fn finish_streamed(&mut self, segment: &str) -> bool {
         let Some(done) = self.stream.finish() else {
             return false;
         };
-        let target = done.target;
-        let rest = match plan_append(&done.typed, segment) {
-            AppendPlan::Append(rest) => rest,
-            AppendPlan::Diverged(full) => {
-                tracing::warn!(
-                    typed = done.typed.chars().count(),
-                    "streamed text is not a prefix of the final sentence; final sentence held in recovery"
-                );
-                let reason = done.stopped.unwrap_or(RefuseReason::StreamedTextDiverged);
-                self.park_text(&full, reason, &target);
-                self.last_error_fa = Some(error_message_fa("streamed text changed").into());
-                return true;
-            }
-        };
-        if rest.trim().is_empty() {
-            return true;
-        }
+        let target = done.target.clone();
+        let plan = plan_append(&done.typed, segment);
         let blocked = done
             .stopped
+            .clone()
             .or_else(|| self.live.failure().cloned())
             .map(Err)
             .unwrap_or_else(|| self.injector.revalidate_now(&target));
+        let correction = match plan {
+            AppendPlan::Append(rest) => {
+                if rest.trim().is_empty() {
+                    return true;
+                }
+                if let Err(reason) = blocked {
+                    self.refuse_rest(rest.trim_start(), reason, &target);
+                    return true;
+                }
+                self.type_rest(&target, &rest);
+                return true;
+            }
+            AppendPlan::Diverged(correction) => correction,
+        };
         if let Err(reason) = blocked {
-            tracing::warn!(
-                reason = %reason,
-                bound = %target.fingerprint(),
-                "streamed sentence: bound field not available; the rest goes to recovery"
-            );
-            let message = if is_target_refusal(&reason) {
-                "target window changed"
-            } else {
-                "injection failure"
-            };
-            self.park_text(rest.trim_start(), reason, &target);
-            self.last_error_fa = Some(error_message_fa(message).into());
+            // Typed words are wrong and the field cannot be fixed safely:
+            // the full final sentence is kept for recovery.
+            self.refuse_rest(&correction.full, reason, &target);
             return true;
         }
-        let report = self.injector.commit(&target, &rest);
+        match self.correction_erase_count(&done, &correction) {
+            Ok(count) => match self.injector.erase(&target, count) {
+                Ok(_) => {
+                    tracing::info!(
+                        erased = count,
+                        typed = correction.replace_rest.chars().count(),
+                        "streamed sentence corrected: own diverged tail erased"
+                    );
+                    self.type_rest(&target, &correction.replace_rest);
+                }
+                Err(RefuseReason::SendInputFailed {
+                    delivered_units: 0, ..
+                }) => {
+                    // Nothing was erased (e.g. a modifier key is held):
+                    // the field is unchanged, so append instead.
+                    tracing::info!("streamed sentence: Backspace not sent; appending instead");
+                    self.type_rest(&target, &correction.append_rest);
+                }
+                Err(reason) => {
+                    tracing::warn!(
+                        reason = %reason,
+                        "streamed sentence: correction failed; final sentence held in recovery"
+                    );
+                    self.refuse_rest(&correction.full, reason, &target);
+                }
+            },
+            Err(why) => {
+                tracing::info!(
+                    why,
+                    kept = correction.keep,
+                    "streamed text diverged; appending the final words without erasing"
+                );
+                self.type_rest(&target, &correction.append_rest);
+            }
+        }
+        true
+    }
+
+    /// Backspaces needed to erase the diverged tail of a streamed sentence,
+    /// or why it must not be erased (then the final words are appended).
+    fn correction_erase_count(
+        &mut self,
+        done: &StreamedSentence,
+        correction: &Correction,
+    ) -> Result<usize, &'static str> {
+        let injection = &self.config.injection;
+        if !injection.stream_replace() {
+            return Err("stream_correction = append");
+        }
+        let max = injection.stream_max_backspace;
+        let Some(count) = super::stream::backspace_count(&correction.erase_text) else {
+            return Err("tail has characters editors erase differently");
+        };
+        if count > max {
+            return Err("tail longer than stream_max_backspace");
+        }
+        if super::stream::is_clinical(&correction.erase_text) {
+            return Err("tail holds a number or negation");
+        }
+        if done.user_input || self.injector.user_input_since(done.last_typed_ms) {
+            return Err("user input since the sentence was typed");
+        }
+        Ok(count)
+    }
+
+    /// Type the rest of a streamed sentence into its bound field.
+    fn type_rest(&mut self, target: &FocusTarget, rest: &str) {
+        if rest.trim().is_empty() {
+            return;
+        }
+        let report = self.injector.commit(target, rest);
         if report.fully_delivered() {
             self.bind_mark_ms = self.injector.now_ms();
             if report.clipboard_restore_error.is_some() {
@@ -667,7 +759,23 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
             }
         }
         self.live.merge(report);
-        true
+    }
+
+    /// A streamed sentence cannot be completed in its field (safety
+    /// refusal): park `text` for recovery and tell the user.
+    fn refuse_rest(&mut self, text: &str, reason: RefuseReason, target: &FocusTarget) {
+        tracing::warn!(
+            reason = %reason,
+            bound = %target.fingerprint(),
+            "streamed sentence: bound field not available; the rest goes to recovery"
+        );
+        let message = if is_target_refusal(&reason) {
+            "target window changed"
+        } else {
+            "injection failure"
+        };
+        self.park_text(text, reason, target);
+        self.last_error_fa = Some(error_message_fa(message).into());
     }
 
     /// Park `text` (never typed) in the recovery buffer for `target`.
@@ -1080,6 +1188,7 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
             } else {
                 String::new()
             },
+            recovery_count: self.recovery_baseline + self.injector.recovery().len(),
             caret_preview: self.config.ui.caret_preview,
         }
     }
@@ -1131,6 +1240,7 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
     pub fn clear_recovery(&mut self) -> std::io::Result<()> {
         self.injector.recovery_mut().take_all();
         self.persisted_recovery_count = 0;
+        self.recovery_baseline = 0;
         self.recovery_preview.clear();
         self.recovery_store.clear()
     }

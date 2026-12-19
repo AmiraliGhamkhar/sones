@@ -5,6 +5,68 @@ the format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.2.0-rc.4] — 2026-12-19
+
+### Streaming: bounded own-text correction instead of recovery
+- When a sentence's final text no longer continues what was typed while
+  speaking, Sones no longer parks the whole sentence in recovery (rc.3 typed
+  nothing more). New `injection.stream_correction = "replace" | "append"`
+  (default `"replace"`) and `injection.stream_max_backspace` (default 60,
+  0..500; 0 = never erase).
+- `"replace"`: the common prefix (characters, cut back to the start of a
+  word) stays; only the diverged tail **of the text Sones typed in this
+  sentence** is erased with Backspace (`send_backspaces`,
+  `Injector::erase`, revalidated right before), then the final rest is
+  typed. Only when the same window + control is still focused and valid
+  (not password/denied/elevated), no keyboard/mouse input was seen since
+  the sentence's first chunk (sampled before every chunk and at the
+  commit), the tail is within the cap, holds no digit or negation, and has
+  an unambiguous Backspace count (BMP text; Persian letters and ZWNJ are one
+  press; emoji, combining marks, ZWJ and controls are refused). A held
+  Shift/Ctrl/Alt/Win key also prevents erasing.
+- Otherwise (and always with `"append"`) nothing is erased: the final
+  words after the common prefix are typed after the existing text. No
+  error message in either case (logged only); the «streamed text changed»
+  message is gone. Recovery remains only for real safety refusals: window
+  or field changed, password field, denied app, elevated window, injection
+  failure.
+- Numbers, doses, units and negations are never typed while a sentence is
+  open: streaming stops before the first word with a digit or a negation
+  cue (`hold_clinical`), so Backspace can never touch them. The fidelity
+  guard is unchanged; `data/asr_corrections.toml` is unchanged.
+
+### Single round floating button
+- The 380×172 panel is replaced by a ~56 px round button (scaled with the
+  display DPI; window region is a circle), top-most, `WS_EX_NOACTIVATE` +
+  `MA_NOACTIVATE`, so clicking it never moves the caret out of the target
+  field. Left click = start/stop; drag = move (saved as
+  `ui.position_x/y`, kept on the monitor's work area); right click (or the
+  menu key / Shift+F10) = Persian menu: microphone, recovery texts (show,
+  copy all, clear all in two steps), high contrast, open the settings file
+  (when it exists), quit. Space/Enter toggle when the button has keyboard
+  focus; the hotkey is unchanged.
+- States: gray microphone (ready), red with an input-level ring
+  (listening; amber ring for too-quiet/clipping), blue dots (starting /
+  finalizing), orange with a count badge (error, microphone problem, or
+  texts in recovery / waiting for a field).
+- Live words, Persian error messages (8 s), the waiting-sentence notice and
+  recovery texts on request are shown in the caret bubble (display only).
+- Accessible window name «Sones – دکمهٔ دیکته: <state>» updated with the
+  state. `UiSnapshot` gains `recovery_count` (no text); `UiAction` is
+  unchanged.
+
+### CI
+- `tests/asr_offline.rs` `memory_and_runtime_measurements`: the debug-build
+  decode bound is 40× real time (Windows runners measured 25.8–27× in debug
+  with no ASR change, which kept main red); optimized builds keep 25×.
+
+### Known limits
+- Unsigned installer (SmartScreen warning). Accuracy on real clinical
+  speech is still not measured. Citrix/RDP viewers denied by default.
+- Input detection uses `GetLastInputInfo`: any mouse movement counts as
+  input (then Sones appends instead of erasing), and input within 250 ms
+  after Sones' own keystrokes cannot be told apart from them.
+
 ## [0.2.0-rc.3] — 2026-12-18
 
 First release candidate that contains both the Step 1–4 safety and
