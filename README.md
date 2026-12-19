@@ -6,7 +6,7 @@ text pipeline → guarded Windows text injection. The app is not a medical
 device.
 
 > **Status (December 2026):** `sones.exe` with no arguments is the real
-> Windows app: a small always-on-top overlay that never takes focus, a
+> Windows app: a small always-on-top round button that never takes focus, a
 > global start/stop hotkey (`Ctrl+Alt+Space` by default), live microphone
 > capture, on-device TinyASR, the medical text pipeline and guarded
 > injection into the window that had focus at Start. Undelivered text is
@@ -22,19 +22,42 @@ device.
 
 1. Download the `sones-windows-x64` build (CI artifact or release zip) and
    unzip it anywhere; keep `sones.exe` next to the `models` folder.
-2. Run `sones.exe`. The overlay appears at the top-left; drag its header to
-   move it (the position is remembered).
+2. Run `sones.exe`. A round microphone button appears at the top-left;
+   drag it to move it (the position is remembered and kept on screen).
 3. Click into the document where the text should go, press
-   `Ctrl+Alt+Space` (or the overlay's «شروع»), speak, then press it again.
+   `Ctrl+Alt+Space` (or click the round button — it never takes the
+   cursor away from your field), speak, then press it again. Right-click
+   the button for its menu (microphone, recovery texts, high contrast,
+   settings file, quit).
    Each finished sentence is typed into the text field that has focus
    while you are still speaking — click another field mid-dictation and
    the next sentence goes there; Stop types only the last, still-open
    sentence.
-4. Password fields, Sones' own overlay and non-text controls never receive
-   text: a sentence that has no valid field waits in the overlay («… جمله
-   منتظر یک فیلد متنی است») and is typed as soon as you click a text field.
-   Whatever still waits at Stop, or could not be typed, is kept under
-   «متن‌های بازیابی», where it can be copied or cleared.
+4. Password fields, Sones' own windows and non-text controls never receive
+   text: a sentence that has no valid field waits («… جمله منتظر یک فیلد
+   متنی است» in the bubble next to the cursor) and is typed as soon as you
+   click a text field. Whatever still waits at Stop, or could not be typed,
+   is kept under «متن‌های بازیابی» (right-click menu; the button shows the
+   count), where it can be shown, copied or cleared.
+
+### The round button (rc.4)
+
+The overlay is a single ~56 px round button (scaled with the display),
+always on top and never activated, so the caret stays in your field:
+
+- **Left click**: start / stop (same as the hotkey). **Drag**: move it.
+- **Right click** (or the menu key / Shift+F10 when it has keyboard focus):
+  Persian menu — microphone, «متن‌های بازیابی» (show in the bubble, copy
+  all, clear all in two steps), high contrast, open the settings file,
+  quit. Space/Enter toggle when the button has keyboard focus.
+- **Colors**: gray microphone = ready; red with a ring that follows the
+  input level = listening (the ring turns amber when the input is too
+  quiet or clipping); blue dots = starting/finishing; orange = an error, a
+  microphone problem or texts waiting in recovery, with a count badge.
+- Live words, Persian error messages and the recovery texts you ask to
+  see appear in the small bubble next to the text cursor (display only).
+- The window's accessible name says the role and current state for screen
+  readers.
 
 Settings live in `%APPDATA%\Sones\config.toml` (see `config/default.toml`;
 `ui.hotkey`, microphone, overlay position, high contrast).
@@ -74,23 +97,38 @@ true` is a safe way to get glosses for everyday words such as فشار خون,
 ### Live injection (`injection.mode`)
 
 - `mode = "streaming"` (default): text of the open sentence is typed into
-  the field **while you speak**, append-only (no Backspace, ever). A word
+  the field **while you speak**. A word
   becomes ready once the recognizer has kept it unchanged for
   `injection.stream_stable_ms` (default 600 ms; the newest word waits twice
   as long, and a word continued by a joined sub-word waits for it). What is
   typed is already processed by the medical pipeline (numbers, units, terms,
   fidelity guard): only the part the pipeline writes the same way with and
-  without the words that follow, cut at a word boundary, so a term, number
-  or dose still being spoken waits (e.g. `آسپرین (aspirin)` appears as
-  soon as the next word is known; Persian digits are never typed raw). When
-  the sentence is committed only the missing rest is typed. The sentence is
-  bound to the window + field it started in and that target is re-checked
-  before every chunk: if you switch windows or fields mid-sentence, typing
-  stops and the rest of the sentence goes to the recovery list (the next
-  sentence follows your click). If the recognizer rewrites words already
-  typed, nothing is erased: the full final sentence goes to the recovery
-  list and the overlay says so. Streaming waits while earlier sentences are
-  pending, so text always arrives in order.
+  without the words that follow, cut at a word boundary, so a term still
+  being spoken waits (e.g. `آسپرین (aspirin)` appears as soon as the next
+  word is known). **Numbers, doses, units and negations are never typed
+  while the sentence is open**: streaming pauses before the first word with
+  a digit or a negation cue and that part is typed when the sentence is
+  final. When the sentence is committed only the missing rest is typed. The
+  sentence is bound to the window + field it started in and that target is
+  re-checked before every chunk: if you switch windows or fields
+  mid-sentence, typing stops and the rest of the sentence goes to the
+  recovery list (the next sentence follows your click). Streaming waits
+  while earlier sentences are pending, so text always arrives in order.
+- When the recognizer **rewrites words already typed**
+  (`injection.stream_correction`): with `"replace"` (default) Sones erases
+  with Backspace only the changed tail of the text *it typed itself* in
+  that sentence (back to the start of the first changed word) and types the
+  final text — only when the same window + field still has focus and is
+  still a valid target (not password/denied/elevated), there was no
+  keyboard or mouse input since the sentence started, the tail has at most
+  `stream_max_backspace` (default 60) characters, contains no digit or
+  negation, and no character editors erase differently (emoji, Arabic
+  harakat; Persian letters and ZWNJ are fine). If any of these fails,
+  nothing is erased: the final words after the common part are typed after
+  what is already there (`"append"` always does this). No error message
+  either way (logged only). Recovery is used only for real safety refusals
+  (window/field changed, password field, denied or elevated app, failed
+  injection).
 - `mode = "live"`: as soon as the recognizer commits a finished
   sentence (or an utterance boundary arrives with no sentence open), only
   that new segment runs through the medical text pipeline and is typed into
@@ -169,8 +207,8 @@ true` is a safe way to get glosses for everyday words such as فشار خون,
   (streaming, filter state kept across chunks; also applied by
   `--transcribe`). It removes a microphone's DC offset, rumble, desk thumps
   and mains hum; the speech band is untouched (1 kHz within 0.5 dB).
-- While listening, the overlay header shows a small microphone level bar
-  (RMS dBFS, −60…0). It warns «صدای میکروفون خیلی ضعیف است» when even
+- While listening, the round button shows a ring that follows the
+  microphone level (RMS dBFS, −60…0). It warns «صدای میکروفون خیلی ضعیف است» when even
   speech stays below −45 dBFS for 4 s, and «صدای میکروفون بیش از حد بلند
   است» for 2 s after the raw input reaches full scale (clipping).
 - `[session] silence_fallback_ms = 1200` (was 1600): the session's
@@ -184,10 +222,11 @@ true` is a safe way to get glosses for everyday words such as فشار خون,
 
 ## Status
 
-**v0.2.0-rc.3 — release candidate.** Combines the Step 1–4 safety and
-evaluation work with the rc.2 features (append-only streaming typing bound
-to the sentence's window, caret preview bubble, bilingual terms checked by
-the fidelity guard). Unsigned; accuracy on real clinical speech not yet
+**v0.2.0-rc.4 — release candidate.** Combines the Step 1–4 safety and
+evaluation work with streaming typing bound to the sentence's window (now
+with a bounded own-text correction instead of parking diverged sentences),
+the single round floating button, the caret bubble for live words and
+messages, and bilingual terms checked by the fidelity guard. Unsigned; accuracy on real clinical speech not yet
 measured; Citrix/RDP viewers denied by default. Windows
 CI runs end-to-end live-dictation tests into a standard EDIT, a RichEdit
 control, across two fields (follow-focus) and against password fields

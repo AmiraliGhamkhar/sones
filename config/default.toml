@@ -141,14 +141,18 @@ term_style = "bilingual"
 #               processed (terms, numbers, units): text of the open sentence
 #               is typed once the recognizer has kept it unchanged for
 #               stream_stable_ms and the medical pipeline gives the same
-#               text for it with or without the words that follow. Append-
-#               only: nothing already typed is ever backspaced. When the
-#               sentence is final, only the missing rest is typed. The
-#               sentence is bound to the window + field focused when its
+#               text for it with or without the words that follow. Numbers,
+#               doses, units and negations («ندارد», «بدون», "no", ...) are
+#               never typed while the sentence is open: streaming pauses
+#               before them and they are typed once, when the sentence is
+#               final, so a correction can never erase them. When the
+#               sentence is final, the missing rest is typed; if the final
+#               text differs from what was typed, see stream_correction.
+#               The sentence is bound to the window + field focused when its
 #               first word was typed; that target is re-checked before every
-#               chunk, and if it changed (or the final text no longer
-#               continues what was typed) typing stops and the rest of the
-#               sentence goes to the recovery list.
+#               chunk, and if it changed (window/field switch, password
+#               field, denied or elevated app, failed injection) typing
+#               stops and the rest of the sentence goes to the recovery list.
 #   "live"    - each finished sentence is typed as soon as the recognizer
 #               commits it (append-only: text already typed is never
 #               backspaced or rewritten; partial text stays in the overlay).
@@ -157,6 +161,23 @@ term_style = "bilingual"
 mode = "streaming"
 # streaming: ms a word must stay unchanged before it is typed (100..10000).
 stream_stable_ms = 600
+# streaming: when the recognizer changes words it already typed:
+#   "replace" - erase with Backspace ONLY the changed tail of the text Sones
+#               itself typed in this sentence, then type the final text.
+#               Done only when the same window + field still has focus,
+#               you did not type or click (any keyboard/mouse input counts)
+#               since that sentence started, the tail has at most
+#               stream_max_backspace characters, contains no number or
+#               negation and no character editors delete differently
+#               (emoji, Arabic harakat). Otherwise Sones falls back to
+#               "append" for that sentence. Never erases anything else.
+#   "append"  - never erase: the final words after the common part are
+#               typed after what is already in the field (the field may
+#               then hold both versions of the changed words).
+stream_correction = "replace"
+# streaming + "replace": most characters one correction may erase (0..500;
+# 0 = never erase).
+stream_max_backspace = 60
 # Where live sentences are typed (streaming and live modes; on_stop always
 # uses the field that had focus at Start):
 #   "follow_focus" - each finished sentence goes to the text field that has

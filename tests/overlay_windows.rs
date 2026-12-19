@@ -244,10 +244,11 @@ fn click_at(x: i32, y: i32) -> bool {
         && send(&[mouse(MOUSEEVENTF_LEFTDOWN), mouse(MOUSEEVENTF_LEFTUP)])
 }
 
-fn click_button(overlay: &Overlay, index: usize) -> bool {
+/// Click the center of the round button.
+fn click_button(overlay: &Overlay) -> bool {
     let (ox, oy) = window_origin(overlay.hwnd());
-    let r = layout::button_rect(index);
-    click_at(ox + (r.left + r.right) / 2, oy + (r.top + r.bottom) / 2)
+    let size = overlay.size();
+    click_at(ox + size / 2, oy + size / 2)
 }
 
 /// Unusual combination so the test never collides with a real binding.
@@ -301,25 +302,36 @@ fn overlay_clicks_drag_and_hotkey_never_take_focus() {
     pump(150);
     assert!(target.still_focused(), "showing the overlay stole focus");
 
-    // Start/stop button.
-    assert!(click_button(&overlay, 0), "SendInput click failed");
+    // The window is the round button: its size matches the layout and
+    // the accessible name says what it is.
+    let size = overlay.size();
+    assert!(size >= layout::button_size(96), "size {size}");
+    let mut r = RECT::default();
+    unsafe {
+        let _ = GetWindowRect(overlay.hwnd(), &mut r);
+    }
+    assert_eq!((r.right - r.left, r.bottom - r.top), (size, size));
+    assert!(
+        overlay.accessible_name().starts_with("Sones"),
+        "{}",
+        overlay.accessible_name()
+    );
+
+    // Left click toggles.
+    assert!(click_button(&overlay), "SendInput click failed");
     assert_eq!(wait_action(&rx, 1000), Some(UiAction::Start));
-    assert!(target.still_focused(), "clicking Start stole focus");
+    assert!(target.still_focused(), "clicking the button stole focus");
 
-    // Recovery review button.
-    assert!(click_button(&overlay, 1));
-    assert_eq!(wait_action(&rx, 1000), Some(UiAction::ReviewRecovery));
-    assert!(target.still_focused(), "clicking Review stole focus");
-
-    // Drag the header by 30 px: the new position is posted for saving.
+    // Drag by 30 px: the new position is posted for saving, and a drag
+    // never toggles dictation.
     let (ox, oy) = window_origin(overlay.hwnd());
     unsafe {
-        let _ = SetCursorPos(ox + 20, oy + 10);
+        let _ = SetCursorPos(ox + size / 2, oy + size / 2);
     }
     assert!(send(&[mouse(MOUSEEVENTF_LEFTDOWN)]));
     pump(50);
     unsafe {
-        let _ = SetCursorPos(ox + 50, oy + 40);
+        let _ = SetCursorPos(ox + size / 2 + 30, oy + size / 2 + 30);
     }
     // A real move event so WM_MOUSEMOVE is delivered under capture.
     assert!(send(&[mouse(
@@ -333,7 +345,8 @@ fn overlay_clicks_drag_and_hotkey_never_take_focus() {
         }
         other => panic!("expected SetOverlayPosition, got {other:?}"),
     }
-    assert!(target.still_focused(), "dragging the overlay stole focus");
+    assert_eq!(wait_action(&rx, 300), None, "a drag must not toggle");
+    assert!(target.still_focused(), "dragging the button stole focus");
 
     // Global hotkey.
     match overlay.register_hotkey(&Hotkey::parse(TEST_HOTKEY).unwrap()) {

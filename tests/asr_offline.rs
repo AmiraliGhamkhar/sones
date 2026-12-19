@@ -357,12 +357,15 @@ fn memory_and_runtime_measurements() {
         load_ms < 60_000.0,
         "model load must stay reasonable: {load_ms}"
     );
-    // Debug builds run ~5x slower than release and shared CI runners add
-    // more variance (verified debug RTF 2.3 in a dev sandbox); keep a
-    // generous pathology bound only.
+    // Debug builds run far slower than release (unoptimized TinyASR
+    // kernels) and shared CI runners add a lot of variance: GitHub's
+    // Windows runners measured debug RTF 25.8-27 with no ASR code change
+    // (2026-12-18), so the debug bound is a pathology check only (40x).
+    // Optimized builds keep the strict 25x bound.
+    let max_rtf = if cfg!(debug_assertions) { 40.0 } else { 25.0 };
     assert!(
-        decode_s / seconds < 25.0,
-        "RTF too high: {}",
+        decode_s / seconds < max_rtf,
+        "RTF too high: {} (limit {max_rtf})",
         decode_s / seconds
     );
 }

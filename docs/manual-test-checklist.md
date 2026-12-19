@@ -1,4 +1,4 @@
-# Manual test checklist (Windows) — v0.2.0-rc.3
+# Manual test checklist (Windows) — v0.2.0-rc.4
 
 For testing the release candidate on a real Windows PC. Automated Windows CI
 already covers live typing into a standard EDIT and a RichEdit control,
@@ -21,14 +21,23 @@ password managers, remote-desktop/Citrix viewers and windows running as
 administrator are always refused (`[injection] deny_apps`, see
 `config.example.toml`).
 
-**Streaming, caret bubble and bilingual terms (rc.3).** By default
+**Streaming, caret bubble and bilingual terms (rc.3/rc.4).** By default
 (`injection.mode = "streaming"`) words appear while you speak, already
 processed: a term appears with its English gloss («آسپرین (aspirin)») once
-the next word is known, and a number or dose appears only once the sentence
-is final (never as Persian digits that change later). Nothing typed is ever
-erased. If you switch windows mid-sentence, typing stops and the rest of
-that sentence goes to «متن‌های بازیابی». A small bubble next to the cursor
-shows the words still being recognized; it only displays text.
+the next word is known; numbers, doses and negations appear only once the
+sentence is final. If the recognizer changes a word it already typed, Sones
+erases just that tail of *its own* text and types the final sentence
+(`stream_correction = "replace"`), unless you typed or clicked meanwhile —
+then it appends instead and erases nothing. If you switch windows
+mid-sentence, typing stops and the rest of that sentence goes to
+«متن‌های بازیابی». A small bubble next to the cursor shows the words still
+being recognized and any error message; it only displays text.
+
+**The round button (rc.4).** The overlay is one round button: left click =
+start/stop, drag = move, right click = menu (microphone, recovery texts,
+high contrast, settings file, quit). Gray = ready, red with a level ring =
+listening, blue dots = working, orange with a number = error or texts
+waiting in recovery.
 
 Tick each box, and write down anything odd (what you said, what was typed,
 which app). **Never dictate real patient information while testing** — use
@@ -38,10 +47,10 @@ the sentences in §0.
 
 - [ ] Unzip `sones-windows-x64` (CI artifact or release zip) into a folder,
       e.g. `C:\sones`. `sones.exe` sits next to the `models` folder.
-- [ ] Run `sones.exe --version` in a terminal: it prints `0.2.0-rc.3`.
+- [ ] Run `sones.exe --version` in a terminal: it prints `0.2.0-rc.4`.
 - [ ] Run `sones.exe --devices`: your microphone is listed.
-- [ ] Start `sones.exe` (double-click). The small overlay appears at the
-      top-left; Windows does not ask for network access.
+- [ ] Start `sones.exe` (double-click). A round microphone button appears
+      at the top-left; Windows does not ask for network access.
 
 Test sentences (invented; read them naturally, numbers as words):
 
@@ -117,8 +126,8 @@ every box in **Chrome and in Edge** (and Firefox if you use it).
       (no keyboard shortcuts fire on the page); the sentence waits.
 - [ ] A rich web editor (Google Docs or similar): text arrives; note
       whether the editor reformats it.
-- [ ] Clicking the overlay's «شروع/توقف» button does not take focus away
-      from the browser field.
+- [ ] Clicking the round button (start/stop) does not take focus away from
+      the browser field; the caret stays where it was.
 
 ## 4. EMR-like forms (several fields)
 
@@ -203,8 +212,23 @@ restart sones after each change, dictate sentences 1–6.
 ## 9. Other settings
 
 - [ ] `ui.hotkey = "Ctrl+Shift+F9"`: the new hotkey works, the old one does not.
-- [ ] Drag the overlay; restart sones: it reopens where you left it.
-- [ ] `ui.high_contrast = true`: overlay readable.
+- [ ] Drag the round button; restart sones: it reopens where you left it.
+      Drag it partly off screen: it stays fully visible.
+- [ ] A short click on the button toggles; a drag never toggles.
+- [ ] Right-click menu: every entry is Persian and readable; the
+      microphone list shows your devices with the current one checked;
+      after choosing an entry the cursor is back in your field.
+- [ ] «متن‌های بازیابی» → «نمایش متن‌ها» shows them in the bubble; «کپی همه»
+      copies; «پاک کردن همه…» needs a second, confirming choice.
+- [ ] High contrast (menu or `ui.high_contrast = true`): button readable.
+- [ ] Display scaling 150 % / 200 %: the button is round and sharp enough,
+      not cut off.
+- [ ] Streaming correction: say a sentence slowly, watch a word change at
+      the end; the field ends with the final sentence and nothing before
+      that sentence was touched. Repeat while typing a letter into the field
+      mid-sentence: nothing is erased (the final words are appended).
+- [ ] Narrator (Win+Ctrl+Enter): moving to the button reads «Sones – دکمهٔ
+      دیکته» and its state.
 - [ ] `processing.remove_fillers = false`: sentence 8 keeps «اِ» and the repeat.
 - [ ] Unplug the microphone during dictation: a Persian error message, no
       crash; plug it back, Start works again.

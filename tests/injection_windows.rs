@@ -332,6 +332,47 @@ fn numbers_and_punctuation_injection_roundtrip() {
     roundtrip("numbers", "120/80 mmHg, 98%, 2x/day.");
 }
 
+/// Streaming correction: Backspace erases exactly the characters Sones typed
+/// (Persian letters, ZWNJ, Latin, parentheses), one press per character as
+/// counted by `backspace_count`, in a real EDIT control.
+#[test]
+fn streaming_correction_backspace_count_matches_a_real_edit() {
+    let _guard = test_guard();
+    let Some(harness) = skip_or_harness("backspace") else {
+        return;
+    };
+    harness.set_edit_text("");
+    let Some(target) = capture(&harness) else {
+        return;
+    };
+    let mut injector = auto_injector();
+    let typed = "بیمار نمی\u{200c}خواهد آسپرین (aspirin)";
+    let report = injector.commit(&target, typed);
+    pump(200);
+    assert!(report.fully_delivered(), "{report:?}");
+    let plan = sones::app::stream::plan_correction(typed, "بیمار نمی\u{200c}خواهد آسپیرین.");
+    assert_eq!(plan.erase_text, "آسپرین (aspirin)");
+    let count = sones::app::stream::backspace_count(&plan.erase_text).expect("unambiguous");
+    match injector.erase(&target, count) {
+        Ok(sent) => assert_eq!(sent, count),
+        Err(reason) => {
+            // A held modifier on the runner refuses before sending.
+            eprintln!("SKIP (subcase) backspace refused: {reason}");
+            return;
+        }
+    }
+    pump(200);
+    assert_eq!(harness.edit_text(), "بیمار نمی\u{200c}خواهد ");
+    // ZWNJ alone is one press too.
+    assert_eq!(injector.erase(&target, 7).ok(), Some(7));
+    pump(200);
+    assert_eq!(harness.edit_text(), "بیمار نمی");
+    let report = injector.commit(&target, &plan.replace_rest);
+    pump(200);
+    assert!(report.fully_delivered(), "{report:?}");
+    assert_eq!(harness.edit_text(), "بیمار نمیآسپیرین.");
+}
+
 // ---------------------------------------------------------------------------
 // Refusals: focus change during recording, destroyed HWND, unsupported
 // ---------------------------------------------------------------------------

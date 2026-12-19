@@ -71,6 +71,9 @@ pub struct UiSnapshot {
     pub inspect_recovery: bool,
     /// User-reviewed local recovery text; empty unless explicitly opened.
     pub recovery_text: String,
+    /// Number of texts waiting in the recovery store (this session and
+    /// earlier ones); drives the button's count badge. No text content.
+    pub recovery_count: usize,
     /// Show the live words next to the text cursor (`ui.caret_preview`).
     pub caret_preview: bool,
 }
@@ -93,6 +96,7 @@ impl Default for UiSnapshot {
             inspect_text: false,
             inspect_recovery: false,
             recovery_text: String::new(),
+            recovery_count: 0,
             caret_preview: true,
         }
     }
@@ -247,8 +251,6 @@ pub fn error_message_fa(detail: &str) -> &'static str {
         "دسترسی به میکروفون قطع شد. دستگاه را بررسی کنید و دوباره تلاش کنید."
     } else if normalized.contains("target window changed") {
         "پنجره یا فیلد هدف عوض شد؛ جمله تایپ نشد و در بخش بازیابی نگه داشته شد."
-    } else if normalized.contains("streamed text changed") {
-        "متن نهایی جمله با آنچه حین گفتن تایپ شده بود فرق کرد؛ متن تایپ‌شده پاک نشد و جملهٔ کامل در بخش بازیابی نگه داشته شد."
     } else if normalized.contains("model")
         || normalized.contains("engine")
         || normalized.contains("recognition")

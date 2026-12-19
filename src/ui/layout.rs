@@ -1,22 +1,25 @@
-//! Platform-independent geometry and button logic for the floating overlay.
+//! Platform-independent geometry, visuals and menu logic for the floating
+//! round button.
 //!
+//! The overlay is ONE round button (no panel): left click toggles
+//! dictation, a drag moves it, the right-click menu holds everything else.
 //! The Win32 renderer (`ui::overlay`) only paints what this module decides
-//! and forwards clicks through [`hit_test`] and [`Button::action`], so the
-//! decisions are unit-tested on every platform.
+//! and forwards pointer, keyboard and menu input through [`hit_circle`],
+//! [`is_drag`] and [`MenuCommand::press`], so every decision is unit-tested
+//! on every platform.
 
 use crate::dictation::state::DictationState;
-use crate::ui::floating::{UiAction, UiSnapshot, toggle_action};
+use crate::ui::floating::{UiAction, UiSnapshot, state_label_fa, toggle_action};
 
-/// Overlay client width in pixels (before DPI scaling).
-pub const WIDTH: i32 = 380;
-/// Overlay client height in pixels (before DPI scaling).
-pub const HEIGHT: i32 = 172;
-/// Height of the draggable header strip.
-pub const HEADER_HEIGHT: i32 = 30;
-/// Number of buttons in the bottom row.
-pub const BUTTONS: usize = 3;
+/// Button diameter in pixels at 96 DPI (100 % scaling).
+pub const BUTTON_DIAMETER: i32 = 56;
+/// Pointer travel (pixels at 96 DPI) after which a press becomes a drag
+/// instead of a click.
+pub const DRAG_THRESHOLD: i32 = 4;
+/// Reference DPI of the unscaled sizes.
+pub const BASE_DPI: u32 = 96;
 
-/// A rectangle in overlay client coordinates.
+/// A rectangle in screen or client coordinates.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Rect {
     /// Left edge (inclusive).
@@ -34,176 +37,400 @@ impl Rect {
     pub fn contains(&self, x: i32, y: i32) -> bool {
         x >= self.left && x < self.right && y >= self.top && y < self.bottom
     }
-}
 
-/// Header strip: status line and drag handle.
-pub fn header_rect() -> Rect {
-    Rect {
-        left: 0,
-        top: 0,
-        right: WIDTH,
-        bottom: HEADER_HEIGHT,
+    /// Width in pixels.
+    pub fn width(&self) -> i32 {
+        self.right - self.left
+    }
+
+    /// Height in pixels.
+    pub fn height(&self) -> i32 {
+        self.bottom - self.top
     }
 }
 
-/// Microphone level meter: a small bar at the right end of the header.
-pub fn level_meter_rect() -> Rect {
-    Rect {
-        left: WIDTH - 10 - 60,
-        top: (HEADER_HEIGHT - 8) / 2,
-        right: WIDTH - 10,
-        bottom: (HEADER_HEIGHT - 8) / 2 + 8,
+/// Scale a 96-DPI length to `dpi` (rounded; `dpi` 0 is treated as 96).
+pub fn scale(px: i32, dpi: u32) -> i32 {
+    let dpi = if dpi == 0 { BASE_DPI } else { dpi } as i64;
+    ((i64::from(px) * dpi + i64::from(BASE_DPI / 2)) / i64::from(BASE_DPI)) as i32
+}
+
+/// Button diameter (= window width and height) at `dpi`.
+pub fn button_size(dpi: u32) -> i32 {
+    scale(BUTTON_DIAMETER, dpi).max(24)
+}
+
+/// Whether the client point `(x, y)` lies on the round button of
+/// diameter `size` (the window region is the same circle, so clicks in the
+/// square's corners never reach the window at all).
+pub fn hit_circle(x: i32, y: i32, size: i32) -> bool {
+    // Pixel centers, doubled to stay in integers.
+    let d = i64::from(size);
+    let dx = 2 * i64::from(x) + 1 - d;
+    let dy = 2 * i64::from(y) + 1 - d;
+    dx * dx + dy * dy <= d * d
+}
+
+/// Whether a press that started at `from` and is now at `to` (screen
+/// pixels) has become a drag at `dpi`.
+pub fn is_drag(from: (i32, i32), to: (i32, i32), dpi: u32) -> bool {
+    let limit = scale(DRAG_THRESHOLD, dpi).max(1);
+    (to.0 - from.0).abs() > limit || (to.1 - from.1).abs() > limit
+}
+
+/// Keep a button of diameter `size` whose top-left corner is `origin`
+/// fully inside the monitor work area `work`. A saved position from
+/// another monitor layout is pulled back on screen.
+pub fn clamp_origin(origin: (i32, i32), size: i32, work: Rect) -> (i32, i32) {
+    let max_x = (work.right - size).max(work.left);
+    let max_y = (work.bottom - size).max(work.top);
+    (
+        origin.0.clamp(work.left, max_x),
+        origin.1.clamp(work.top, max_y),
+    )
+}
+
+/// What the button shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Visual {
+    /// Ready: gray microphone.
+    Idle,
+    /// Capturing: red, with the input-level ring.
+    Listening,
+    /// Starting or finalizing: working indicator.
+    Working,
+    /// An error, a microphone problem or text waiting in recovery: orange,
+    /// with the count badge.
+    Alert,
+}
+
+/// The visual state for a snapshot. Listening wins over recovery (the
+/// badge still shows the count); errors win over idle.
+pub fn visual(snapshot: &UiSnapshot) -> Visual {
+    match snapshot.state {
+        DictationState::Listening => Visual::Listening,
+        DictationState::Starting | DictationState::Finalizing => Visual::Working,
+        DictationState::RecoverableError | DictationState::FatalError => Visual::Alert,
+        DictationState::Idle | DictationState::Stopped => {
+            if snapshot.error_fa.is_some()
+                || !snapshot.microphone_available
+                || badge_count(snapshot) > 0
+            {
+                Visual::Alert
+            } else {
+                Visual::Idle
+            }
+        }
     }
 }
 
-/// Header status text area (left of the level meter).
-pub fn status_text_rect() -> Rect {
-    Rect {
-        left: 10,
-        top: 0,
-        right: level_meter_rect().left - 8,
-        bottom: HEADER_HEIGHT,
+/// Number on the badge: texts in recovery plus sentences waiting for a
+/// text field.
+pub fn badge_count(snapshot: &UiSnapshot) -> usize {
+    snapshot
+        .recovery_count
+        .saturating_add(snapshot.pending_segments)
+}
+
+/// Badge caption (Persian digits; "+۹" above nine), or `None` for no badge.
+pub fn badge_text(count: usize) -> Option<String> {
+    match count {
+        0 => None,
+        1..=9 => Some(persian_digits(&count.to_string())),
+        _ => Some("+۹".into()),
     }
 }
 
-/// Bottom of the meter scale, dBFS (an empty bar).
+fn persian_digits(ascii: &str) -> String {
+    ascii
+        .chars()
+        .map(|c| match c.to_digit(10) {
+            Some(d) => char::from_u32(0x06F0 + d).unwrap_or(c),
+            None => c,
+        })
+        .collect()
+}
+
+/// Badge circle (center x, center y, radius) inside a button of `size`:
+/// upper right, fully inside the round window.
+pub fn badge_circle(size: i32) -> (i32, i32, i32) {
+    let r = (size * 15 / 100).max(6);
+    // Center on the 45° diagonal, a third of the size from the middle.
+    let offset = size * 236 / 1000;
+    (size / 2 + offset, size / 2 - offset, r)
+}
+
+/// Bottom of the level scale, dBFS (no ring).
 pub const METER_FLOOR_DBFS: i16 = -60;
 
-/// Filled width of the level meter for `level_db` dBFS: linear in dB from
-/// [`METER_FLOOR_DBFS`] (empty) to 0 dBFS (full).
-pub fn level_meter_fill(level_db: i16) -> i32 {
-    let meter = level_meter_rect();
-    let width = meter.right - meter.left;
+/// Thickness of the input-level ring for `level_db` dBFS in a button of
+/// `size`: linear in dB from [`METER_FLOOR_DBFS`] (none) to 0 dBFS (an
+/// eighth of the diameter).
+pub fn level_ring_width(level_db: i16, size: i32) -> i32 {
+    let max = (size / 8).max(2);
     let floor = i32::from(METER_FLOOR_DBFS);
     let db = i32::from(level_db).clamp(floor, 0);
-    (db - floor) * width / -floor
+    (db - floor) * max / -floor
 }
 
-/// Area for finalized (stable) text.
-pub fn final_text_rect() -> Rect {
-    Rect {
-        left: 10,
-        top: HEADER_HEIGHT + 4,
-        right: WIDTH - 10,
-        bottom: HEADER_HEIGHT + 70,
+/// Accessible window name (read by screen readers and shown in tools):
+/// the product, the role and the current state.
+pub fn accessible_name(snapshot: &UiSnapshot) -> String {
+    let mut name = format!("Sones – دکمهٔ دیکته: {}", state_label_fa(snapshot.state));
+    if !snapshot.microphone_available {
+        name.push_str("، میکروفون در دسترس نیست");
     }
-}
-
-/// Area for the live provisional hypothesis, visually subordinate.
-pub fn provisional_text_rect() -> Rect {
-    Rect {
-        left: 10,
-        top: HEADER_HEIGHT + 72,
-        right: WIDTH - 10,
-        bottom: HEADER_HEIGHT + 96,
+    if let Some(warning) = snapshot.input_warning {
+        name.push_str("، ");
+        name.push_str(crate::ui::floating::level_warning_fa(warning));
     }
-}
-
-/// Rectangle of bottom-row button `index` (0-based, left to right).
-pub fn button_rect(index: usize) -> Rect {
-    let gap = 10;
-    let width = (WIDTH - gap * (BUTTONS as i32 + 1)) / BUTTONS as i32;
-    let left = gap + index as i32 * (width + gap);
-    Rect {
-        left,
-        top: HEIGHT - 38,
-        right: left + width,
-        bottom: HEIGHT - 8,
+    let count = badge_count(snapshot);
+    if count > 0 {
+        name.push_str(&format!("، {count} متن در انتظار"));
     }
-}
-
-/// What a pointer press at a client coordinate refers to.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Hit {
-    /// The header: start moving the overlay.
-    Drag,
-    /// Bottom-row button by index.
-    Button(usize),
-    /// Nothing interactive.
-    None,
-}
-
-/// Map a client coordinate to the control under it.
-pub fn hit_test(x: i32, y: i32) -> Hit {
-    if header_rect().contains(x, y) {
-        return Hit::Drag;
-    }
-    (0..BUTTONS)
-        .find(|&i| button_rect(i).contains(x, y))
-        .map_or(Hit::None, Hit::Button)
-}
-
-/// Logical overlay buttons.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Button {
-    /// Start or stop dictation, depending on state.
-    Toggle,
-    /// Open the pending-recovery review panel.
-    Review,
-    /// Quit the application.
-    Quit,
-    /// Copy recovery text to the clipboard.
-    Copy,
-    /// First press arms clearing; nothing is deleted yet.
-    ArmClear,
-    /// Second press confirms and clears recovery text.
-    ConfirmClear,
-    /// Leave the recovery review panel.
-    Back,
+    name
 }
 
 /// Overlay-local interaction state that is not part of the core snapshot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct LocalState {
-    /// The clear button was pressed once and waits for confirmation.
+    /// "Clear recovery" was chosen once and waits for confirmation.
     pub clear_armed: bool,
 }
 
-/// The three bottom-row buttons for the current view.
-pub fn buttons(snapshot: &UiSnapshot, local: LocalState) -> [Button; BUTTONS] {
-    if snapshot.inspect_recovery {
-        let clear = if local.clear_armed {
-            Button::ConfirmClear
-        } else {
-            Button::ArmClear
-        };
-        [Button::Copy, clear, Button::Back]
-    } else {
-        [Button::Toggle, Button::Review, Button::Quit]
+/// What a menu entry (or the button itself) does.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MenuCommand {
+    /// Start or stop dictation, depending on state.
+    Toggle,
+    /// Use this microphone ("default" = the system default).
+    Microphone(String),
+    /// Show the recovery texts in the bubble.
+    ReviewRecovery,
+    /// Hide the recovery texts.
+    CloseRecoveryReview,
+    /// Copy every recovery text to the clipboard.
+    CopyRecovery,
+    /// First step of clearing recovery: nothing is deleted yet.
+    ArmClear,
+    /// Second step: clear every recovery text.
+    ConfirmClear,
+    /// Switch the high-contrast palette.
+    HighContrast(bool),
+    /// Open the configuration file (handled by the renderer).
+    OpenSettings,
+    /// Quit (stops and finalizes any active dictation first).
+    Quit,
+}
+
+impl MenuCommand {
+    /// The core action this command posts, and the new local state.
+    /// `ArmClear` and `OpenSettings` post nothing.
+    pub fn press(&self, state: DictationState) -> (Option<UiAction>, LocalState) {
+        let disarmed = LocalState { clear_armed: false };
+        match self {
+            MenuCommand::Toggle => (Some(toggle_action(state)), disarmed),
+            MenuCommand::Microphone(name) => {
+                (Some(UiAction::SelectMicrophone(name.clone())), disarmed)
+            }
+            MenuCommand::ReviewRecovery => (Some(UiAction::ReviewRecovery), disarmed),
+            MenuCommand::CloseRecoveryReview => (Some(UiAction::CloseRecoveryReview), disarmed),
+            MenuCommand::CopyRecovery => (Some(UiAction::CopyRecovery), disarmed),
+            MenuCommand::ArmClear => (None, LocalState { clear_armed: true }),
+            MenuCommand::ConfirmClear => (Some(UiAction::ClearRecovery), disarmed),
+            MenuCommand::HighContrast(on) => (Some(UiAction::SetHighContrast(*on)), disarmed),
+            MenuCommand::OpenSettings => (None, disarmed),
+            MenuCommand::Quit => (Some(UiAction::Close), disarmed),
+        }
     }
 }
 
-impl Button {
-    /// Persian caption for the button in the given state.
-    pub fn label_fa(self, state: DictationState) -> &'static str {
-        match self {
-            Button::Toggle => match toggle_action(state) {
-                UiAction::Stop => "توقف",
-                _ => "شروع",
-            },
-            Button::Review => "متن‌های بازیابی",
-            Button::Quit => "خروج",
-            Button::Copy => "کپی",
-            Button::ArmClear => "پاک کردن",
-            Button::ConfirmClear => "تأیید پاک کردن",
-            Button::Back => "بازگشت",
-        }
-    }
+/// One entry of the right-click menu.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MenuNode {
+    /// A command with its Persian caption.
+    Item {
+        /// Win32 menu command id (unique, non-zero).
+        id: u32,
+        /// Persian caption.
+        label: String,
+        /// What it does.
+        command: MenuCommand,
+        /// Shown with a check mark.
+        checked: bool,
+        /// Selectable.
+        enabled: bool,
+    },
+    /// A separator line.
+    Separator,
+    /// A submenu.
+    Submenu {
+        /// Persian caption.
+        label: String,
+        /// Its entries.
+        items: Vec<MenuNode>,
+        /// Selectable.
+        enabled: bool,
+    },
+}
 
-    /// The core action a press sends, and the new local state.
-    /// `ArmClear` sends nothing: deletion always needs a second press.
-    pub fn press(self, state: DictationState) -> (Option<UiAction>, LocalState) {
-        let disarmed = LocalState { clear_armed: false };
-        match self {
-            Button::Toggle => (Some(toggle_action(state)), disarmed),
-            Button::Review => (Some(UiAction::ReviewRecovery), disarmed),
-            Button::Quit => (Some(UiAction::Close), disarmed),
-            Button::Copy => (Some(UiAction::CopyRecovery), disarmed),
-            Button::ArmClear => (None, LocalState { clear_armed: true }),
-            Button::ConfirmClear => (Some(UiAction::ClearRecovery), disarmed),
-            Button::Back => (Some(UiAction::CloseRecoveryReview), disarmed),
+const ID_TOGGLE: u32 = 1;
+const ID_MIC_BASE: u32 = 100;
+const ID_REVIEW: u32 = 200;
+const ID_CLOSE_REVIEW: u32 = 201;
+const ID_COPY: u32 = 202;
+const ID_ARM_CLEAR: u32 = 203;
+const ID_CONFIRM_CLEAR: u32 = 204;
+const ID_CONTRAST: u32 = 300;
+const ID_SETTINGS: u32 = 400;
+const ID_QUIT: u32 = 900;
+/// Most microphones listed in the menu.
+const MAX_MICROPHONES: usize = 64;
+
+fn item(id: u32, label: &str, command: MenuCommand, checked: bool, enabled: bool) -> MenuNode {
+    MenuNode::Item {
+        id,
+        label: label.into(),
+        command,
+        checked,
+        enabled,
+    }
+}
+
+/// The right-click menu for the current state. `settings_path_exists`:
+/// whether a configuration file exists to open.
+pub fn menu(snapshot: &UiSnapshot, local: LocalState, settings_path_exists: bool) -> Vec<MenuNode> {
+    let toggle = match toggle_action(snapshot.state) {
+        UiAction::Stop => "توقف دیکته",
+        _ => "شروع دیکته",
+    };
+    let idle = matches!(
+        snapshot.state,
+        DictationState::Idle | DictationState::Stopped | DictationState::FatalError
+    );
+    let current = snapshot.microphone_name.as_str();
+    let mut microphones = vec![item(
+        ID_MIC_BASE,
+        "پیش‌فرض سیستم",
+        MenuCommand::Microphone("default".into()),
+        current.eq_ignore_ascii_case("default"),
+        idle,
+    )];
+    for (i, name) in snapshot
+        .available_microphones
+        .iter()
+        .take(MAX_MICROPHONES)
+        .enumerate()
+    {
+        microphones.push(item(
+            ID_MIC_BASE + 1 + i as u32,
+            name,
+            MenuCommand::Microphone(name.clone()),
+            name.eq_ignore_ascii_case(current),
+            idle,
+        ));
+    }
+    let count = snapshot.recovery_count;
+    let has_recovery = count > 0;
+    let mut recovery = Vec::new();
+    if snapshot.inspect_recovery {
+        recovery.push(item(
+            ID_CLOSE_REVIEW,
+            "بستن نمایش متن‌ها",
+            MenuCommand::CloseRecoveryReview,
+            false,
+            true,
+        ));
+    } else {
+        recovery.push(item(
+            ID_REVIEW,
+            "نمایش متن‌ها",
+            MenuCommand::ReviewRecovery,
+            false,
+            has_recovery,
+        ));
+    }
+    recovery.push(item(
+        ID_COPY,
+        "کپی همه در کلیپ‌بورد",
+        MenuCommand::CopyRecovery,
+        false,
+        has_recovery,
+    ));
+    recovery.push(MenuNode::Separator);
+    if local.clear_armed {
+        recovery.push(item(
+            ID_CONFIRM_CLEAR,
+            "تأیید: پاک کردن همهٔ متن‌ها",
+            MenuCommand::ConfirmClear,
+            false,
+            has_recovery,
+        ));
+    } else {
+        recovery.push(item(
+            ID_ARM_CLEAR,
+            "پاک کردن همه…",
+            MenuCommand::ArmClear,
+            false,
+            has_recovery,
+        ));
+    }
+    let recovery_label = if has_recovery {
+        format!("متن‌های بازیابی ({})", persian_digits(&count.to_string()))
+    } else {
+        "متن‌های بازیابی".to_string()
+    };
+    vec![
+        item(ID_TOGGLE, toggle, MenuCommand::Toggle, false, true),
+        MenuNode::Separator,
+        MenuNode::Submenu {
+            label: "میکروفون".into(),
+            items: microphones,
+            enabled: true,
+        },
+        MenuNode::Submenu {
+            label: recovery_label,
+            items: recovery,
+            enabled: true,
+        },
+        item(
+            ID_CONTRAST,
+            "کنتراست بالا",
+            MenuCommand::HighContrast(!snapshot.high_contrast),
+            snapshot.high_contrast,
+            true,
+        ),
+        item(
+            ID_SETTINGS,
+            "باز کردن فایل تنظیمات",
+            MenuCommand::OpenSettings,
+            false,
+            settings_path_exists,
+        ),
+        MenuNode::Separator,
+        item(ID_QUIT, "خروج", MenuCommand::Quit, false, true),
+    ]
+}
+
+/// The command of the enabled menu entry with Win32 id `id`.
+pub fn command_for(menu: &[MenuNode], id: u32) -> Option<MenuCommand> {
+    for node in menu {
+        match node {
+            MenuNode::Item {
+                id: item_id,
+                command,
+                enabled,
+                ..
+            } if *item_id == id && *enabled => return Some(command.clone()),
+            MenuNode::Submenu { items, enabled, .. } if *enabled => {
+                if let Some(command) = command_for(items, id) {
+                    return Some(command);
+                }
+            }
+            _ => {}
         }
     }
+    None
 }
 
 /// Maximum width of the caret preview bubble (pixels).
@@ -237,7 +464,7 @@ pub fn bubble_origin(
 }
 
 /// Keep at most `max_chars` characters from the end of `text`, so the
-/// newest dictated words stay visible in the small overlay.
+/// newest dictated words stay visible.
 pub fn tail_chars(text: &str, max_chars: usize) -> &str {
     let count = text.chars().count();
     if count <= max_chars {
@@ -248,20 +475,346 @@ pub fn tail_chars(text: &str, max_chars: usize) -> &str {
     &text[start..]
 }
 
+/// What the caret bubble shows, by priority.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BubbleContent {
+    /// Nothing: the bubble is hidden.
+    Hidden,
+    /// Live (not yet final) words.
+    Live(String),
+    /// Information the user asked for (recovery texts).
+    Info(String),
+    /// An error or warning in Persian.
+    Alert(String),
+}
+
+/// Decide the bubble content. `fresh_error`: the snapshot's error appeared
+/// recently enough to still be shown (the renderer times it).
+pub fn bubble_content(snapshot: &UiSnapshot, fresh_error: bool) -> BubbleContent {
+    if snapshot.inspect_recovery {
+        let text = if snapshot.recovery_text.is_empty() {
+            "متنی برای بازیابی نیست.".to_string()
+        } else {
+            snapshot.recovery_text.clone()
+        };
+        return BubbleContent::Info(text);
+    }
+    if fresh_error && let Some(error) = snapshot.error_fa.as_ref() {
+        return BubbleContent::Alert(error.clone());
+    }
+    let listening = matches!(
+        snapshot.state,
+        DictationState::Listening | DictationState::Finalizing
+    );
+    if listening && snapshot.pending_segments > 0 {
+        return BubbleContent::Alert(crate::ui::floating::pending_message_fa(
+            snapshot.pending_segments,
+        ));
+    }
+    if listening && snapshot.caret_preview && !snapshot.provisional_text.trim().is_empty() {
+        return BubbleContent::Live(snapshot.provisional_text.clone());
+    }
+    BubbleContent::Hidden
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
-    fn buttons_do_not_overlap_and_fit_inside() {
-        for i in 0..BUTTONS {
-            let r = button_rect(i);
-            assert!(r.left >= 0 && r.right <= WIDTH && r.bottom <= HEIGHT);
-            assert!(r.top >= provisional_text_rect().bottom);
-            if i + 1 < BUTTONS {
-                assert!(r.right < button_rect(i + 1).left);
+    fn circle_hit_test_excludes_the_corners() {
+        let size = button_size(96);
+        assert_eq!(size, 56);
+        assert!(hit_circle(size / 2, size / 2, size));
+        assert!(hit_circle(0, size / 2, size));
+        assert!(hit_circle(size - 1, size / 2, size));
+        assert!(hit_circle(size / 2, 0, size));
+        assert!(!hit_circle(0, 0, size));
+        assert!(!hit_circle(size - 1, size - 1, size));
+        assert!(!hit_circle(4, 4, size));
+        assert!(!hit_circle(-1, size / 2, size));
+        assert!(!hit_circle(size, size / 2, size));
+        // Every hit lies inside the square window.
+        for y in -2..size + 2 {
+            for x in -2..size + 2 {
+                if hit_circle(x, y, size) {
+                    assert!(x >= 0 && y >= 0 && x < size && y < size, "({x},{y})");
+                }
             }
         }
+    }
+
+    #[test]
+    fn sizes_scale_with_dpi() {
+        assert_eq!(button_size(96), 56);
+        assert_eq!(button_size(120), 70);
+        assert_eq!(button_size(144), 84);
+        assert_eq!(button_size(192), 112);
+        assert_eq!(button_size(0), 56, "unknown DPI = 100 %");
+        assert_eq!(scale(DRAG_THRESHOLD, 192), 8);
+    }
+
+    #[test]
+    fn small_moves_are_clicks_and_larger_ones_drags() {
+        assert!(!is_drag((100, 100), (103, 97), 96));
+        assert!(is_drag((100, 100), (105, 100), 96));
+        assert!(is_drag((100, 100), (100, 94), 96));
+        // At 200 % the threshold doubles.
+        assert!(!is_drag((100, 100), (107, 100), 192));
+        assert!(is_drag((100, 100), (109, 100), 192));
+    }
+
+    #[test]
+    fn button_fits_on_screen_at_any_position_and_dpi() {
+        let works = [
+            Rect {
+                left: 0,
+                top: 0,
+                right: 1920,
+                bottom: 1040,
+            },
+            Rect {
+                left: -1280,
+                top: -200,
+                right: 0,
+                bottom: 824,
+            },
+            Rect {
+                left: 0,
+                top: 0,
+                right: 40,
+                bottom: 40,
+            },
+        ];
+        for dpi in [96, 120, 144, 192, 288] {
+            let size = button_size(dpi);
+            for work in works {
+                for x in (-5000..5000).step_by(397) {
+                    for y in (-5000..5000).step_by(397) {
+                        let (cx, cy) = clamp_origin((x, y), size, work);
+                        assert!(cx >= work.left && cy >= work.top);
+                        if work.width() >= size && work.height() >= size {
+                            assert!(cx + size <= work.right, "x {x} dpi {dpi}");
+                            assert!(cy + size <= work.bottom, "y {y} dpi {dpi}");
+                        }
+                    }
+                }
+            }
+        }
+        // A position already on screen is kept.
+        let work = works[0];
+        assert_eq!(clamp_origin((24, 24), 56, work), (24, 24));
+    }
+
+    #[test]
+    fn badge_sits_inside_the_round_window() {
+        for dpi in [96, 144, 192] {
+            let size = button_size(dpi);
+            let (cx, cy, r) = badge_circle(size);
+            let half = f64::from(size) / 2.0;
+            let dist = (f64::from(cx) - half).hypot(f64::from(cy) - half);
+            assert!(dist + f64::from(r) <= half + 1.0, "dpi {dpi}");
+            assert!(cx > size / 2 && cy < size / 2, "upper right");
+        }
+        assert_eq!(badge_text(0), None);
+        assert_eq!(badge_text(3).as_deref(), Some("۳"));
+        assert_eq!(badge_text(12).as_deref(), Some("+۹"));
+    }
+
+    #[test]
+    fn visual_follows_state_errors_and_recovery() {
+        let mut snap = UiSnapshot {
+            microphone_available: true,
+            ..UiSnapshot::default()
+        };
+        assert_eq!(visual(&snap), Visual::Idle);
+        snap.state = DictationState::Listening;
+        snap.recovery_count = 2;
+        assert_eq!(visual(&snap), Visual::Listening, "listening wins");
+        snap.state = DictationState::Finalizing;
+        assert_eq!(visual(&snap), Visual::Working);
+        snap.state = DictationState::Stopped;
+        assert_eq!(visual(&snap), Visual::Alert, "recovery waiting");
+        snap.recovery_count = 0;
+        assert_eq!(visual(&snap), Visual::Idle);
+        snap.error_fa = Some("خطا".into());
+        assert_eq!(visual(&snap), Visual::Alert);
+        snap.error_fa = None;
+        snap.microphone_available = false;
+        assert_eq!(visual(&snap), Visual::Alert);
+        snap.state = DictationState::RecoverableError;
+        assert_eq!(visual(&snap), Visual::Alert);
+    }
+
+    #[test]
+    fn level_ring_is_linear_in_db_and_clamped() {
+        let size = 56;
+        let max = size / 8;
+        assert_eq!(level_ring_width(-100, size), 0);
+        assert_eq!(level_ring_width(METER_FLOOR_DBFS, size), 0);
+        assert_eq!(level_ring_width(-30, size), max / 2);
+        assert_eq!(level_ring_width(0, size), max);
+        assert_eq!(level_ring_width(6, size), max);
+    }
+
+    #[test]
+    fn menu_maps_every_command_and_needs_two_steps_to_clear() {
+        let mut snap = UiSnapshot {
+            available_microphones: vec!["USB Mic".into(), "Headset".into()],
+            microphone_name: "USB Mic".into(),
+            recovery_count: 2,
+            ..UiSnapshot::default()
+        };
+        let local = LocalState::default();
+        let m = menu(&snap, local, true);
+        assert_eq!(command_for(&m, ID_TOGGLE), Some(MenuCommand::Toggle));
+        assert_eq!(
+            MenuCommand::Toggle.press(DictationState::Idle).0,
+            Some(UiAction::Start)
+        );
+        assert_eq!(
+            MenuCommand::Toggle.press(DictationState::Listening).0,
+            Some(UiAction::Stop)
+        );
+        assert_eq!(
+            command_for(&m, ID_MIC_BASE + 2),
+            Some(MenuCommand::Microphone("Headset".into()))
+        );
+        assert_eq!(
+            command_for(&m, ID_MIC_BASE),
+            Some(MenuCommand::Microphone("default".into()))
+        );
+        // The current microphone is checked.
+        let MenuNode::Submenu { items, .. } = &m[2] else {
+            panic!("microphone submenu");
+        };
+        assert!(matches!(&items[1], MenuNode::Item { checked: true, .. }));
+        assert_eq!(
+            command_for(&m, ID_REVIEW),
+            Some(MenuCommand::ReviewRecovery)
+        );
+        assert_eq!(command_for(&m, ID_COPY), Some(MenuCommand::CopyRecovery));
+        assert_eq!(command_for(&m, ID_CONFIRM_CLEAR), None, "not armed yet");
+        let (action, armed) = command_for(&m, ID_ARM_CLEAR)
+            .unwrap()
+            .press(DictationState::Idle);
+        assert_eq!(action, None, "first step deletes nothing");
+        assert!(armed.clear_armed);
+        let m = menu(&snap, armed, true);
+        let (action, after) = command_for(&m, ID_CONFIRM_CLEAR)
+            .unwrap()
+            .press(DictationState::Idle);
+        assert_eq!(action, Some(UiAction::ClearRecovery));
+        assert!(!after.clear_armed);
+        assert_eq!(
+            command_for(&m, ID_CONTRAST)
+                .unwrap()
+                .press(DictationState::Idle)
+                .0,
+            Some(UiAction::SetHighContrast(true))
+        );
+        assert_eq!(
+            command_for(&m, ID_SETTINGS),
+            Some(MenuCommand::OpenSettings)
+        );
+        assert_eq!(
+            command_for(&m, ID_QUIT)
+                .unwrap()
+                .press(DictationState::Idle)
+                .0,
+            Some(UiAction::Close)
+        );
+        // Settings without a file, recovery without texts, microphones
+        // while listening: disabled.
+        snap.recovery_count = 0;
+        snap.state = DictationState::Listening;
+        let m = menu(&snap, LocalState::default(), false);
+        assert_eq!(command_for(&m, ID_SETTINGS), None);
+        assert_eq!(command_for(&m, ID_COPY), None);
+        assert_eq!(command_for(&m, ID_MIC_BASE + 1), None);
+        // Open review: the entry closes it instead.
+        snap.inspect_recovery = true;
+        let m = menu(&snap, LocalState::default(), false);
+        assert_eq!(
+            command_for(&m, ID_CLOSE_REVIEW),
+            Some(MenuCommand::CloseRecoveryReview)
+        );
+        // Ids are unique.
+        fn ids(nodes: &[MenuNode], out: &mut Vec<u32>) {
+            for node in nodes {
+                match node {
+                    MenuNode::Item { id, .. } => out.push(*id),
+                    MenuNode::Submenu { items, .. } => ids(items, out),
+                    MenuNode::Separator => {}
+                }
+            }
+        }
+        let mut all = Vec::new();
+        ids(&menu(&snap, LocalState::default(), true), &mut all);
+        let count = all.len();
+        all.sort_unstable();
+        all.dedup();
+        assert_eq!(all.len(), count);
+        assert!(!all.contains(&0), "0 means 'no selection' to Win32");
+    }
+
+    #[test]
+    fn accessible_name_names_the_role_state_and_count() {
+        let mut snap = UiSnapshot {
+            microphone_available: true,
+            ..UiSnapshot::default()
+        };
+        let name = accessible_name(&snap);
+        assert!(name.starts_with("Sones"), "{name}");
+        assert!(name.contains("آماده"), "{name}");
+        snap.recovery_count = 3;
+        snap.state = DictationState::Listening;
+        let name = accessible_name(&snap);
+        assert!(
+            name.contains("در حال شنیدن") && name.contains('3'),
+            "{name}"
+        );
+    }
+
+    #[test]
+    fn bubble_shows_recovery_then_errors_then_pending_then_live_words() {
+        let mut snap = UiSnapshot {
+            state: DictationState::Listening,
+            provisional_text: "بیمار".into(),
+            ..UiSnapshot::default()
+        };
+        assert_eq!(
+            bubble_content(&snap, false),
+            BubbleContent::Live("بیمار".into())
+        );
+        snap.caret_preview = false;
+        assert_eq!(bubble_content(&snap, false), BubbleContent::Hidden);
+        snap.pending_segments = 1;
+        assert!(matches!(
+            bubble_content(&snap, false),
+            BubbleContent::Alert(_)
+        ));
+        snap.error_fa = Some("خطا".into());
+        assert_eq!(
+            bubble_content(&snap, true),
+            BubbleContent::Alert("خطا".into())
+        );
+        snap.inspect_recovery = true;
+        assert!(matches!(
+            bubble_content(&snap, true),
+            BubbleContent::Info(_)
+        ));
+        // Errors show even with the live preview off and while idle.
+        let idle = UiSnapshot {
+            error_fa: Some("خطا".into()),
+            caret_preview: false,
+            ..UiSnapshot::default()
+        };
+        assert_eq!(
+            bubble_content(&idle, true),
+            BubbleContent::Alert("خطا".into())
+        );
+        assert_eq!(bubble_content(&idle, false), BubbleContent::Hidden);
     }
 
     #[test]
@@ -272,7 +825,6 @@ mod tests {
             right: 1920,
             bottom: 1040,
         };
-        // Below the caret, right edge near it for RTL.
         assert_eq!(
             bubble_origin((800, 300, 20), (200, 30), work, true),
             (612, 326)
@@ -281,88 +833,15 @@ mod tests {
             bubble_origin((800, 300, 20), (200, 30), work, false),
             (788, 326)
         );
-        // No room below: above the caret.
         assert_eq!(
             bubble_origin((800, 1020, 18), (200, 30), work, false),
             (788, 984)
         );
-        // Clamped at the edges.
         assert_eq!(bubble_origin((5, 300, 20), (200, 30), work, true).0, 0);
         assert_eq!(
             bubble_origin((1910, 300, 20), (200, 30), work, false).0,
             1720
         );
-    }
-
-    #[test]
-    fn hit_test_maps_regions() {
-        assert_eq!(hit_test(5, 5), Hit::Drag);
-        for i in 0..BUTTONS {
-            let r = button_rect(i);
-            assert_eq!(
-                hit_test((r.left + r.right) / 2, (r.top + r.bottom) / 2),
-                Hit::Button(i)
-            );
-        }
-        assert_eq!(hit_test(WIDTH / 2, HEADER_HEIGHT + 20), Hit::None);
-        assert_eq!(hit_test(-1, 5), Hit::None);
-    }
-
-    #[test]
-    fn normal_view_toggles_and_recovery_view_needs_two_presses_to_clear() {
-        let mut snap = UiSnapshot::default();
-        let local = LocalState::default();
-        assert_eq!(
-            buttons(&snap, local),
-            [Button::Toggle, Button::Review, Button::Quit]
-        );
-        assert_eq!(
-            Button::Toggle.press(DictationState::Idle).0,
-            Some(UiAction::Start)
-        );
-        assert_eq!(
-            Button::Toggle.press(DictationState::Listening).0,
-            Some(UiAction::Stop)
-        );
-        assert_eq!(Button::Toggle.label_fa(DictationState::Listening), "توقف");
-
-        snap.inspect_recovery = true;
-        assert_eq!(
-            buttons(&snap, local),
-            [Button::Copy, Button::ArmClear, Button::Back]
-        );
-        let (action, armed) = Button::ArmClear.press(DictationState::Idle);
-        assert_eq!(action, None, "first press must not delete anything");
-        assert!(armed.clear_armed);
-        assert_eq!(
-            buttons(&snap, armed),
-            [Button::Copy, Button::ConfirmClear, Button::Back]
-        );
-        let (action, after) = Button::ConfirmClear.press(DictationState::Idle);
-        assert_eq!(action, Some(UiAction::ClearRecovery));
-        assert!(!after.clear_armed);
-        let (action, after) = Button::Back.press(DictationState::Idle);
-        assert_eq!(action, Some(UiAction::CloseRecoveryReview));
-        assert!(!after.clear_armed, "leaving the panel disarms clearing");
-    }
-
-    #[test]
-    fn level_meter_sits_in_the_header_right_of_the_status_text() {
-        let meter = level_meter_rect();
-        let header = header_rect();
-        assert!(meter.left >= header.left && meter.right <= header.right);
-        assert!(meter.top >= header.top && meter.bottom <= header.bottom);
-        assert!(status_text_rect().right < meter.left);
-    }
-
-    #[test]
-    fn level_meter_fill_is_linear_in_db_and_clamped() {
-        let width = level_meter_rect().right - level_meter_rect().left;
-        assert_eq!(level_meter_fill(-100), 0);
-        assert_eq!(level_meter_fill(METER_FLOOR_DBFS), 0);
-        assert_eq!(level_meter_fill(-30), width / 2);
-        assert_eq!(level_meter_fill(0), width);
-        assert_eq!(level_meter_fill(6), width);
     }
 
     #[test]

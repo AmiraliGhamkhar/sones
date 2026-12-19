@@ -1,60 +1,80 @@
-//! Native Win32 floating overlay.
+//! Native Win32 floating button (rc.4: a single round button, no panel).
 //!
-//! A small top-most tool window that never takes focus away from the
-//! application the user is dictating into:
+//! A small top-most round window that never takes focus away from the
+//! field the user is dictating into:
 //!
 //! * created with `WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST`,
-//!   created hidden, and only ever shown through
-//!   `SetWindowPos(SWP_NOACTIVATE)`;
-//! * answers `WM_MOUSEACTIVATE` with `MA_NOACTIVATE`, so clicking it does
-//!   not activate it;
-//! * has no child controls (buttons are painted and hit-tested here), so no
-//!   child window can call `SetFocus` on a click;
-//! * moves by mouse capture plus `SetWindowPos(SWP_NOACTIVATE)` instead of
-//!   the non-client caption drag, which would activate the window.
+//!   created hidden, only ever shown through `SetWindowPos(SWP_NOACTIVATE)`,
+//!   and answering `WM_MOUSEACTIVATE` with `MA_NOACTIVATE`, so a click
+//!   leaves the caret where it was;
+//! * its window region is a circle (`CreateEllipticRgn` + `SetWindowRgn`):
+//!   clicks in the square's corners reach the window below;
+//! * no child controls; it moves by mouse capture plus
+//!   `SetWindowPos(SWP_NOACTIVATE)` instead of a caption drag.
+//!
+//! Interaction: left click toggles dictation (same rule as the global
+//! hotkey); dragging moves it (the position is saved as `ui.position_x/y`,
+//! kept on screen); right click (or the menu key / Shift+F10 when it has
+//! keyboard focus) opens a Persian menu: microphone, recovery texts
+//! (show, copy, clear in two steps), high contrast, open the settings
+//! file, quit. Space/Enter toggle when the button has keyboard focus
+//! (accessibility tools). The window name always says the role and state
+//! for screen readers.
+//!
+//! Visuals: idle gray microphone; listening red with an input-level ring;
+//! starting/finalizing a "working" dots glyph; errors / microphone
+//! problems / texts in recovery orange with a count badge. Live words,
+//! Persian error messages and recovery texts appear in the caret bubble
+//! ([`crate::ui::caret`]), display only.
 //!
 //! The renderer only reads [`UiSnapshot`] and posts [`UiAction`] through
-//! the [`UiMailbox`]; it never touches audio, ASR or injection. The global
-//! hotkey is registered on this window so `WM_HOTKEY` toggles dictation
-//! with the same rule as the start/stop button.
+//! the [`UiMailbox`]; it never touches audio, ASR or injection. Decisions
+//! (geometry, hit test, menu, visuals) live in [`crate::ui::layout`].
 
-use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use std::time::{Duration, Instant};
+
+use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
-    BeginPaint, CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS, CreateFontW, CreateSolidBrush,
-    DEFAULT_CHARSET, DT_END_ELLIPSIS, DT_RIGHT, DT_RTLREADING, DT_SINGLELINE, DT_VCENTER,
-    DT_WORDBREAK, DeleteObject, DrawTextW, EndPaint, FillRect, FrameRect, HBRUSH, HDC, HFONT,
-    HGDIOBJ, InvalidateRect, OUT_DEFAULT_PRECIS, PAINTSTRUCT, SelectObject, SetBkMode,
-    SetTextColor, TRANSPARENT,
+    BeginPaint, CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS, CreateEllipticRgn, CreateFontW, CreatePen,
+    CreateSolidBrush, DEFAULT_CHARSET, DT_CENTER, DT_SINGLELINE, DT_VCENTER, DeleteObject,
+    DrawTextW, Ellipse, EndPaint, GetDC, GetDeviceCaps, GetMonitorInfoW, GetStockObject, HBRUSH,
+    HDC, HFONT, HGDIOBJ, HPEN, InvalidateRect, LOGPIXELSX, LineTo, MONITOR_DEFAULTTONEAREST,
+    MONITORINFO, MonitorFromPoint, MoveToEx, NULL_BRUSH, NULL_PEN, OUT_DEFAULT_PRECIS, PAINTSTRUCT,
+    PS_SOLID, ReleaseDC, RoundRect, SelectObject, SetBkMode, SetTextColor, SetWindowRgn,
+    TRANSPARENT,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    HOT_KEY_MODIFIERS, RegisterHotKey, ReleaseCapture, SetCapture, UnregisterHotKey,
+    HOT_KEY_MODIFIERS, RegisterHotKey, ReleaseCapture, SetCapture, UnregisterHotKey, VK_RETURN,
+    VK_SPACE,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, GWLP_USERDATA, GetCursorPos, GetWindowLongPtrW,
-    HWND_TOPMOST, KillTimer, LoadCursorW, PostQuitMessage, RegisterClassW, SWP_HIDEWINDOW,
-    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_SHOWWINDOW, SetTimer, SetWindowLongPtrW,
-    SetWindowPos, WINDOW_EX_STYLE, WM_DESTROY, WM_ERASEBKGND, WM_HOTKEY, WM_LBUTTONDOWN,
-    WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_PAINT, WM_TIMER, WNDCLASSW, WS_EX_NOACTIVATE,
+    AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DestroyWindow,
+    GWLP_USERDATA, GetCursorPos, GetForegroundWindow, GetWindowLongPtrW, HMENU, HWND_TOPMOST,
+    IsWindow, KillTimer, LoadCursorW, MENU_ITEM_FLAGS, MF_CHECKED, MF_GRAYED, MF_POPUP,
+    MF_SEPARATOR, MF_STRING, PostMessageW, PostQuitMessage, RegisterClassW, SWP_HIDEWINDOW,
+    SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SetForegroundWindow,
+    SetTimer, SetWindowLongPtrW, SetWindowPos, SetWindowTextW, TPM_LAYOUTRTL, TPM_NONOTIFY,
+    TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu, WINDOW_EX_STYLE, WM_CAPTURECHANGED,
+    WM_CONTEXTMENU, WM_DESTROY, WM_ERASEBKGND, WM_HOTKEY, WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP,
+    WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_NULL, WM_PAINT, WM_TIMER, WNDCLASSW, WS_EX_NOACTIVATE,
     WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 
-use crate::ui::floating::{
-    PostResult, TextDirection, UiAction, UiMailbox, UiSnapshot, state_label_fa, text_direction,
-    toggle_action,
-};
+use crate::ui::caret::BubbleKind;
+use crate::ui::floating::{PostResult, UiAction, UiMailbox, UiSnapshot, toggle_action};
 use crate::ui::hotkey::Hotkey;
-use crate::ui::layout::{self, Hit, LocalState};
+use crate::ui::layout::{self, BubbleContent, LocalState, MenuCommand, MenuNode, Visual};
 
 /// `WM_MOUSEACTIVATE` result: do not activate, do not discard the click.
 const MA_NOACTIVATE: isize = 3;
 /// Refresh timer id and period (~20 frames per second).
 const TIMER_REFRESH: usize = 1;
 const REFRESH_MS: u32 = 50;
-/// Hotkey id registered on the overlay window.
+/// Hotkey id registered on the button window.
 const HOTKEY_ID: i32 = 1;
-/// Characters of text kept visible in the small overlay.
-const VISIBLE_CHARS: usize = 400;
+/// How long a new error message stays in the caret bubble.
+const ERROR_SHOW: Duration = Duration::from_secs(8);
 
 fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain(std::iter::once(0)).collect()
@@ -65,40 +85,64 @@ fn rgb(r: u8, g: u8, b: u8) -> COLORREF {
 }
 
 struct Palette {
-    background: COLORREF,
-    header: COLORREF,
-    text: COLORREF,
-    provisional: COLORREF,
-    error: COLORREF,
-    button: COLORREF,
+    face: COLORREF,
+    ring: COLORREF,
+    glyph: COLORREF,
+    badge: COLORREF,
+    badge_text: COLORREF,
     border: COLORREF,
-    meter: COLORREF,
 }
 
-fn palette(high_contrast: bool) -> Palette {
+fn palette(visual: Visual, high_contrast: bool, warning: bool) -> Palette {
     if high_contrast {
-        Palette {
-            background: rgb(0, 0, 0),
-            header: rgb(0, 0, 0),
-            text: rgb(255, 255, 0),
-            provisional: rgb(0, 255, 255),
-            error: rgb(255, 255, 255),
-            button: rgb(0, 0, 0),
+        let face = match visual {
+            Visual::Listening => rgb(255, 0, 0),
+            Visual::Alert => rgb(255, 140, 0),
+            Visual::Working => rgb(0, 0, 160),
+            Visual::Idle => rgb(0, 0, 0),
+        };
+        return Palette {
+            face,
+            ring: if warning {
+                rgb(255, 140, 0)
+            } else {
+                rgb(0, 255, 0)
+            },
+            glyph: rgb(255, 255, 255),
+            badge: rgb(255, 255, 0),
+            badge_text: rgb(0, 0, 0),
             border: rgb(255, 255, 0),
-            meter: rgb(0, 255, 0),
-        }
-    } else {
-        Palette {
-            background: rgb(32, 33, 36),
-            header: rgb(48, 49, 54),
-            text: rgb(240, 240, 240),
-            provisional: rgb(150, 150, 150),
-            error: rgb(255, 138, 128),
-            button: rgb(66, 68, 75),
-            border: rgb(95, 99, 104),
-            meter: rgb(129, 201, 149),
-        }
+        };
     }
+    let face = match visual {
+        Visual::Idle => rgb(95, 99, 104),
+        Visual::Listening => rgb(217, 48, 37),
+        Visual::Working => rgb(66, 103, 178),
+        Visual::Alert => rgb(245, 124, 0),
+    };
+    Palette {
+        face,
+        ring: if warning {
+            rgb(255, 183, 77)
+        } else {
+            rgb(255, 205, 210)
+        },
+        glyph: rgb(255, 255, 255),
+        badge: rgb(255, 255, 255),
+        badge_text: rgb(191, 54, 12),
+        border: rgb(32, 33, 36),
+    }
+}
+
+/// A left-button press in progress.
+#[derive(Clone, Copy)]
+struct Press {
+    /// Cursor (screen) where the press started.
+    start: (i32, i32),
+    /// Cursor offset from the window origin.
+    offset: (i32, i32),
+    /// The press moved past the drag threshold.
+    dragging: bool,
 }
 
 /// Per-window state, owned by [`Overlay`] and reachable from the window
@@ -107,21 +151,28 @@ struct State {
     mailbox: UiMailbox,
     snapshot: UiSnapshot,
     local: LocalState,
-    /// Cursor offset from the window origin while dragging.
-    drag: Option<(i32, i32)>,
+    press: Option<Press>,
     /// Current window origin in screen coordinates.
     origin: (i32, i32),
-    /// The user pressed Quit, or the core went away.
+    /// Window size (diameter) in pixels.
+    size: i32,
+    /// DPI the size was computed for.
+    dpi: u32,
+    /// The user chose Quit, or the core went away.
     quit: bool,
     /// Quit also ends the thread's message loop (`PostQuitMessage`).
     post_quit: bool,
     font: HFONT,
-    font_small: HFONT,
-    /// Live words next to the text cursor (`ui.caret_preview`).
+    font_badge: HFONT,
+    /// The error message last seen and when it first appeared.
+    error_seen: Option<(String, Instant)>,
+    /// Accessible window name last set.
+    name: String,
+    /// Live words / messages next to the text cursor.
     bubble: Option<crate::ui::caret::CaretBubble>,
 }
 
-/// The native overlay window. Must be created, driven and dropped on one
+/// The native round button. Must be created, driven and dropped on one
 /// thread that pumps messages.
 pub struct Overlay {
     hwnd: HWND,
@@ -140,9 +191,10 @@ fn register_class() -> Result<(), String> {
             let instance =
                 unsafe { GetModuleHandleW(None) }.map_err(|e| format!("GetModuleHandleW: {e}"))?;
             let cursor = unsafe {
+                // IDC_HAND: the button is clickable.
                 LoadCursorW(
                     None,
-                    windows::core::PCWSTR(core::ptr::without_provenance(32512)),
+                    windows::core::PCWSTR(core::ptr::without_provenance(32649)),
                 )
             }
             .map_err(|e| format!("LoadCursorW: {e}"))?;
@@ -162,7 +214,7 @@ fn register_class() -> Result<(), String> {
         .clone()
 }
 
-fn make_font(height: i32) -> HFONT {
+fn make_font(height: i32, weight: i32) -> HFONT {
     let face = wide("Segoe UI");
     unsafe {
         CreateFontW(
@@ -170,7 +222,7 @@ fn make_font(height: i32) -> HFONT {
             0,
             0,
             0,
-            400,
+            weight,
             0,
             0,
             0,
@@ -184,12 +236,67 @@ fn make_font(height: i32) -> HFONT {
     }
 }
 
+/// Screen DPI as the process sees it (96 for a DPI-unaware process, whose
+/// windows Windows scales itself).
+fn screen_dpi() -> u32 {
+    unsafe {
+        let hdc = GetDC(None);
+        let dpi = GetDeviceCaps(Some(hdc), LOGPIXELSX);
+        ReleaseDC(None, hdc);
+        if dpi > 0 {
+            dpi as u32
+        } else {
+            layout::BASE_DPI
+        }
+    }
+}
+
+/// Work area of the monitor nearest to the point.
+fn work_area(x: i32, y: i32) -> layout::Rect {
+    let monitor = unsafe { MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONEAREST) };
+    let mut info = MONITORINFO {
+        cbSize: core::mem::size_of::<MONITORINFO>() as u32,
+        ..Default::default()
+    };
+    if unsafe { GetMonitorInfoW(monitor, &mut info) }.as_bool() {
+        let w = info.rcWork;
+        layout::Rect {
+            left: w.left,
+            top: w.top,
+            right: w.right,
+            bottom: w.bottom,
+        }
+    } else {
+        layout::Rect {
+            left: 0,
+            top: 0,
+            right: 1920,
+            bottom: 1040,
+        }
+    }
+}
+
+/// `origin` moved fully onto the monitor nearest to the button's center.
+fn on_screen(origin: (i32, i32), size: i32) -> (i32, i32) {
+    let work = work_area(origin.0 + size / 2, origin.1 + size / 2);
+    layout::clamp_origin(origin, size, work)
+}
+
+/// The path of the user's configuration file, when it exists.
+fn settings_path() -> Option<std::path::PathBuf> {
+    let path = std::env::var_os("SONES_CONFIG")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(crate::config::default_config_path);
+    path.is_file().then_some(path)
+}
+
 impl Overlay {
-    /// Create the overlay hidden at `initial.overlay_position`.
+    /// Create the button hidden at `initial.overlay_position` (pulled on
+    /// screen when needed).
     ///
-    /// `post_quit`: when the user presses Quit, also call
-    /// `PostQuitMessage` so the application's message loop ends. Tests
-    /// pass `false` and drive the window themselves.
+    /// `post_quit`: when the user chooses Quit, also call `PostQuitMessage`
+    /// so the application's message loop ends. Tests pass `false` and
+    /// drive the window themselves.
     pub fn create(
         mailbox: UiMailbox,
         initial: UiSnapshot,
@@ -198,17 +305,24 @@ impl Overlay {
         register_class()?;
         let instance =
             unsafe { GetModuleHandleW(None) }.map_err(|e| format!("GetModuleHandleW: {e}"))?;
-        let origin = initial.overlay_position;
+        let dpi = screen_dpi();
+        let size = layout::button_size(dpi);
+        let origin = on_screen(initial.overlay_position, size);
+        let name = layout::accessible_name(&initial);
         let mut state = Box::new(State {
             mailbox,
             snapshot: initial,
             local: LocalState::default(),
-            drag: None,
+            press: None,
             origin,
+            size,
+            dpi,
             quit: false,
             post_quit,
-            font: make_font(-17),
-            font_small: make_font(-14),
+            font: make_font(-layout::scale(17, dpi), 400),
+            font_badge: make_font(-layout::scale(12, dpi), 700),
+            error_seen: None,
+            name: name.clone(),
             bubble: None,
         });
         // A bubble failure only loses the preview; dictation still works.
@@ -216,18 +330,18 @@ impl Overlay {
             Ok(bubble) => state.bubble = Some(bubble),
             Err(err) => tracing::warn!(error = %err, "caret preview bubble unavailable"),
         }
-        let name = class_name();
-        let title = wide("sones");
+        let class = class_name();
+        let title = wide(&name);
         let hwnd = unsafe {
             CreateWindowExW(
                 WINDOW_EX_STYLE(WS_EX_TOOLWINDOW.0 | WS_EX_NOACTIVATE.0 | WS_EX_TOPMOST.0),
-                windows::core::PCWSTR(name.as_ptr()),
+                windows::core::PCWSTR(class.as_ptr()),
                 windows::core::PCWSTR(title.as_ptr()),
                 WS_POPUP,
                 origin.0,
                 origin.1,
-                layout::WIDTH,
-                layout::HEIGHT,
+                size,
+                size,
                 None,
                 None,
                 Some(instance.into()),
@@ -235,6 +349,15 @@ impl Overlay {
             )
         }
         .map_err(|e| format!("CreateWindowExW(overlay): {e}"))?;
+        unsafe {
+            // The window region is the circle (the system owns it after
+            // a successful call).
+            let region = CreateEllipticRgn(0, 0, size + 1, size + 1);
+            if SetWindowRgn(hwnd, Some(region), false) == 0 {
+                let _ = DeleteObject(HGDIOBJ(region.0));
+                tracing::warn!("SetWindowRgn failed; the button stays square");
+            }
+        }
         let ptr: *mut State = &mut *state;
         unsafe {
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, ptr as isize);
@@ -250,6 +373,11 @@ impl Overlay {
     /// Window handle (for tests and diagnostics).
     pub fn hwnd(&self) -> HWND {
         self.hwnd
+    }
+
+    /// Button diameter in pixels (window width and height).
+    pub fn size(&self) -> i32 {
+        self.state.size
     }
 
     /// Show without activating.
@@ -307,6 +435,11 @@ impl Overlay {
         &self.state.snapshot
     }
 
+    /// The accessible window name currently set.
+    pub fn accessible_name(&self) -> &str {
+        &self.state.name
+    }
+
     /// Whether the user asked to quit (or the core closed).
     pub fn quit_requested(&self) -> bool {
         self.state.quit
@@ -325,7 +458,7 @@ impl Drop for Overlay {
             self.state.bubble = None;
             let _ = DestroyWindow(self.hwnd);
             let _ = DeleteObject(HGDIOBJ(self.state.font.0));
-            let _ = DeleteObject(HGDIOBJ(self.state.font_small.0));
+            let _ = DeleteObject(HGDIOBJ(self.state.font_badge.0));
         }
     }
 }
@@ -349,242 +482,280 @@ fn request_quit(state: &mut State) {
     }
 }
 
+fn toggle(hwnd: HWND, state: &mut State) {
+    let action = toggle_action(state.snapshot.state);
+    post(hwnd, state, action);
+}
+
+fn move_window(hwnd: HWND, origin: (i32, i32)) {
+    unsafe {
+        let _ = SetWindowPos(
+            hwnd,
+            None,
+            origin.0,
+            origin.1,
+            0,
+            0,
+            SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER,
+        );
+    }
+}
+
 fn refresh(hwnd: HWND, state: &mut State) {
     if crate::windows::os_shutdown_requested() {
         request_quit(state);
     }
-    let Some(next) = state.mailbox.try_snapshot() else {
-        update_bubble(state);
-        return;
-    };
-    if !next.inspect_recovery {
-        state.local = LocalState::default();
-    }
-    let moved = state.drag.is_none() && next.overlay_position != state.origin;
-    if next != state.snapshot {
-        state.snapshot = next;
-        unsafe {
-            let _ = InvalidateRect(Some(hwnd), None, false);
+    if let Some(next) = state.mailbox.try_snapshot() {
+        let moved =
+            state.press.is_none() && next.overlay_position != state.snapshot.overlay_position;
+        if next != state.snapshot {
+            state.snapshot = next;
+            unsafe {
+                let _ = InvalidateRect(Some(hwnd), None, false);
+            }
+        }
+        if moved {
+            let origin = on_screen(state.snapshot.overlay_position, state.size);
+            if origin != state.origin {
+                state.origin = origin;
+                move_window(hwnd, origin);
+            }
         }
     }
-    if moved {
-        state.origin = state.snapshot.overlay_position;
-        unsafe {
-            let _ = SetWindowPos(
-                hwnd,
-                None,
-                state.origin.0,
-                state.origin.1,
-                0,
-                0,
-                SWP_NOSIZE | SWP_NOACTIVATE | windows::Win32::UI::WindowsAndMessaging::SWP_NOZORDER,
-            );
+    // Errors are shown in the bubble for a while after they appear.
+    match state.snapshot.error_fa.as_ref() {
+        Some(error) => {
+            if state
+                .error_seen
+                .as_ref()
+                .is_none_or(|(seen, _)| seen != error)
+            {
+                state.error_seen = Some((error.clone(), Instant::now()));
+            }
         }
+        None => state.error_seen = None,
+    }
+    let name = layout::accessible_name(&state.snapshot);
+    if name != state.name {
+        let text = wide(&name);
+        unsafe {
+            let _ = SetWindowTextW(hwnd, windows::core::PCWSTR(text.as_ptr()));
+        }
+        state.name = name;
     }
     update_bubble(state);
 }
 
-/// Keep the caret bubble next to the caret (it moves while the user types
-/// or clicks) and showing the newest live words while listening.
+/// Live words, Persian messages or recovery texts next to the caret.
 fn update_bubble(state: &mut State) {
-    let snap = &state.snapshot;
-    let listening = matches!(
-        snap.state,
-        crate::dictation::DictationState::Listening | crate::dictation::DictationState::Finalizing
-    );
-    let text = if snap.caret_preview && listening {
-        snap.provisional_text.clone()
-    } else {
-        String::new()
+    let fresh_error = state
+        .error_seen
+        .as_ref()
+        .is_some_and(|(_, at)| at.elapsed() < ERROR_SHOW);
+    let content = layout::bubble_content(&state.snapshot, fresh_error);
+    let high_contrast = state.snapshot.high_contrast;
+    let Some(bubble) = state.bubble.as_mut() else {
+        return;
     };
-    let high_contrast = snap.high_contrast;
-    if let Some(bubble) = state.bubble.as_mut() {
-        bubble.update(&text, high_contrast);
+    match content {
+        BubbleContent::Hidden => bubble.hide(),
+        BubbleContent::Live(text) => bubble.show(&text, high_contrast, BubbleKind::Live),
+        BubbleContent::Info(text) => bubble.show(&text, high_contrast, BubbleKind::Info),
+        BubbleContent::Alert(text) => bubble.show(&text, high_contrast, BubbleKind::Alert),
     }
 }
 
-fn to_rect(r: layout::Rect) -> RECT {
-    RECT {
-        left: r.left,
-        top: r.top,
-        right: r.right,
-        bottom: r.bottom,
+/// Select a solid pen (or none) and a solid brush (or none); returns the
+/// objects to restore and to delete.
+struct Tools {
+    old_pen: HGDIOBJ,
+    old_brush: HGDIOBJ,
+    pen: Option<HPEN>,
+    brush: Option<HBRUSH>,
+}
+
+fn select(hdc: HDC, pen: Option<(i32, COLORREF)>, brush: Option<COLORREF>) -> Tools {
+    unsafe {
+        let pen_obj = pen.map(|(width, color)| CreatePen(PS_SOLID, width.max(1), color));
+        let brush_obj = brush.map(|color| CreateSolidBrush(color));
+        let old_pen = SelectObject(
+            hdc,
+            pen_obj.map_or_else(|| GetStockObject(NULL_PEN), |p| HGDIOBJ(p.0)),
+        );
+        let old_brush = SelectObject(
+            hdc,
+            brush_obj.map_or_else(|| GetStockObject(NULL_BRUSH), |b| HGDIOBJ(b.0)),
+        );
+        Tools {
+            old_pen,
+            old_brush,
+            pen: pen_obj,
+            brush: brush_obj,
+        }
     }
 }
 
-fn draw_text(hdc: HDC, text: &str, rect: layout::Rect, color: COLORREF, extra: u32) {
+fn release(hdc: HDC, tools: Tools) {
+    unsafe {
+        SelectObject(hdc, tools.old_pen);
+        SelectObject(hdc, tools.old_brush);
+        if let Some(pen) = tools.pen {
+            let _ = DeleteObject(HGDIOBJ(pen.0));
+        }
+        if let Some(brush) = tools.brush {
+            let _ = DeleteObject(HGDIOBJ(brush.0));
+        }
+    }
+}
+
+fn circle(hdc: HDC, cx: i32, cy: i32, r: i32, fill: COLORREF) {
+    let tools = select(hdc, None, Some(fill));
+    unsafe {
+        let _ = Ellipse(hdc, cx - r, cy - r, cx + r + 1, cy + r + 1);
+    }
+    release(hdc, tools);
+}
+
+/// A microphone glyph centered at (cx, cy) with height `h`.
+fn mic_glyph(hdc: HDC, cx: i32, cy: i32, h: i32, color: COLORREF) {
+    let body_w = (h * 36 / 100).max(4);
+    let body_h = (h * 55 / 100).max(6);
+    let top = cy - h / 2;
+    let stroke = (h / 12).max(2);
+    // Capsule.
+    let tools = select(hdc, None, Some(color));
+    unsafe {
+        let _ = RoundRect(
+            hdc,
+            cx - body_w / 2,
+            top,
+            cx + body_w / 2 + 1,
+            top + body_h,
+            body_w,
+            body_w,
+        );
+    }
+    release(hdc, tools);
+    // Holder arc (lower half of a circle around the capsule), stem, base.
+    let tools = select(hdc, Some((stroke, color)), None);
+    let holder_r = body_w * 85 / 100;
+    let holder_cy = top + body_h - body_w / 2;
+    unsafe {
+        let _ = windows::Win32::Graphics::Gdi::Arc(
+            hdc,
+            cx - holder_r,
+            holder_cy - holder_r,
+            cx + holder_r,
+            holder_cy + holder_r,
+            cx - holder_r,
+            holder_cy,
+            cx + holder_r,
+            holder_cy,
+        );
+        let stem_top = holder_cy + holder_r;
+        let bottom = top + h;
+        let _ = MoveToEx(hdc, cx, stem_top, None);
+        let _ = LineTo(hdc, cx, bottom);
+        let _ = MoveToEx(hdc, cx - body_w / 2, bottom, None);
+        let _ = LineTo(hdc, cx + body_w / 2 + 1, bottom);
+    }
+    release(hdc, tools);
+}
+
+/// Three dots: "working".
+fn dots_glyph(hdc: HDC, cx: i32, cy: i32, size: i32, color: COLORREF) {
+    let r = (size / 18).max(2);
+    let gap = r * 3;
+    for dx in [-gap, 0, gap] {
+        circle(hdc, cx + dx, cy, r, color);
+    }
+}
+
+fn draw_centered(hdc: HDC, text: &str, rect: layout::Rect, color: COLORREF, font: HFONT) {
     if text.is_empty() {
         return;
     }
     let mut buf: Vec<u16> = text.encode_utf16().collect();
-    let mut r = to_rect(rect);
-    let mut format = extra;
-    if text_direction(text) == TextDirection::RightToLeft {
-        format |= DT_RTLREADING.0 | DT_RIGHT.0;
-    }
+    let mut r = windows::Win32::Foundation::RECT {
+        left: rect.left,
+        top: rect.top,
+        right: rect.right,
+        bottom: rect.bottom,
+    };
     unsafe {
+        let old = SelectObject(hdc, HGDIOBJ(font.0));
+        SetBkMode(hdc, TRANSPARENT);
         SetTextColor(hdc, color);
         DrawTextW(
             hdc,
             &mut buf,
             &mut r,
-            windows::Win32::Graphics::Gdi::DRAW_TEXT_FORMAT(format),
+            windows::Win32::Graphics::Gdi::DRAW_TEXT_FORMAT(
+                DT_CENTER.0 | DT_SINGLELINE.0 | DT_VCENTER.0,
+            ),
         );
-    }
-}
-
-fn fill(hdc: HDC, rect: layout::Rect, color: COLORREF) {
-    unsafe {
-        let brush: HBRUSH = CreateSolidBrush(color);
-        FillRect(hdc, &to_rect(rect), brush);
-        let _ = DeleteObject(HGDIOBJ(brush.0));
-    }
-}
-
-fn frame(hdc: HDC, rect: layout::Rect, color: COLORREF) {
-    unsafe {
-        let brush: HBRUSH = CreateSolidBrush(color);
-        FrameRect(hdc, &to_rect(rect), brush);
-        let _ = DeleteObject(HGDIOBJ(brush.0));
+        SelectObject(hdc, old);
     }
 }
 
 fn paint(hwnd: HWND, state: &State) {
     let snap = &state.snapshot;
-    let colors = palette(snap.high_contrast);
+    let visual = layout::visual(snap);
+    let colors = palette(visual, snap.high_contrast, snap.input_warning.is_some());
+    let size = state.size;
+    let c = size / 2;
     let mut ps = PAINTSTRUCT::default();
     let hdc = unsafe { BeginPaint(hwnd, &mut ps) };
-    let whole = layout::Rect {
-        left: 0,
-        top: 0,
-        right: layout::WIDTH,
-        bottom: layout::HEIGHT,
-    };
-    fill(hdc, whole, colors.background);
-    fill(hdc, layout::header_rect(), colors.header);
-    frame(hdc, whole, colors.border);
-    unsafe {
-        SetBkMode(hdc, TRANSPARENT);
-        SelectObject(hdc, HGDIOBJ(state.font_small.0));
-    }
-
-    let mut status = state_label_fa(snap.state).to_string();
-    if !snap.microphone_available {
-        status.push_str(" · میکروفون در دسترس نیست");
-    }
-    if let Some(warning) = snap.input_warning {
-        status.push_str(" · ");
-        status.push_str(crate::ui::floating::level_warning_fa(warning));
-    }
-    let status_color = if snap.input_warning.is_some() {
-        colors.error
+    // Border + face. While listening the face shrinks by the level ring.
+    circle(hdc, c, c, c, colors.border);
+    let inset = (size / 16).max(2);
+    let max_ring = (size / 8).max(2);
+    if visual == Visual::Listening {
+        let ring = snap
+            .input_level_db
+            .map_or(0, |db| layout::level_ring_width(db, size));
+        circle(hdc, c, c, c - 1, colors.face);
+        let inner = c - inset - max_ring;
+        if ring > 0 {
+            circle(hdc, c, c, inner + ring, colors.ring);
+        }
+        circle(hdc, c, c, inner, colors.face);
     } else {
-        colors.text
-    };
-    draw_text(
-        hdc,
-        &status,
-        layout::status_text_rect(),
-        status_color,
-        DT_SINGLELINE.0 | DT_VCENTER.0 | DT_END_ELLIPSIS.0,
-    );
-    if let Some(level_db) = snap.input_level_db {
-        // Microphone level meter (light: one frame + one filled bar).
-        let meter = layout::level_meter_rect();
-        frame(hdc, meter, colors.border);
-        let filled = layout::level_meter_fill(level_db);
-        if filled > 0 {
-            let bar_color = match snap.input_warning {
-                Some(_) => colors.error,
-                None => colors.meter,
-            };
-            fill(
+        circle(hdc, c, c, c - 1, colors.face);
+    }
+    match visual {
+        Visual::Working => dots_glyph(hdc, c, c, size, colors.glyph),
+        Visual::Alert if snap.error_fa.is_some() || !snap.microphone_available => {
+            draw_centered(
                 hdc,
+                "!",
                 layout::Rect {
-                    right: meter.left + filled,
-                    ..meter
+                    left: 0,
+                    top: 0,
+                    right: size,
+                    bottom: size,
                 },
-                bar_color,
+                colors.glyph,
+                state.font,
             );
         }
+        _ => mic_glyph(hdc, c, c, size * 46 / 100, colors.glyph),
     }
-
-    unsafe {
-        SelectObject(hdc, HGDIOBJ(state.font.0));
-    }
-    if snap.inspect_recovery {
-        let text = if snap.recovery_text.is_empty() {
-            "متنی برای بازیابی نیست."
-        } else {
-            layout::tail_chars(&snap.recovery_text, VISIBLE_CHARS)
-        };
-        let area = layout::Rect {
-            bottom: layout::provisional_text_rect().bottom,
-            ..layout::final_text_rect()
-        };
-        draw_text(hdc, text, area, colors.text, DT_WORDBREAK.0);
-    } else if let Some(error) = snap.error_fa.as_deref() {
-        draw_text(
+    if let Some(text) = layout::badge_text(layout::badge_count(snap)) {
+        let (bx, by, br) = layout::badge_circle(size);
+        circle(hdc, bx, by, br, colors.badge);
+        draw_centered(
             hdc,
-            error,
-            layout::final_text_rect(),
-            colors.error,
-            DT_WORDBREAK.0,
+            &text,
+            layout::Rect {
+                left: bx - br,
+                top: by - br,
+                right: bx + br + 1,
+                bottom: by + br + 1,
+            },
+            colors.badge_text,
+            state.font_badge,
         );
-    } else {
-        draw_text(
-            hdc,
-            layout::tail_chars(&snap.finalized_text, VISIBLE_CHARS),
-            layout::final_text_rect(),
-            colors.text,
-            DT_WORDBREAK.0,
-        );
-        unsafe {
-            SelectObject(hdc, HGDIOBJ(state.font_small.0));
-        }
-        if snap.pending_segments > 0 {
-            // follow_focus: sentences are waiting for a valid text field.
-            draw_text(
-                hdc,
-                &crate::ui::floating::pending_message_fa(snap.pending_segments),
-                layout::provisional_text_rect(),
-                colors.error,
-                DT_SINGLELINE.0 | DT_END_ELLIPSIS.0,
-            );
-        } else {
-            draw_text(
-                hdc,
-                layout::tail_chars(&snap.provisional_text, 120),
-                layout::provisional_text_rect(),
-                colors.provisional,
-                DT_SINGLELINE.0 | DT_END_ELLIPSIS.0,
-            );
-        }
-    }
-
-    unsafe {
-        SelectObject(hdc, HGDIOBJ(state.font_small.0));
-    }
-    for (i, button) in layout::buttons(snap, state.local).into_iter().enumerate() {
-        let rect = layout::button_rect(i);
-        fill(hdc, rect, colors.button);
-        frame(hdc, rect, colors.border);
-        let mut buf: Vec<u16> = button.label_fa(snap.state).encode_utf16().collect();
-        let mut r = to_rect(rect);
-        unsafe {
-            SetTextColor(hdc, colors.text);
-            DrawTextW(
-                hdc,
-                &mut buf,
-                &mut r,
-                windows::Win32::Graphics::Gdi::DRAW_TEXT_FORMAT(
-                    windows::Win32::Graphics::Gdi::DT_CENTER.0
-                        | DT_SINGLELINE.0
-                        | DT_VCENTER.0
-                        | DT_RTLREADING.0,
-                ),
-            );
-        }
     }
     unsafe {
         let _ = EndPaint(hwnd, &ps);
@@ -602,6 +773,123 @@ fn client_point(lparam: LPARAM) -> (i32, i32) {
 fn cursor() -> Option<(i32, i32)> {
     let mut p = POINT::default();
     unsafe { GetCursorPos(&mut p) }.ok().map(|_| (p.x, p.y))
+}
+
+fn append_nodes(menu: HMENU, nodes: &[MenuNode]) {
+    for node in nodes {
+        match node {
+            MenuNode::Separator => unsafe {
+                let _ = AppendMenuW(menu, MF_SEPARATOR, 0, windows::core::PCWSTR::null());
+            },
+            MenuNode::Item {
+                id,
+                label,
+                checked,
+                enabled,
+                ..
+            } => {
+                let mut flags = MF_STRING;
+                if *checked {
+                    flags |= MF_CHECKED;
+                }
+                if !*enabled {
+                    flags |= MF_GRAYED;
+                }
+                // `&` would mark a mnemonic: escape it in device names.
+                let text = wide(&label.replace('&', "&&"));
+                unsafe {
+                    let _ = AppendMenuW(
+                        menu,
+                        flags,
+                        *id as usize,
+                        windows::core::PCWSTR(text.as_ptr()),
+                    );
+                }
+            }
+            MenuNode::Submenu {
+                label,
+                items,
+                enabled,
+            } => {
+                let Ok(sub) = (unsafe { CreatePopupMenu() }) else {
+                    continue;
+                };
+                append_nodes(sub, items);
+                let mut flags: MENU_ITEM_FLAGS = MF_POPUP | MF_STRING;
+                if !*enabled {
+                    flags |= MF_GRAYED;
+                }
+                let text = wide(label);
+                unsafe {
+                    // The parent menu owns (and destroys) the submenu.
+                    let _ = AppendMenuW(
+                        menu,
+                        flags,
+                        sub.0 as usize,
+                        windows::core::PCWSTR(text.as_ptr()),
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// Show the Persian menu at the screen point and run the chosen command.
+///
+/// `TrackPopupMenu` only dismisses reliably when its owner is the
+/// foreground window, so the button is made foreground for the menu and
+/// the window that was in front before (the user's field) gets the
+/// foreground back right after, unless a command opened something else.
+fn show_menu(hwnd: HWND, state: &mut State, at: (i32, i32)) {
+    let settings = settings_path();
+    let nodes = layout::menu(&state.snapshot, state.local, settings.is_some());
+    let Ok(menu) = (unsafe { CreatePopupMenu() }) else {
+        return;
+    };
+    append_nodes(menu, &nodes);
+    let previous = unsafe { GetForegroundWindow() };
+    let chosen = unsafe {
+        let _ = SetForegroundWindow(hwnd);
+        let id = TrackPopupMenu(
+            menu,
+            TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY | TPM_LAYOUTRTL,
+            at.0,
+            at.1,
+            None,
+            hwnd,
+            None,
+        );
+        let _ = PostMessageW(Some(hwnd), WM_NULL, WPARAM(0), LPARAM(0));
+        let _ = DestroyMenu(menu);
+        id.0 as u32
+    };
+    let command = layout::command_for(&nodes, chosen);
+    let opens_window = matches!(command, Some(MenuCommand::OpenSettings));
+    if !opens_window
+        && !previous.0.is_null()
+        && previous != hwnd
+        && unsafe { IsWindow(Some(previous)) }.as_bool()
+    {
+        unsafe {
+            let _ = SetForegroundWindow(previous);
+        }
+    }
+    let Some(command) = command else {
+        return;
+    };
+    if command == MenuCommand::OpenSettings {
+        if let Some(path) = settings {
+            if let Err(err) = std::process::Command::new("notepad.exe").arg(&path).spawn() {
+                tracing::warn!(error = %err, "could not open the settings file");
+            }
+        }
+        return;
+    }
+    let (action, local) = command.press(state.snapshot.state);
+    state.local = local;
+    if let Some(action) = action {
+        post(hwnd, state, action);
+    }
 }
 
 unsafe extern "system" fn overlay_wnd_proc(
@@ -634,64 +922,94 @@ unsafe extern "system" fn overlay_wnd_proc(
         }
         WM_HOTKEY => {
             if wparam.0 as i32 == HOTKEY_ID {
-                let action = toggle_action(state.snapshot.state);
-                post(hwnd, state, action);
+                toggle(hwnd, state);
             }
             LRESULT(0)
         }
+        WM_KEYDOWN => {
+            let vk = wparam.0 as u16;
+            if vk == VK_SPACE.0 || vk == VK_RETURN.0 {
+                toggle(hwnd, state);
+                LRESULT(0)
+            } else {
+                unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
+            }
+        }
         WM_LBUTTONDOWN => {
             let (x, y) = client_point(lparam);
-            if layout::hit_test(x, y) == Hit::Drag {
-                if let Some((cx, cy)) = cursor() {
-                    state.drag = Some((cx - state.origin.0, cy - state.origin.1));
-                    unsafe { SetCapture(hwnd) };
-                }
+            if layout::hit_circle(x, y, state.size)
+                && let Some((cx, cy)) = cursor()
+            {
+                state.press = Some(Press {
+                    start: (cx, cy),
+                    offset: (cx - state.origin.0, cy - state.origin.1),
+                    dragging: false,
+                });
+                unsafe { SetCapture(hwnd) };
             }
             LRESULT(0)
         }
         WM_MOUSEMOVE => {
-            if let (Some((dx, dy)), Some((cx, cy))) = (state.drag, cursor()) {
-                state.origin = (cx - dx, cy - dy);
-                unsafe {
-                    let _ = SetWindowPos(
-                        hwnd,
-                        None,
-                        state.origin.0,
-                        state.origin.1,
-                        0,
-                        0,
-                        SWP_NOSIZE
-                            | SWP_NOACTIVATE
-                            | windows::Win32::UI::WindowsAndMessaging::SWP_NOZORDER,
-                    );
+            if let (Some(mut press), Some((cx, cy))) = (state.press, cursor()) {
+                if !press.dragging && layout::is_drag(press.start, (cx, cy), state.dpi) {
+                    press.dragging = true;
                 }
+                if press.dragging {
+                    let origin = on_screen((cx - press.offset.0, cy - press.offset.1), state.size);
+                    if origin != state.origin {
+                        state.origin = origin;
+                        move_window(hwnd, origin);
+                    }
+                }
+                state.press = Some(press);
             }
             LRESULT(0)
         }
         WM_LBUTTONUP => {
-            if state.drag.take().is_some() {
-                unsafe {
-                    let _ = ReleaseCapture();
-                }
+            let Some(press) = state.press.take() else {
+                return LRESULT(0);
+            };
+            unsafe {
+                let _ = ReleaseCapture();
+            }
+            if press.dragging {
                 let (x, y) = state.origin;
                 post(hwnd, state, UiAction::SetOverlayPosition { x, y });
-                return LRESULT(0);
-            }
-            let (x, y) = client_point(lparam);
-            if let Hit::Button(i) = layout::hit_test(x, y) {
-                let button = layout::buttons(&state.snapshot, state.local)[i];
-                let (action, local) = button.press(state.snapshot.state);
-                state.local = local;
-                if let Some(action) = action {
-                    post(hwnd, state, action);
-                } else {
-                    unsafe {
-                        let _ = InvalidateRect(Some(hwnd), None, false);
-                    }
+            } else {
+                let (x, y) = client_point(lparam);
+                if layout::hit_circle(x, y, state.size) {
+                    toggle(hwnd, state);
                 }
             }
             LRESULT(0)
         }
+        WM_CAPTURECHANGED => {
+            // Capture lost mid-press (e.g. a system dialog): a drag keeps
+            // the place it reached; a click is cancelled.
+            if let Some(press) = state.press.take()
+                && press.dragging
+            {
+                let (x, y) = state.origin;
+                post(hwnd, state, UiAction::SetOverlayPosition { x, y });
+            }
+            LRESULT(0)
+        }
+        WM_CONTEXTMENU => {
+            // From a right click (screen point) or the keyboard (-1, -1).
+            let (x, y) = client_point(lparam);
+            let at = if x == -1 && y == -1 {
+                (
+                    state.origin.0 + state.size / 2,
+                    state.origin.1 + state.size / 2,
+                )
+            } else {
+                (x, y)
+            };
+            show_menu(hwnd, state, at);
+            LRESULT(0)
+        }
+        // The menu key and Shift+F10 reach WM_CONTEXTMENU through
+        // DefWindowProc, as does a right click.
         _ => unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },
     }
 }

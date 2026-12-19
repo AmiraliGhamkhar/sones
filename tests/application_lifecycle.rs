@@ -32,9 +32,11 @@ struct FakeInjection {
     /// Whether the "user" clicked or pressed a key (real input) since the
     /// last delivery: what makes a focus change an explicit choice.
     user_input: Arc<Mutex<bool>>,
-    /// The simulated text field: everything typed into it, in order
-    /// (Sones never sends Backspace).
+    /// The simulated text field: everything typed into it, in order;
+    /// Backspace removes the last character.
     field: Arc<Mutex<String>>,
+    /// Every Backspace batch: the control that had focus and the count.
+    erased: Arc<Mutex<Vec<(WindowId, usize)>>>,
 }
 
 /// Monotonic origin for the fake platform clock.
@@ -131,6 +133,16 @@ impl InjectionPlatform for FakeInjection {
 
     fn user_input_since(&mut self, _since_ms: u64) -> bool {
         *self.user_input.lock().unwrap()
+    }
+
+    fn send_backspaces(&mut self, count: usize) -> Result<usize, RefuseReason> {
+        let mut field = self.field.lock().unwrap();
+        for _ in 0..count {
+            field.pop();
+        }
+        let focus = self.current.lock().unwrap().focus;
+        self.erased.lock().unwrap().push((focus, count));
+        Ok(count)
     }
 }
 
@@ -235,6 +247,7 @@ struct Handles {
     after_send: Arc<Mutex<Option<CurrentFocus>>>,
     user_input: Arc<Mutex<bool>>,
     field: Arc<Mutex<String>>,
+    erased: Arc<Mutex<Vec<(WindowId, usize)>>>,
 }
 
 fn build_core_full(
@@ -248,6 +261,7 @@ fn build_core_full(
     let after_send = Arc::new(Mutex::new(None));
     let user_input = Arc::new(Mutex::new(false));
     let field = Arc::new(Mutex::new(String::new()));
+    let erased = Arc::new(Mutex::new(Vec::new()));
     let sent = Arc::new(Mutex::new(Vec::new()));
     let fail_sends = Arc::new(Mutex::new(0));
     let shared_focus = Arc::new(Mutex::new(focus));
@@ -282,6 +296,7 @@ fn build_core_full(
             after_send: Arc::clone(&after_send),
             user_input: Arc::clone(&user_input),
             field: Arc::clone(&field),
+            erased: Arc::clone(&erased),
         },
         RecoveryStore::in_dir(&dir),
     )
@@ -297,6 +312,7 @@ fn build_core_full(
             after_send,
             user_input,
             field,
+            erased,
         },
     )
 }
@@ -1279,5 +1295,214 @@ fn streaming_bilingual_term_next_to_a_dose_keeps_digits_and_units() {
     // The gloss never touches the dose: digits ASCII, unit as dictated.
     assert_eq!(text, "آسپرین (aspirin) 80 میلی گرم روزانه.");
     assert!(app.review_recovery().unwrap().is_empty());
+    let _ = std::fs::remove_dir_all(h.dir);
+}
+
+// ---------------------------------------------------------------------------
+// streaming correction (`injection.stream_correction`): the final sentence
+// differs from what was typed while speaking
+// ---------------------------------------------------------------------------
+
+/// The recognizer first hears «alpha bravo» (+ «charlie» still growing),
+/// then commits «alpha brave charlie.»: the typed word «bravo» is wrong.
+fn diverging_script() -> sones::dictation::EngineFactory {
+    ScriptedEngine::builder()
+        .on_frames(
+            1600,
+            vec![AsrEvent::Partial {
+                open: vec![word("alpha", 0.0, 0.3), word("bravo", 0.3, 0.6)],
+                tail: vec![word("charlie", 0.6, 0.9)],
+            }],
+        )
+        .finish_with(vec![AsrEvent::Committed(vec![
+            word("alpha", 0.0, 0.3),
+            word("brave", 0.3, 0.6),
+            word("charlie.", 0.6, 0.9),
+        ])])
+        .build_factory(&["en"])
+}
+
+/// Streaming core with the text pipeline off (the typed text is exactly
+/// the recognizer's words) and a config tweak.
+fn correction_core(
+    focus: CurrentFocus,
+    script: sones::dictation::EngineFactory,
+    tweak: impl FnOnce(&mut Config),
+) -> (ApplicationCore<MockHost, FakeInjection>, Handles) {
+    build_core_full(
+        focus,
+        MockFailures::default(),
+        "streaming",
+        script,
+        |config| {
+            config.injection.stream_stable_ms = 100;
+            tweak(config);
+        },
+    )
+}
+
+fn erased(h: &Handles) -> Vec<(WindowId, usize)> {
+    h.erased.lock().unwrap().clone()
+}
+
+#[test]
+fn streaming_divergence_erases_only_its_own_tail_and_types_the_final_sentence() {
+    let focus = make_current(10, 11, "Edit", true, true, 0);
+    let (mut app, h) = correction_core(focus, diverging_script(), |_| {});
+    app.start().unwrap();
+    pump_until(&mut app, |_| field(&h).contains("bravo"));
+    assert_eq!(field(&h), "alpha bravo");
+    app.stop().unwrap();
+    // Only «bravo» (5 characters Sones typed) was erased, in the bound
+    // field; the final sentence is in the field and nothing was parked.
+    assert_eq!(field(&h), "alpha brave charlie.");
+    assert_eq!(erased(&h), vec![(11, 5)]);
+    assert!(app.review_recovery().unwrap().is_empty());
+    assert!(
+        app.ui_snapshot().error_fa.is_none(),
+        "a correction is not an error: {:?}",
+        app.ui_snapshot().error_fa
+    );
+    let _ = std::fs::remove_dir_all(h.dir);
+}
+
+#[test]
+fn streaming_divergence_after_user_input_appends_and_never_erases() {
+    let focus = make_current(10, 11, "Edit", true, true, 0);
+    let (mut app, h) = correction_core(focus, diverging_script(), |_| {});
+    app.start().unwrap();
+    pump_until(&mut app, |_| field(&h).contains("bravo"));
+    // The user typed into the field mid-sentence.
+    h.field.lock().unwrap().push('X');
+    *h.user_input.lock().unwrap() = true;
+    app.stop().unwrap();
+    assert!(
+        erased(&h).is_empty(),
+        "erased after user input: {:?}",
+        erased(&h)
+    );
+    // Nothing is erased; the final words after the common prefix follow.
+    assert_eq!(field(&h), "alpha bravoX brave charlie.");
+    assert!(app.review_recovery().unwrap().is_empty());
+    assert!(app.ui_snapshot().error_fa.is_none());
+    let _ = std::fs::remove_dir_all(h.dir);
+}
+
+#[test]
+fn streaming_divergence_after_a_window_switch_goes_to_recovery() {
+    let focus = make_current(10, 11, "Edit", true, true, 0);
+    let (mut app, h) = correction_core(focus, diverging_script(), |_| {});
+    app.start().unwrap();
+    pump_until(&mut app, |_| field(&h).contains("bravo"));
+    *h.focus.lock().unwrap() = make_current(20, 21, "Edit", true, true, 0);
+    *h.user_input.lock().unwrap() = true;
+    app.stop().unwrap();
+    assert!(erased(&h).is_empty(), "{:?}", erased(&h));
+    assert!(
+        sent_to(&h).iter().all(|(focus, _)| *focus == 11),
+        "typed into the other window: {:?}",
+        sent_to(&h)
+    );
+    assert_eq!(field(&h), "alpha bravo");
+    assert_eq!(
+        app.review_recovery().unwrap(),
+        vec!["alpha brave charlie.".to_string()]
+    );
+    // The button's badge counts it; clearing empties it.
+    assert_eq!(app.ui_snapshot().recovery_count, 1);
+    app.clear_recovery().unwrap();
+    assert_eq!(app.ui_snapshot().recovery_count, 0);
+    let _ = std::fs::remove_dir_all(h.dir);
+}
+
+#[test]
+fn streaming_divergence_in_a_field_that_became_a_password_field_erases_nothing() {
+    let start = browser_field("42.4000.9");
+    let (mut app, h) = correction_core(start, diverging_script(), |_| {});
+    app.start().unwrap();
+    pump_until(&mut app, |_| field(&h).contains("bravo"));
+    let mut password_uia = editable_uia();
+    password_uia.is_password = true;
+    *h.focus.lock().unwrap() = browser_field("42.4000.9").with_uia("42.4000.9", Some(password_uia));
+    app.stop().unwrap();
+    assert!(erased(&h).is_empty(), "{:?}", erased(&h));
+    assert_eq!(field(&h), "alpha bravo", "nothing more typed");
+    assert_eq!(
+        app.review_recovery().unwrap(),
+        vec!["alpha brave charlie.".to_string()]
+    );
+    let _ = std::fs::remove_dir_all(h.dir);
+}
+
+#[test]
+fn streaming_divergence_longer_than_the_cap_appends() {
+    let focus = make_current(10, 11, "Edit", true, true, 0);
+    let (mut app, h) = correction_core(focus, diverging_script(), |config| {
+        config.injection.stream_max_backspace = 4;
+    });
+    app.start().unwrap();
+    pump_until(&mut app, |_| field(&h).contains("bravo"));
+    app.stop().unwrap();
+    assert!(erased(&h).is_empty(), "{:?}", erased(&h));
+    assert_eq!(field(&h), "alpha bravo brave charlie.");
+    assert!(app.review_recovery().unwrap().is_empty());
+    let _ = std::fs::remove_dir_all(h.dir);
+}
+
+#[test]
+fn streaming_append_mode_never_erases() {
+    let focus = make_current(10, 11, "Edit", true, true, 0);
+    let (mut app, h) = correction_core(focus, diverging_script(), |config| {
+        config.injection.stream_correction = "append".into();
+    });
+    app.start().unwrap();
+    pump_until(&mut app, |_| field(&h).contains("bravo"));
+    app.stop().unwrap();
+    assert!(erased(&h).is_empty(), "{:?}", erased(&h));
+    assert_eq!(field(&h), "alpha bravo brave charlie.");
+    assert!(app.review_recovery().unwrap().is_empty());
+    let _ = std::fs::remove_dir_all(h.dir);
+}
+
+#[test]
+fn streaming_numbers_and_negations_are_never_typed_early_so_never_erased() {
+    let focus = make_current(10, 11, "Edit", true, true, 0);
+    // While speaking the recognizer hears «dose 80 mg daily»; the commit
+    // says «doze 90 mg not daily.»: the number changed and a word before it.
+    let script = ScriptedEngine::builder()
+        .on_frames(
+            1600,
+            vec![AsrEvent::Partial {
+                open: vec![
+                    word("dose", 0.0, 0.3),
+                    word("80", 0.3, 0.6),
+                    word("mg", 0.6, 0.8),
+                    word("daily", 0.8, 1.0),
+                ],
+                tail: vec![word("today", 1.0, 1.2)],
+            }],
+        )
+        .finish_with(vec![AsrEvent::Committed(vec![
+            word("doze", 0.0, 0.3),
+            word("90", 0.3, 0.6),
+            word("mg", 0.6, 0.8),
+            word("not", 0.8, 0.9),
+            word("daily.", 0.9, 1.0),
+        ])])
+        .build_factory(&["en"]);
+    let (mut app, h) = correction_core(focus, script, |_| {});
+    app.start().unwrap();
+    pump_until(&mut app, |_| field(&h).contains("dose"));
+    for _ in 0..40 {
+        app.pump_audio().unwrap();
+        app.pump_live().unwrap();
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    // Streaming paused before the number: nothing after it was typed.
+    assert_eq!(field(&h), "dose");
+    app.stop().unwrap();
+    assert_eq!(field(&h), "doze 90 mg not daily.");
+    // Only the streamed word «dose» was erased; the number never was.
+    assert_eq!(erased(&h), vec![(11, 4)]);
     let _ = std::fs::remove_dir_all(h.dir);
 }

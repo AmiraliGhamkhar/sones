@@ -1,6 +1,6 @@
 [package]
 name = "sones"
-version = "0.2.0-rc.3"
+version = "0.2.0-rc.4"
 edition = "2024"
 # Minimum follows the verified TinyASR requirement (upstream issue #7:
 # `is_multiple_of`, stable since 1.87).

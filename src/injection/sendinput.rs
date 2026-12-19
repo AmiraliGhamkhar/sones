@@ -114,3 +114,62 @@ pub fn send_ctrl_v() -> Result<(), RefuseReason> {
     }
     Ok(())
 }
+
+/// Synthesize `count` Backspace presses (streaming correction of text
+/// Sones itself just typed). Returns the number of complete presses.
+///
+/// Refuses without sending anything while a modifier key (Shift, Ctrl,
+/// Alt, Win) is physically held: Ctrl+Backspace would delete whole words
+/// and Alt/Win combinations can trigger shortcuts.
+pub fn send_backspaces(count: usize) -> Result<usize, RefuseReason> {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{
+        GetAsyncKeyState, VK_BACK, VK_CONTROL, VK_LWIN, VK_MENU, VK_RWIN, VK_SHIFT,
+    };
+
+    if count == 0 {
+        return Ok(0);
+    }
+    let held = [VK_SHIFT, VK_CONTROL, VK_MENU, VK_LWIN, VK_RWIN]
+        .iter()
+        .any(|vk| (unsafe { GetAsyncKeyState(i32::from(vk.0)) } as u16) & 0x8000 != 0);
+    if held {
+        return Err(RefuseReason::SendInputFailed {
+            delivered_units: 0,
+            planned_units: count,
+        });
+    }
+    let key = |flags: KEYBD_EVENT_FLAGS| INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 {
+            ki: KEYBDINPUT {
+                wVk: VK_BACK,
+                wScan: 0,
+                dwFlags: flags,
+                time: 0,
+                dwExtraInfo: 0,
+            },
+        },
+    };
+    let mut inputs = Vec::with_capacity(count * 2);
+    for _ in 0..count {
+        inputs.push(key(KEYBD_EVENT_FLAGS(0)));
+        inputs.push(key(KEYEVENTF_KEYUP));
+    }
+    let inserted = unsafe { SendInput(&inputs, core::mem::size_of::<INPUT>() as i32) } as usize;
+    if inserted % 2 == 1 {
+        // Never leave Backspace logically held.
+        let _ = unsafe {
+            SendInput(
+                &[key(KEYEVENTF_KEYUP)],
+                core::mem::size_of::<INPUT>() as i32,
+            )
+        };
+    }
+    if inserted == 0 {
+        return Err(RefuseReason::SendInputFailed {
+            delivered_units: 0,
+            planned_units: count,
+        });
+    }
+    Ok((inserted / 2).min(count))
+}
