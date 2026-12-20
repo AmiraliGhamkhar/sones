@@ -46,6 +46,7 @@ fn cfg(language: &str) -> EngineConfig {
         para: PathBuf::new(),
         low_cpu: false,
         decode_rtf: 0.1,
+        biasing: sones::config::BiasingConfig::default(),
     }
 }
 

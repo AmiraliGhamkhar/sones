@@ -348,8 +348,10 @@ fn asr_corrections_restore_benchmark_misrecognitions() {
     );
     assert!(run("همو گلوبین ایوانسی 7.2 درصد است").contains("HbA1c"));
     assert!(run("اشبای اکسیژن 94 درصد").contains("SpO2"));
-    assert!(run("تشخیص احتمالی پنامونی سمت چپ").contains("پنومونی"));
-    assert!(run("سیتی اسکن مغز").starts_with("سی تی اسکن"));
+    // v0.3.0: the restored Persian spelling is then written as the English
+    // clinical term by the medical lexicon (2026-12-12 decision).
+    assert!(run("تشخیص احتمالی پنامونی سمت چپ").contains("pneumonia"));
+    assert!(run("سیتی اسکن مغز").starts_with("CT scan"));
     assert!(run("بیمار به پنیسیلین حساسیت دارد").contains("پنی\u{200C}سیلین"));
 }
 

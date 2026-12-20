@@ -112,7 +112,8 @@ expected = "سابقه diabetes mellitus از 10 سال قبل دارد"
 id = "endo_insulin_04"
 domain = "endocrine"
 input = "انسولین 10 واحد قبل از شام زیر جلدی تزریق شود"
-expected = "انسولین 10 واحد قبل از شام SC تزریق شود"
+# v0.3.0: «انسولین» → insulin via data/medical_lexicon.toml (drug_class_0271).
+expected = "insulin 10 واحد قبل از شام SC تزریق شود"
 
 [[cases]]
 id = "endo_metformin_05"
@@ -210,7 +211,8 @@ expected = "اکسیژن 2 لیتر در دقیقه با کانولای بینی
 id = "resp_pneumonia_09"
 domain = "respiratory"
 input = "تشخیص احتمالی پنومونی سمت چپ است"
-expected = "تشخیص احتمالی پنومونی سمت چپ است"
+# v0.3.0: «پنومونی» → pneumonia via data/medical_lexicon.toml (diagnosis_0168).
+expected = "تشخیص احتمالی pneumonia سمت چپ است"
 
 [[cases]]
 id = "resp_ett_10"

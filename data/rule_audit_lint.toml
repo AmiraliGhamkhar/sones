@@ -54,4 +54,16 @@ reviewed_short_targets = [
   "کراتینین",   # Cr (creatinine; «کراتین» = creatine never maps here)
   "کلسیم",      # Ca
   "بعدازظهر",   # PM (joined spelling of «بعد از ظهر»; opt-in since Step 1)
+  # v0.3.0 medical lexicon (data/medical_lexicon.toml, docs/medical-dictionary-review.md):
+  # dotted / alternate written forms of the same abbreviation, normalized to the style-guide form
+  "p.o.", "p.o",     # PO
+  "i.v.", "i.v",     # IV
+  "i.m.", "i.m",     # IM
+  "SQ",              # SC (ISMP bans SQ; owner exception keeps SC)
+  "subq", "subcu", "s.c.",  # SC
+  "B/P", "B.P.",     # BP
+  "Hgb",             # Hb (style guide §2 writes Hb)
+  "زیرپوستی",        # SC (generated joined spelling of «زیر پوستی», subcutaneous)
+  "زیرزبانی",        # SL (sublingual)
+  "آرآر",            # RR (generated joined spelling of «آر آر»)
 ]

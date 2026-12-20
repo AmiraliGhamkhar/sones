@@ -1,4 +1,4 @@
-# Manual test checklist (Windows) — v0.2.0-rc.4
+# Manual test checklist (Windows) — v0.3.0
 
 For testing the release candidate on a real Windows PC. Automated Windows CI
 already covers live typing into a standard EDIT and a RichEdit control,
@@ -47,7 +47,7 @@ the sentences in §0.
 
 - [ ] Unzip `sones-windows-x64` (CI artifact or release zip) into a folder,
       e.g. `C:\sones`. `sones.exe` sits next to the `models` folder.
-- [ ] Run `sones.exe --version` in a terminal: it prints `0.2.0-rc.4`.
+- [ ] Run `sones.exe --version` in a terminal: it prints `0.3.0`.
 - [ ] Run `sones.exe --devices`: your microphone is listed.
 - [ ] Start `sones.exe` (double-click). A round microphone button appears
       at the top-left; Windows does not ask for network access.
@@ -233,7 +233,46 @@ restart sones after each change, dictate sentences 1–6.
 - [ ] Unplug the microphone during dictation: a Persian error message, no
       crash; plug it back, Start works again.
 
-## 10. Report back
+## 10. Medical dictionary and decoder biasing (v0.3.0)
+
+New in v0.3.0: the recognizer is biased toward the clinical terms of the
+owner's dictionary and nursing templates (`[asr.biasing]`, on by default),
+and the text layer writes them as the style guide does. Use the `balanced`
+profile unless a box says otherwise. Invented sentences only.
+
+Letter spellings from the templates (say the letters as in the template):
+
+- [ ] «آزمایشات سی بی سی و پی تی و پی تی تی ارسال شد» → `CBC`, `PT`, `PTT`
+      typed alone (not «سی بی سی (CBC)»). Note if «سی بی سی» comes out as
+      «30 بی 30» (known miss).
+- [ ] «پی آر هشتاد و هشت و اس پی او تو نود و شش» → `PR 88`, `SpO2 96`;
+      the numbers are exactly what you said.
+- [ ] «آی وی لاین سایز بیست دارد» → `IV-Line`, `20` unchanged.
+- [ ] «بیمار او او بی با کمک است» → `OOB`.
+
+Persian nursing words (typed in Persian, spelled correctly):
+
+- [ ] «فلبیت و قرمزی ندارد» → «فلبیت», and «ندارد» kept.
+- [ ] «دیورز مثبت است» → «دیورز».
+- [ ] «مددجو آگاه به زمان و مکان است» → «مددجو».
+
+Safety:
+
+- [ ] Numbers and negations are unchanged in every sentence above and in
+      §0 sentences 1–5 (compare with what you said, word by word).
+- [ ] 30 s of silence while listening: nothing is typed.
+- [ ] 30 s of room noise (fan, keyboard, a conversation in the background,
+      a radio): no clinical terms (CBC, PR, SpO2, IV-Line …) appear.
+- [ ] `[asr.biasing] enabled = false`, restart: the same sentences still
+      work, letter spellings may be recognized worse; nothing else changes.
+
+Speed:
+
+- [ ] `profile = "low_end"` (beam 2): dictate the sentences above while
+      watching Task Manager; note the CPU % of `sones.exe` and whether
+      sentences appear noticeably later than with `balanced`.
+
+## 11. Report back
 
 For each failed box: the section number, the app, what you said, what was
 typed (copy-paste), and the `profile` in use. Logs: run

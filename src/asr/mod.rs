@@ -5,6 +5,8 @@
 //! freezes everything. [`NullEngine`] implements the same contract without
 //! recognition so session/app logic can run (and be tested) without models.
 
+/// Decoder-level biasing toward the medical lexicon (v0.3.0).
+pub mod bias;
 pub mod model_assets;
 pub mod tiny;
 pub mod transcript;
@@ -79,6 +81,8 @@ pub struct EngineConfig {
     /// only used by TinyASR when no clock is passed, and Sones always
     /// passes one.
     pub decode_rtf: f32,
+    /// Decoder biasing toward the medical lexicon (`[asr.biasing]`).
+    pub biasing: crate::config::BiasingConfig,
 }
 
 impl EngineConfig {
@@ -110,6 +114,7 @@ impl EngineConfig {
             para: config.asr.para.clone(),
             low_cpu: config.asr.effective_low_cpu(),
             decode_rtf: config.asr.decode_rtf,
+            biasing: config.asr.biasing.clone(),
         }
     }
 

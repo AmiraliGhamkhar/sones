@@ -55,6 +55,9 @@ pub mod fidelity;
 /// Scientific-format stage: unit spacing/case, fixed symbols (Phase 5).
 pub mod formatter;
 pub mod fst;
+/// Medical lexicon (`data/medical_lexicon.toml`): text-layer rules and the
+/// decoder's bias phrases (v0.3.0).
+pub mod lexicon;
 pub mod negation;
 pub mod normalize;
 pub mod numbers;
@@ -221,13 +224,17 @@ impl Stage {
 
 impl Pipeline {
     /// Builds the pipeline with the shipped rule set
-    /// (`data/corrections.toml`, 841 rules).
+    /// (`data/corrections.toml`, 841 rules, plus the rules derived from
+    /// `data/medical_lexicon.toml`, [`lexicon`]).
     pub fn new(
         options: NormalizeOptions,
         enable_context_dependent: bool,
     ) -> Result<Self, PipelineError> {
         let mut engine = terminology::TerminologyEngine::new(options, enable_context_dependent);
-        let raw = terminology::builtin_rule_tables().map_err(PipelineError::Table)?;
+        let mut raw = terminology::builtin_rule_tables().map_err(PipelineError::Table)?;
+        // v0.3.0: rules derived from the medical lexicon for spoken forms and
+        // written variants no table maps yet (existing decisions win).
+        raw.extend(lexicon::builtin_rule_tables().map_err(PipelineError::Table)?);
         engine.load(&raw)?;
         let asr_fixes = asr_fix_engine(options)?;
         let allowed_identifiers = allowed_identifiers(&[&engine, &asr_fixes]);
