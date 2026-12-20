@@ -67,10 +67,10 @@ pub const MODEL_NOTICES: &[Notice] = &[
 pub const NOTICES: &[Notice] = &[
     Notice {
         component: "tinyasr",
-        version: "commit 8ca4715e57fce38e7e48a3fc2558776dd29b1d53",
+        version: "commit 8ca4715e57fce38e7e48a3fc2558776dd29b1d53 + sones patch (2026-12-20)",
         license: "GPL-3.0-or-later",
         source: "https://github.com/dkaraush/tinyasr",
-        reason: "offline streaming ASR engine (asr::tiny)",
+        reason: "offline streaming ASR engine (asr::tiny); modified by sones: contextual-biasing hook, third_party/tinyasr/PATCHES.md",
     },
     Notice {
         component: "unicode-normalization",

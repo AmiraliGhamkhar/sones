@@ -353,6 +353,13 @@ def run_one(binary: Path, project_root: Path, sample: dict[str, Any], timeout: i
         config.write(f"beam = {settings['beam']}\nthreads = {settings['threads']}\n")
         config.write(f"low_cpu = {str(settings['low_cpu']).lower()}\n")
         config.write(f"decode_rtf = {settings['decode_rtf']}\n")
+        if settings.get("biasing") is not None:
+            # v0.3.0: decoder biasing toward the medical lexicon, on/off + weights
+            config.write("\n[asr.biasing]\n")
+            config.write(f"enabled = {str(settings['biasing']).lower()}\n")
+            for key in ("weight", "completion", "max_boost", "max_blank_prob", "min_token_logp"):
+                if settings.get(f"bias_{key}") is not None:
+                    config.write(f"{key} = {settings[f'bias_{key}']}\n")
         if not settings.get("processing", True):
             config.write("\n[processing]\nenabled = false\n")
         config_path = Path(config.name)
@@ -573,6 +580,10 @@ def main() -> int:
     parser.add_argument("--beam", type=int, default=4, choices=range(1, 17))
     parser.add_argument("--low-cpu", action="store_true")
     parser.add_argument("--decode-rtf", type=float, default=0.1)
+    parser.add_argument("--biasing", choices=("on", "off"), default=None,
+                        help="[asr.biasing] enabled (default: the shipped config)")
+    for key in ("weight", "completion", "max_boost", "max_blank_prob", "min_token_logp"):
+        parser.add_argument(f"--bias-{key.replace('_', '-')}", type=float, default=None)
     parser.add_argument("--no-processing", action="store_true",
                         help="score raw recognizer output (text pipeline disabled)")
     parser.add_argument("--include-text", action="store_true",
@@ -582,6 +593,10 @@ def main() -> int:
         parser.error("--decode-rtf must be between 0.01 and 2.0")
     settings = {
         "threads": args.threads, "beam": args.beam,
+        "biasing": None if args.biasing is None else args.biasing == "on",
+        "bias_weight": args.bias_weight, "bias_completion": args.bias_completion,
+        "bias_max_boost": args.bias_max_boost, "bias_max_blank_prob": args.bias_max_blank_prob,
+        "bias_min_token_logp": args.bias_min_token_logp,
         "low_cpu": args.low_cpu, "decode_rtf": args.decode_rtf,
         "processing": not args.no_processing, "include_text": args.include_text,
     }

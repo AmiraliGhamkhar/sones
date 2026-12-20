@@ -33,6 +33,8 @@
 #[macro_use] // vec! in every module, also without std
 extern crate alloc;
 
+// SONES PATCH: contextual-biasing hook (see PATCHES.md)
+mod bias;
 mod compat;
 mod fbank;
 #[cfg(feature = "c-api")]
@@ -56,6 +58,7 @@ use alloc::boxed::Box;
 use alloc::string::String;
 use alloc::vec::Vec;
 
+pub use bias::Bias;
 pub use file::Transcription;
 pub use session::Session;
 pub use vad::{Vad, VadState};
@@ -187,6 +190,17 @@ impl Models {
         let r = body();
         pool::clear(); // the pass's temporary buffers
         r
+    }
+
+    /// SONES PATCH: bias the RNN-T beam search of the full-context pass toward host-listed phrases ([`Bias`]); None
+    /// (the default) is the upstream behaviour. Greedy decoding (beam 1) and TDT models are never biased.
+    pub fn set_bias(&mut self, bias: Option<alloc::sync::Arc<dyn Bias>>) {
+        self.asr.bias = bias;
+    }
+
+    /// SONES PATCH: the recognizer's output pieces (`▁` marks a word start), for host-side tooling and tests.
+    pub fn pieces(&self) -> &[String] {
+        &self.asr.pieces
     }
 
     /// The languages of the recognizer: the codes its file names, in its order.

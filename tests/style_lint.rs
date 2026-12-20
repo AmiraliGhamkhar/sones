@@ -72,6 +72,11 @@ fn all_rows() -> Vec<RuleRow> {
         "asr_corrections.toml",
         sones::processing::asr_correction_tables().unwrap(),
     ));
+    // v0.3.0: rules derived from data/medical_lexicon.toml obey the same lint.
+    rows.extend(rows_from(
+        "medical_lexicon.toml",
+        sones::processing::lexicon::builtin_rule_tables().unwrap(),
+    ));
     rows
 }
 

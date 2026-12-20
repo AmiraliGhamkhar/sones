@@ -1404,6 +1404,8 @@ pub struct Hyp {
     logp: f32,
     toks: Vec<Token>,
     pending: bool, // TDT beam: the last token is not yet in `dec` (advanced only if the hypothesis survives pruning)
+    bs: u32,       // SONES PATCH: contextual-bias state (crate::bias)
+    bz: f32,       // SONES PATCH: sum of the bias deltas (not part of logp)
 }
 
 struct DecConv2 {
@@ -1437,6 +1439,8 @@ pub struct Model {
     pub left: usize,
     pub chunk: usize,
     pub pieces: Vec<String>,
+    /// SONES PATCH: optional contextual biasing of the RNN-T beam search (crate::bias); None = upstream behaviour.
+    pub bias: Option<alloc::sync::Arc<dyn crate::bias::Bias>>,
     /// The languages, in the model's order (its lang_embed rows and output blocks).
     pub langs: Vec<LangInfo>,
     /// VAD speech hysteresis thresholds: speech starts above `vad_on` and ends at or below `vad_off` (TZF7: "vad_on" /
@@ -2011,6 +2015,7 @@ impl Model {
             left,
             chunk,
             pieces: core::mem::take(&mut w.pieces),
+            bias: None,
             langs,
             vad_on,
             vad_off,
@@ -2345,6 +2350,11 @@ impl Model {
     /// modified_beam_search (icefall beam_search.py): per frame, every hypothesis is extended by its log-softmax over the
     /// language's tokens; the `beam` best (hypothesis, token) pairs survive, blank keeping the text; at most one token
     /// per frame; hypotheses with the same tokens are merged (log-add). Continues from `hyps`.
+    ///
+    /// SONES PATCH: with `bias` (crate::bias), each non-blank candidate's score also gets the host's bias delta before
+    /// pruning (gated: only on frames whose blank probability is at most `max_blank_prob` and only for tokens whose
+    /// log-probability is at least `min_token_logp`; a gated-out token aborts any open match). Returns true when a
+    /// nonzero delta reached a kept candidate (else the result is exactly the unbiased search's).
     fn beam_rnnt(
         &self,
         enc: &[f32],
@@ -2353,15 +2363,24 @@ impl Model {
         hyps: &mut Vec<Hyp>,
         frame0: u32,
         beam: usize,
-    ) {
+        bias: Option<&dyn crate::bias::Bias>,
+    ) -> bool {
         for h in hyps.iter_mut() {
             self.ensure_lang(&mut h.dec, lang);
         }
         let ep = self.joiner.enc.apply(enc, t);
         let mut ihc = IhCache::default();
         let (out, ids) = &self.joiner.out[lang];
+        let blank_k = ids.iter().position(|&id| id == 0);
+        let (max_blank_lp, min_lp) = match bias {
+            Some(b) => (ln(b.max_blank_prob().clamp(1e-6, 1.0)), b.min_token_logp()),
+            None => (0.0, 0.0),
+        };
+        let mut fired = false;
+        // (score, hyp, output index, token logp, bias state, bias delta)
+        let mut cand: Vec<(f32, usize, usize, f32, u32, f32)> = Vec::new();
         for i in 0..t {
-            let mut cand: Vec<(f32, usize, usize, f32)> = Vec::new(); // (score, hyp, output index, token logp)
+            cand.clear();
             let nh = hyps.len();
             let hrows = self.joint_rows(&ep, i, &hyps.iter().map(|h| &h.dec).collect::<Vec<_>>());
             let lg = out.apply(&hrows, nh);
@@ -2370,18 +2389,44 @@ impl Model {
                 let logit = &lg[hi * vn..(hi + 1) * vn];
                 let m = logit.iter().cloned().fold(f32::MIN, f32::max);
                 let lse = crate::kernels::log_sum_exp(logit, m);
+                let base = hy.logp + hy.bz;
+                let Some(b) = bias else {
+                    for (k, &v) in logit.iter().enumerate() {
+                        cand.push((base + v - lse, hi, k, v - lse, 0, 0.0));
+                    }
+                    continue;
+                };
+                let open = blank_k.is_none_or(|bk| logit[bk] - lse <= max_blank_lp);
+                let aborted = b.abort(hy.bs);
                 for (k, &v) in logit.iter().enumerate() {
-                    cand.push((hy.logp + v - lse, hi, k, v - lse));
+                    let lp = v - lse;
+                    let id = ids[k];
+                    let (ns, d) = if id == 0 || id == crate::text::EOU_TOKEN {
+                        (hy.bs, 0.0)
+                    } else if open && lp >= min_lp {
+                        let p = self.pieces.get(id as usize).map_or("", |s| s.as_str());
+                        if p.starts_with('<') && p.ends_with('>') {
+                            (hy.bs, 0.0) // a control token writes no text
+                        } else {
+                            b.step(hy.bs, &p.replace('\u{2581}', " "))
+                        }
+                    } else {
+                        aborted
+                    };
+                    cand.push((base + lp + d, hi, k, lp, ns, d));
                 }
             }
             let n = beam.min(cand.len());
             cand.select_nth_unstable_by(n - 1, |a, b| b.0.total_cmp(&a.0));
             cand.truncate(n);
             let mut next: Vec<Hyp> = Vec::with_capacity(n);
-            for &(score, hi, k, lp) in &cand {
+            for &(_score, hi, k, lp, ns, d) in &cand {
                 let id = ids[k];
                 let mut hy = hyps[hi].clone();
-                hy.logp = score;
+                hy.logp += lp;
+                hy.bs = ns;
+                hy.bz += d;
+                fired |= d != 0.0;
                 if id != 0 {
                     hy.toks.push(Token {
                         id,
@@ -2416,6 +2461,7 @@ impl Model {
             self.advance_batch(&mut decs, &pend, &mut ihc);
             *hyps = next;
         }
+        fired
     }
 
     fn beam_tdt(
@@ -2548,7 +2594,27 @@ impl Model {
             logp: 0.0,
             toks: Vec::new(),
             pending: false,
+            bs: 0,
+            bz: 0.0,
         }]
+    }
+
+    /// SONES PATCH: the best hypothesis by acoustic + settled bias score.
+    fn best_biased(hyps: &[Hyp], b: &dyn crate::bias::Bias) -> Vec<Token> {
+        let total = |h: &Hyp| h.logp + h.bz + b.finish(h.bs);
+        hyps.iter()
+            .max_by(|x, y| total(x).total_cmp(&total(y)))
+            .map(|h| h.toks.clone())
+            .unwrap_or_default()
+    }
+
+    /// SONES PATCH: the plain text of tokens (pieces joined, `▁` as a space), for the bias guard.
+    fn token_text(&self, toks: &[Token]) -> String {
+        let mut s = String::new();
+        for k in toks.iter().filter(|k| k.id != crate::text::EOU_TOKEN) {
+            s.push_str(self.pieces.get(k.id as usize).map_or("", |p| p.as_str()));
+        }
+        s.replace('\u{2581}', " ").trim().into()
     }
 
     fn best(hyps: &[Hyp]) -> Vec<Token> {
@@ -2656,8 +2722,29 @@ impl Model {
                 if let Some(dur) = &self.dur {
                     return self.beam_tdt(dur, enc, te, lang, beam);
                 }
+                // SONES PATCH: contextual biasing (crate::bias) with a consensus guard against the unbiased search.
+                if let Some(b) = self.bias.as_deref() {
+                    let mut hyps = self.start_beam(lang);
+                    for h in hyps.iter_mut() {
+                        h.bs = b.start();
+                    }
+                    let fired = self.beam_rnnt(enc, te, lang, &mut hyps, 0, beam, Some(b));
+                    let biased = Model::best_biased(&hyps, b);
+                    if !fired {
+                        return biased; // no delta ever reached a kept candidate: identical to the plain search
+                    }
+                    let mut plain_h = self.start_beam(lang);
+                    self.beam_rnnt(enc, te, lang, &mut plain_h, 0, beam, None);
+                    let plain = Model::best(&plain_h);
+                    let same = plain.len() == biased.len()
+                        && plain.iter().zip(&biased).all(|(a, b)| a.id == b.id);
+                    if same || b.accept(&self.token_text(&plain), &self.token_text(&biased)) {
+                        return biased;
+                    }
+                    return plain;
+                }
                 let mut hyps = self.start_beam(lang);
-                self.beam_rnnt(enc, te, lang, &mut hyps, 0, beam);
+                self.beam_rnnt(enc, te, lang, &mut hyps, 0, beam, None);
                 return Model::best(&hyps);
             }
             let mut dec = Decoding::new(self, lang);

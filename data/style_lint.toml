@@ -15,7 +15,12 @@ capitalized_words = [
 ]
 
 # Whole targets that are proper names of instruments (every word capitalized).
-capitalized_phrases = ["Morse Fall Scale", "Glasgow Coma Scale"]
+capitalized_phrases = [
+  "Morse Fall Scale", "Glasgow Coma Scale",
+  # v0.3.0: written exactly as the owner's nursing templates write them
+  # (data/lexicon/nursing_templates_fa.txt, docs/medical-dictionary-review.md)
+  "IV-Line", "Bed Side Up",
+]
 
 # ISMP error-prone forms (and style-guide rejects) never allowed as the target
 # of an applied rule. A rule may only carry one if it is `unsafe` or

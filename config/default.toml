@@ -75,6 +75,31 @@ decode_rtf = 0.1
 # from the model file (TZF7 "vad_on"/"vad_off", default 0.5/0.35) and
 # exposes no override.
 
+[asr.biasing]
+# Decoder-level biasing toward the medical lexicon (v0.3.0): the beam search
+# of the full-context pass prefers the lexicon's spoken clinical forms
+# («سی بی سی», «آی وی لاین», «فلبیت» ...) when the audio supports them.
+# Needs beam >= 2 (the low_end profile's beam 2 works; greedy beam 1 is never
+# biased). Numbers, number words and negations are never biased, and a
+# biased result that changes them is replaced by the unbiased one (guard).
+enabled = true
+# Bonus per matched letter and per completed phrase (nats), and the cap on
+# one phrase's letter bonus. Tuned on the dev split of
+# benchmarks/fa_nursing_synthetic (docs/benchmark-v0.3.0-lexicon-biasing.md).
+weight = 0.8
+completion = 1.5
+max_boost = 6.0
+# Never on silence: bias only on frames whose blank probability is at most
+# max_blank_prob, and only tokens whose log-probability is >= min_token_logp.
+max_blank_prob = 0.95
+min_token_logp = -6.0
+# Keep the unbiased words when biasing would change numbers, units, digit
+# identifiers or negations.
+guard = true
+# Lexicon file; empty = the built-in data/medical_lexicon.toml. A custom file
+# must pass the same validation (scripts/build_medical_lexicon.py format).
+lexicon = ""
+
 [session]
 # Endpointing: how the session controller reacts to end-of-utterance
 # signals (TinyASR's Eou event, or the silence fallback below).

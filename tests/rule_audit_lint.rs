@@ -71,6 +71,11 @@ fn all_rows() -> Vec<Row> {
         "asr_corrections.toml",
         &sones::processing::asr_correction_tables().unwrap(),
     ));
+    // v0.3.0: rules derived from data/medical_lexicon.toml obey the same lint.
+    rows.extend(rows_from(
+        "medical_lexicon.toml",
+        &sones::processing::lexicon::builtin_rule_tables().unwrap(),
+    ));
     rows
 }
 
@@ -181,7 +186,9 @@ const REDUNDANT_ZWNJ_COPIES: usize = 96;
 fn engines_load_without_conflicts_or_fidelity_refusals() {
     for context in [false, true] {
         let mut engine = TerminologyEngine::new(NormalizeOptions::default(), context);
-        let loaded = engine.load(&builtin_rule_tables().unwrap()).unwrap();
+        let mut raw = builtin_rule_tables().unwrap();
+        raw.extend(sones::processing::lexicon::builtin_rule_tables().unwrap());
+        let loaded = engine.load(&raw).unwrap();
         assert!(
             loaded.load_result.conflicts.is_empty(),
             "context={context}: {:?}",

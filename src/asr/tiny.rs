@@ -39,6 +39,37 @@ pub struct AsrModels {
     inner: &'static Models,
     languages: Vec<String>,
     capabilities: ModelCapabilities,
+    bias_phrases: usize,
+}
+
+/// The lexicon bias for `cfg`, or `None` when biasing is off or cannot act
+/// (greedy decoding). A configured lexicon file that is missing or invalid is
+/// an error (a silently ignored safety-relevant file would be worse).
+fn load_bias(cfg: &EngineConfig) -> Result<Option<super::bias::LexiconBias>, AsrError> {
+    if !cfg.biasing.enabled {
+        tracing::info!("lexicon biasing disabled (asr.biasing.enabled = false)");
+        return Ok(None);
+    }
+    if cfg.beam < 2 {
+        tracing::info!("lexicon biasing inactive: greedy decoding (beam 1)");
+        return Ok(None);
+    }
+    let lexicon = if cfg.biasing.lexicon.as_os_str().is_empty() {
+        crate::processing::lexicon::Lexicon::builtin()
+    } else {
+        crate::processing::lexicon::Lexicon::from_path(&cfg.biasing.lexicon)
+    }
+    .map_err(|e| AsrError::ModelInvalid {
+        path: cfg.biasing.lexicon.clone(),
+        reason: e.to_string(),
+    })?;
+    let bias = super::bias::LexiconBias::new(&lexicon, cfg.biasing.params());
+    tracing::info!(
+        phrases = bias.phrase_count(),
+        version = %lexicon.version,
+        "lexicon biasing enabled"
+    );
+    Ok(Some(bias))
 }
 
 impl std::fmt::Debug for AsrModels {
@@ -79,6 +110,12 @@ impl AsrModels {
                 .map_err(|reason| engine_rejection(&cfg.para, reason))?;
             tracing::info!(path = %cfg.para.display(), "tinypar paragraph model loaded");
         }
+        // v0.3.0: decoder biasing toward the medical lexicon (beam >= 2).
+        let bias = load_bias(cfg)?;
+        let biasing = bias.as_ref().map(|b| b.phrase_count()).unwrap_or(0);
+        if let Some(b) = bias {
+            models.set_bias(Some(std::sync::Arc::new(b)));
+        }
         // Worker threads for the engine (requirement: configurable thread
         // count); 1 = calling thread only, the tinyasr default.
         models.set_threads(cfg.threads.max(1));
@@ -89,7 +126,14 @@ impl AsrModels {
             inner: Box::leak(Box::new(models)),
             languages,
             capabilities,
+            bias_phrases: biasing,
         })
+    }
+
+    /// Number of lexicon phrases the decoder is biased toward (0 = biasing
+    /// off).
+    pub fn bias_phrases(&self) -> usize {
+        self.bias_phrases
     }
 
     /// Verified capabilities of the loaded recognizer (detected from the
@@ -262,6 +306,7 @@ mod tests {
             para: std::path::PathBuf::new(),
             low_cpu: false,
             decode_rtf: 0.1,
+            biasing: crate::config::BiasingConfig::default(),
         }
     }
 

@@ -118,6 +118,65 @@ pub struct AsrConfig {
     /// re-decodes only when no clock is available (Sones always passes a
     /// monotonic clock, so this is a fallback).
     pub decode_rtf: f32,
+    /// `[asr.biasing]`: decoder-level biasing toward the medical lexicon
+    /// (v0.3.0). Kept last so the TOML writer puts the sub-table after the
+    /// plain keys.
+    pub biasing: BiasingConfig,
+}
+
+/// `[asr.biasing]` — contextual biasing of the beam search toward the
+/// medical lexicon's spoken forms ([`crate::asr::bias`]).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct BiasingConfig {
+    /// Bias the full-context beam search (beam >= 2) toward the lexicon.
+    pub enabled: bool,
+    /// Bonus per matched letter, nats (0 < weight <= 2).
+    pub weight: f32,
+    /// Extra bonus for a completed phrase, nats (0..=5).
+    pub completion: f32,
+    /// Cap on one phrase's letter bonus, nats (0 < max_boost <= 10).
+    pub max_boost: f32,
+    /// Bias only on frames whose blank probability is at most this
+    /// (0.5..=1.0): biasing never adds words on silence.
+    pub max_blank_prob: f32,
+    /// Bias only tokens at least this probable, as a log-probability
+    /// (-20..=0).
+    pub min_token_logp: f32,
+    /// Keep the unbiased words whenever biasing would change numbers,
+    /// units, digit identifiers or negations (strongly recommended).
+    pub guard: bool,
+    /// Lexicon file; empty = the built-in `data/medical_lexicon.toml`.
+    pub lexicon: PathBuf,
+}
+
+impl Default for BiasingConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            weight: 0.8,
+            completion: 1.5,
+            max_boost: 6.0,
+            max_blank_prob: 0.95,
+            min_token_logp: -6.0,
+            guard: true,
+            lexicon: PathBuf::new(),
+        }
+    }
+}
+
+impl BiasingConfig {
+    /// The engine parameters.
+    pub fn params(&self) -> crate::asr::bias::BiasParams {
+        crate::asr::bias::BiasParams {
+            weight: self.weight,
+            completion: self.completion,
+            max_boost: self.max_boost,
+            max_blank_prob: self.max_blank_prob,
+            min_token_logp: self.min_token_logp,
+            guard: self.guard,
+        }
+    }
 }
 
 /// Engine presets selected by `asr.profile`.
@@ -446,6 +505,7 @@ impl Default for AsrConfig {
             threads: None,
             low_cpu: None,
             decode_rtf: 0.1,
+            biasing: BiasingConfig::default(),
         }
     }
 }
@@ -656,6 +716,28 @@ impl Config {
         }
         if !(0.01..=2.0).contains(&self.asr.decode_rtf) {
             return Err(invalid("asr.decode_rtf", "must be between 0.01 and 2.0"));
+        }
+        let b = &self.asr.biasing;
+        if !(b.weight > 0.0 && b.weight <= 2.0) {
+            return Err(invalid("asr.biasing.weight", "must be in (0, 2]"));
+        }
+        if !(0.0..=5.0).contains(&b.completion) {
+            return Err(invalid("asr.biasing.completion", "must be between 0 and 5"));
+        }
+        if !(b.max_boost > 0.0 && b.max_boost <= 10.0) {
+            return Err(invalid("asr.biasing.max_boost", "must be in (0, 10]"));
+        }
+        if !(0.5..=1.0).contains(&b.max_blank_prob) {
+            return Err(invalid(
+                "asr.biasing.max_blank_prob",
+                "must be between 0.5 and 1.0",
+            ));
+        }
+        if !(-20.0..=0.0).contains(&b.min_token_logp) {
+            return Err(invalid(
+                "asr.biasing.min_token_logp",
+                "must be between -20 and 0",
+            ));
         }
         match self.session.eou_policy.as_str() {
             "record" | "signal" | "auto-stop" => {}
@@ -902,6 +984,34 @@ mod tests {
             .validate()
             .unwrap_err();
         assert!(err.to_string().contains("stream_max_backspace"), "{err}");
+    }
+
+    #[test]
+    fn biasing_defaults_and_validation() {
+        let cfg = Config::default();
+        assert!(cfg.asr.biasing.enabled);
+        assert!(cfg.asr.biasing.guard);
+        assert!(cfg.asr.biasing.lexicon.as_os_str().is_empty());
+        let off = Config::from_toml_str("[asr.biasing]\nenabled = false\n").unwrap();
+        assert!(!off.asr.biasing.enabled);
+        off.validate().unwrap();
+        for bad in [
+            "weight = 0.0",
+            "weight = 3.0",
+            "max_boost = 50.0",
+            "max_blank_prob = 0.1",
+            "min_token_logp = 1.0",
+            "completion = -1.0",
+        ] {
+            let err = Config::from_toml_str(&format!("[asr.biasing]\n{bad}\n"))
+                .unwrap()
+                .validate()
+                .unwrap_err();
+            assert!(err.to_string().contains("asr.biasing"), "{bad}: {err}");
+        }
+        // a saved configuration round-trips with the sub-table
+        let text = toml::to_string_pretty(&cfg).unwrap();
+        assert_eq!(Config::from_toml_str(&text).unwrap(), cfg);
     }
 
     #[test]

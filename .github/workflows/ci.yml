@@ -172,6 +172,11 @@ jobs:
       - name: cargo build --release (Windows x64)
         run: cargo build --release --all-features --offline
 
+      # Decoder biasing on the real models (v0.3.0). Release-only: the
+      # unoptimized decode is >100 s per test (tests/asr_bias.rs header).
+      - name: cargo test --release asr_bias (decoder biasing, real models)
+        run: cargo test --release --all-features --offline --test asr_bias
+
       - name: Smoke-run the binary
         run: |
           target\release\sones.exe --version

@@ -1,0 +1,187 @@
+# Persian nursing-report dictation sentences for the lexicon-biasing benchmark (v0.3.0).
+#
+# Built from the owner's nursing templates (data/lexicon/nursing_templates_fa.txt) with
+# invented values; they describe no real patient. `text` is what the TTS engine reads, written
+# the way a nurse SAYS it (English abbreviations as Persian letter names: «سی بی سی»), so it is
+# also the reference for recognizer-level WER (scripts/benchmark_asr.py --no-processing).
+# `medical_terms` are the lexicon spoken forms that must be recognized (term recall);
+# `term_format` the Latin forms the text pipeline must then type.
+# `split`: dev = used to tune [asr.biasing]; test = reported only (never tuned on).
+# plain_* sentences carry no lexicon term (anti-context: biasing must not hurt them).
+
+[[s]]
+id = "vitals_d01"
+split = "dev"
+text = "علائم حیاتی شامل پی آر 88 و اس پی او تو 96 و بی پی 120 روی 80 می باشد"
+medical_terms = ["علائم حیاتی", "پی آر", "اس پی او تو", "بی پی"]
+term_format = ["PR", "SpO2", "BP"]
+
+[[s]]
+id = "labs_d02"
+split = "dev"
+text = "آزمایشات سی بی سی و پی تی و پی تی تی ارسال شد"
+medical_terms = ["سی بی سی", "پی تی", "پی تی تی"]
+term_format = ["CBC", "PT", "PTT"]
+
+[[s]]
+id = "ivline_d03"
+split = "dev"
+text = "آی وی لاین سایز 20 از دست چپ فیکس شد و فلبیت ندارد"
+medical_terms = ["آی وی لاین", "فلبیت"]
+term_format = ["IV-Line"]
+
+[[s]]
+id = "oob_d04"
+split = "dev"
+text = "بیمار او او بی با کمک می باشد و نرس کال در دسترس است"
+medical_terms = ["او او بی", "نرس کال"]
+term_format = ["OOB"]
+
+[[s]]
+id = "output_d05"
+split = "dev"
+text = "دیورز مثبت و دیفیکیشن مثبت می باشد"
+medical_terms = ["دیورز", "دیفیکیشن"]
+
+[[s]]
+id = "morse_d06"
+split = "dev"
+text = "مددجو از نظر مقیاس مورس نمره 45 و برادن 16 می گیرد"
+medical_terms = ["مددجو", "مورس", "برادن"]
+
+[[s]]
+id = "icu_d07"
+split = "dev"
+text = "بیمار با تشخیص پنومونی در بخش آی سی یو بستری شد"
+medical_terms = ["پنومونی", "آی سی یو"]
+term_format = ["ICU"]
+
+[[s]]
+id = "cbc_d08"
+split = "dev"
+text = "هموگلوبین 11 و پلاکت 250 هزار گزارش شد"
+medical_terms = ["هموگلوبین", "پلاکت"]
+
+[[s]]
+id = "isbar_d09"
+split = "dev"
+text = "بیمار به روش آیزبار تحویل گرفته شد و پانسمان تمیز و خشک است"
+medical_terms = ["آیزبار", "پانسمان"]
+term_format = ["ISBAR"]
+
+[[s]]
+id = "skin_d10"
+split = "dev"
+text = "تورگور پوستی و اکیموز بررسی شد"
+medical_terms = ["تورگور پوستی", "اکیموز"]
+
+[[s]]
+id = "neuro_d11"
+split = "dev"
+text = "زمان پرشدگی مویرگی کمتر از 3 ثانیه است و نورووسکولار طبیعی است"
+medical_terms = ["زمان پرشدگی مویرگی", "نورووسکولار"]
+
+[[s]]
+id = "ortho_d12"
+split = "dev"
+text = "جوراب واریس پوشانده شد و اندام در تراکشن قرار دارد"
+medical_terms = ["جوراب واریس", "تراکشن"]
+
+[[s]]
+id = "vitals_t01"
+split = "test"
+text = "بی پی بیمار 130 روی 85 و پی آر 92 و آر آر 18 است"
+medical_terms = ["بی پی", "پی آر", "آر آر"]
+term_format = ["BP", "PR", "RR"]
+
+[[s]]
+id = "labs_t02"
+split = "test"
+text = "نمونه سی بی سی و بی جی و آی ان آر به آزمایشگاه فرستاده شد"
+medical_terms = ["سی بی سی", "بی جی", "آی ان آر"]
+term_format = ["CBC", "BG", "INR"]
+
+[[s]]
+id = "angio_t03"
+split = "test"
+text = "آنژیوکت صورتی در دست راست فیکس است و فلبیت و قرمزی ندارد"
+medical_terms = ["آنژیوکت", "فلبیت"]
+
+[[s]]
+id = "po_t04"
+split = "test"
+text = "طبق دستور پی او با مایعات شروع شد و تهوع و استفراغ نداشت"
+medical_terms = ["پی او", "تهوع و استفراغ"]
+term_format = ["PO"]
+
+[[s]]
+id = "bedside_t05"
+split = "test"
+text = "بدساید دو طرفه بالا است و نرس کال بر بالین مددجو قرار داده شد"
+medical_terms = ["بدساید", "نرس کال", "مددجو"]
+
+[[s]]
+id = "hemo_t06"
+split = "test"
+text = "علائم حیاتی و همودینامیک بیمار هر 15 دقیقه کنترل شد"
+medical_terms = ["علائم حیاتی", "همودینامیک"]
+term_format = ["V/S"]
+
+[[s]]
+id = "history_t07"
+split = "test"
+text = "سابقه دیابت دارد و داروهای منزل در برگه تلفیق دارویی ثبت شد"
+medical_terms = ["دیابت", "تلفیق دارویی"]
+term_format = ["diabetes"]
+
+[[s]]
+id = "chem_t08"
+split = "test"
+text = "کراتینین 1.2 و سدیم 138 و پتاسیم 4.1 گزارش شد"
+medical_terms = ["کراتینین", "سدیم", "پتاسیم"]
+
+[[s]]
+id = "imaging_t09"
+split = "test"
+text = "بیمار سی تی اسکن مغز انجام داد و ام آر آی برای فردا درخواست شد"
+medical_terms = ["سی تی اسکن", "ام آر آی"]
+term_format = ["CT scan", "MRI"]
+
+[[s]]
+id = "falls_t10"
+split = "test"
+text = "ارزیابی خطر فالینگ انجام شد و دستبند شناسایی در دست چپ است"
+medical_terms = ["فالینگ", "دستبند شناسایی"]
+
+[[s]]
+id = "ortho_t11"
+split = "test"
+text = "اکیموز اطراف محل عمل دیده شد و آتل بندی انجام شد"
+medical_terms = ["اکیموز", "آتل بندی"]
+
+[[s]]
+id = "teach_t12"
+split = "test"
+text = "آموزش منشور حقوق بیمار و پروتکل اسمارت ارائه شد"
+medical_terms = ["منشور حقوق بیمار", "پروتکل اسمارت"]
+term_format = ["SMART"]
+
+[[s]]
+id = "plain_t13"
+split = "test"
+text = "بیمار امروز صبح با همراه خود به بخش آمد و حالش خوب است"
+
+[[s]]
+id = "plain_t14"
+split = "test"
+text = "قرار شد فردا دوباره با پزشک معالج صحبت کنیم"
+
+[[s]]
+id = "plain_t15"
+split = "test"
+text = "درد ندارد و تب هم ندارد و اشتها خوب است"
+
+[[s]]
+id = "plain_t16"
+split = "test"
+text = "داروی بعدی ساعت 6 عصر داده می شود"

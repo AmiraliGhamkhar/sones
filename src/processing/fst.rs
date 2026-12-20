@@ -606,7 +606,7 @@ fn is_arabic_letter(ch: char) -> bool {
 }
 
 /// True when a match should be written as `source (target)`: the dictated
-/// source contains Persian letters, the target is a Latin term (has a
+/// source is not a letter-name spelling of the target, contains Persian letters, the target is a Latin term (has a
 /// Latin letter and no Arabic-script letter), and writing both keeps the
 /// fidelity signature unchanged: neither side carries a number, a dose
 /// unit, a digit-bearing identifier or a negation cue. Otherwise the
@@ -615,6 +615,12 @@ fn is_arabic_letter(ch: char) -> bool {
 /// only), whose fidelity the terminology loader already verified.
 pub fn is_gloss_pair(source: &str, target: &str) -> bool {
     use super::fidelity::signature;
+    // v0.3.0: a source that only spells the term aloud («سی بی سی», «اس پی
+    // او تو», «آی وی لاین») says the same thing as its Latin target; writing
+    // both («سی بی سی (CBC)») would type the term twice.
+    if super::lexicon::is_spoken_spelling(source) {
+        return false;
+    }
     if !(source.chars().any(is_arabic_letter)
         && target.chars().any(|c| c.is_ascii_alphabetic())
         && !target.chars().any(is_arabic_letter))

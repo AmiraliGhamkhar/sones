@@ -14,7 +14,9 @@ device.
 > invariance with real `SendInput` clicks/hotkeys and an end-to-end
 > hotkey → dictation → typed-text test. On clean synthetic Persian clinical
 > speech the recognizer reaches about 21 % normalized WER
-> (`docs/benchmark-fa-medical-synthetic.md`). **Clinical accuracy on real
+> (`docs/benchmark-fa-medical-synthetic.md`); v0.3.0 adds a reviewed medical
+> dictionary and decoder biasing toward it
+> (`docs/benchmark-v0.3.0-lexicon-biasing.md`). **Clinical accuracy on real
 > clinician speech is not yet measured; review every dictated text before
 > clinical use.**
 
@@ -221,6 +223,17 @@ true` is a safe way to get glosses for everyday words such as فشار خون,
   override.
 
 ## Status
+
+**v0.3.0 — pre-release (2026-12-20).** Adds the reviewed medical
+dictionary (`data/medical_lexicon.toml`, 313 entries from the owner's
+dictionary and nursing templates; review in
+`docs/medical-dictionary-review.md`) and decoder-level biasing toward its
+spoken clinical terms (`[asr.biasing]`, on by default; numbers and negations
+are never biased and are protected by a guard). On synthetic TTS speech the
+held-out nursing test set went from 20.6 % to 16.6 % WER and term recall from
+35/56 to 44/56 (`docs/benchmark-v0.3.0-lexicon-biasing.md`); real clinician
+speech is still unmeasured. Release approval gates (licensing, product,
+installer tool) are still open, so this is published as a pre-release.
 
 **v0.2.0-rc.4 — release candidate.** Combines the Step 1–4 safety and
 evaluation work with streaming typing bound to the sentence's window (now

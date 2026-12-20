@@ -132,7 +132,14 @@ pub fn parse_rules(
         let source_digits = digit_runs(&normalized_source);
         let target_digits = digit_runs(&normalized_target);
         if numeric_in_source {
-            if source_digits.is_empty() || source_digits != target_digits {
+            // v0.3.0: a digit-free source that is wholly one protected
+            // frequency code (`QD`, `qod`, `prn`, numbers::pat_frequency_code)
+            // may be written in its approved form (`daily`) by a reviewed
+            // rule; anything that carries digits must keep them exactly.
+            let whole_code = source_digits.is_empty()
+                && target_digits.is_empty()
+                && is_whole_numeric_span(&normalized_source);
+            if !whole_code && (source_digits.is_empty() || source_digits != target_digits) {
                 return Err(RuleLoadError::DigitSequenceMismatch);
             }
         } else if !find_numeric_spans(&normalized_source).is_empty() {
@@ -179,6 +186,13 @@ pub fn parse_rules(
         });
     }
     Ok(rules)
+}
+
+/// True when the whole of `text` is one protected numeric span (a frequency
+/// code such as `QD` or `PRN`).
+pub fn is_whole_numeric_span(text: &str) -> bool {
+    let spans = find_numeric_spans(text);
+    spans.len() == 1 && spans[0].start == 0 && spans[0].end == text.len()
 }
 
 /// `\d+` runs of the text (Unicode decimal digits).
