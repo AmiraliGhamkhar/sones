@@ -7,8 +7,10 @@
 //!   created hidden, only ever shown through `SetWindowPos(SWP_NOACTIVATE)`,
 //!   and answering `WM_MOUSEACTIVATE` with `MA_NOACTIVATE`, so a click
 //!   leaves the caret where it was;
-//! * its window region is a circle (`CreateEllipticRgn` + `SetWindowRgn`):
-//!   clicks in the square's corners reach the window below;
+//! * it is a layered window (`WS_EX_LAYERED` + `UpdateLayeredWindow`)
+//!   showing an anti-aliased, per-pixel-alpha bitmap: the pixels outside
+//!   the circle are fully transparent, so clicks in the square's corners
+//!   reach the window below;
 //! * no child controls; it moves by mouse capture plus
 //!   `SetWindowPos(SWP_NOACTIVATE)` instead of a caption drag.
 //!
@@ -21,9 +23,13 @@
 //! (accessibility tools). The window name always says the role and state
 //! for screen readers.
 //!
-//! Visuals: idle gray microphone; listening red with an input-level ring;
-//! starting/finalizing a "working" dots glyph; errors / microphone
-//! problems / texts in recovery orange with a count badge. Live words,
+//! Visuals ([`crate::ui::render`]): ready is a purple-to-blue diagonal
+//! gradient with a white microphone; hover brightens and a press darkens
+//! it; listening is red with the real input-level ring (amber on low
+//! input or clipping); starting/finalizing is deep indigo with a "working"
+//! dots glyph; errors / microphone problems / texts in recovery are
+//! orange with a count badge. High contrast keeps flat colors. The bitmap
+//! is redrawn only when what it shows changes. Live words,
 //! Persian error messages and recovery texts appear in the caret bubble
 //! ([`crate::ui::caret`]), display only.
 //!
@@ -33,20 +39,21 @@
 
 use std::time::{Duration, Instant};
 
-use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, SIZE, WPARAM};
 use windows::Win32::Graphics::Gdi::{
-    BeginPaint, CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS, CreateEllipticRgn, CreateFontW, CreatePen,
-    CreateSolidBrush, DEFAULT_CHARSET, DT_CENTER, DT_SINGLELINE, DT_VCENTER, DeleteObject,
-    DrawTextW, Ellipse, EndPaint, GetDC, GetDeviceCaps, GetMonitorInfoW, GetStockObject, HBRUSH,
-    HDC, HFONT, HGDIOBJ, HPEN, InvalidateRect, LOGPIXELSX, LineTo, MONITOR_DEFAULTTONEAREST,
-    MONITORINFO, MonitorFromPoint, MoveToEx, NULL_BRUSH, NULL_PEN, OUT_DEFAULT_PRECIS, PAINTSTRUCT,
-    PS_SOLID, ReleaseDC, RoundRect, SelectObject, SetBkMode, SetTextColor, SetWindowRgn,
+    AC_SRC_ALPHA, AC_SRC_OVER, ANTIALIASED_QUALITY, BI_RGB, BITMAPINFO, BITMAPINFOHEADER,
+    BLENDFUNCTION, CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS, CreateCompatibleDC, CreateDIBSection,
+    CreateFontW, DEFAULT_CHARSET, DIB_RGB_COLORS, DT_CENTER, DT_SINGLELINE, DT_VCENTER, DeleteDC,
+    DeleteObject, DrawTextW, FONT_QUALITY, GdiFlush, GetDC, GetDeviceCaps, GetMonitorInfoW,
+    HBITMAP, HDC, HFONT, HGDIOBJ, LOGPIXELSX, MONITOR_DEFAULTTONEAREST, MONITORINFO,
+    MonitorFromPoint, OUT_DEFAULT_PRECIS, ReleaseDC, SelectObject, SetBkMode, SetTextColor,
     TRANSPARENT,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::UI::Controls::WM_MOUSELEAVE;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
-    HOT_KEY_MODIFIERS, RegisterHotKey, ReleaseCapture, SetCapture, UnregisterHotKey, VK_RETURN,
-    VK_SPACE,
+    HOT_KEY_MODIFIERS, RegisterHotKey, ReleaseCapture, SetCapture, TME_LEAVE, TRACKMOUSEEVENT,
+    TrackMouseEvent, UnregisterHotKey, VK_RETURN, VK_SPACE,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DestroyWindow,
@@ -55,16 +62,18 @@ use windows::Win32::UI::WindowsAndMessaging::{
     MF_SEPARATOR, MF_STRING, PostMessageW, PostQuitMessage, RegisterClassW, SWP_HIDEWINDOW,
     SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SetForegroundWindow,
     SetTimer, SetWindowLongPtrW, SetWindowPos, SetWindowTextW, TPM_LAYOUTRTL, TPM_NONOTIFY,
-    TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu, WINDOW_EX_STYLE, WM_CAPTURECHANGED,
-    WM_CONTEXTMENU, WM_DESTROY, WM_DPICHANGED, WM_ERASEBKGND, WM_HOTKEY, WM_KEYDOWN,
-    WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_NULL, WM_PAINT, WM_TIMER,
-    WNDCLASSW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+    TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu, ULW_ALPHA, UpdateLayeredWindow,
+    WINDOW_EX_STYLE, WM_CAPTURECHANGED, WM_CONTEXTMENU, WM_DESTROY, WM_DPICHANGED, WM_ERASEBKGND,
+    WM_HOTKEY, WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_NULL,
+    WM_TIMER, WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+    WS_POPUP,
 };
 
 use crate::ui::caret::BubbleKind;
 use crate::ui::floating::{PostResult, UiAction, UiMailbox, UiSnapshot, toggle_action};
 use crate::ui::hotkey::Hotkey;
-use crate::ui::layout::{self, BubbleContent, LocalState, MenuCommand, MenuNode, Visual};
+use crate::ui::layout::{self, BubbleContent, LocalState, MenuCommand, MenuNode};
+use crate::ui::render::{self, BadgeMask, FrameSpec, Interaction};
 
 /// `WM_MOUSEACTIVATE` result: do not activate, do not discard the click.
 const MA_NOACTIVATE: isize = 3;
@@ -78,60 +87,6 @@ const ERROR_SHOW: Duration = Duration::from_secs(8);
 
 fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain(std::iter::once(0)).collect()
-}
-
-fn rgb(r: u8, g: u8, b: u8) -> COLORREF {
-    COLORREF(u32::from(r) | (u32::from(g) << 8) | (u32::from(b) << 16))
-}
-
-struct Palette {
-    face: COLORREF,
-    ring: COLORREF,
-    glyph: COLORREF,
-    badge: COLORREF,
-    badge_text: COLORREF,
-    border: COLORREF,
-}
-
-fn palette(visual: Visual, high_contrast: bool, warning: bool) -> Palette {
-    if high_contrast {
-        let face = match visual {
-            Visual::Listening => rgb(255, 0, 0),
-            Visual::Alert => rgb(255, 140, 0),
-            Visual::Working => rgb(0, 0, 160),
-            Visual::Idle => rgb(0, 0, 0),
-        };
-        return Palette {
-            face,
-            ring: if warning {
-                rgb(255, 140, 0)
-            } else {
-                rgb(0, 255, 0)
-            },
-            glyph: rgb(255, 255, 255),
-            badge: rgb(255, 255, 0),
-            badge_text: rgb(0, 0, 0),
-            border: rgb(255, 255, 0),
-        };
-    }
-    let face = match visual {
-        Visual::Idle => rgb(95, 99, 104),
-        Visual::Listening => rgb(217, 48, 37),
-        Visual::Working => rgb(66, 103, 178),
-        Visual::Alert => rgb(245, 124, 0),
-    };
-    Palette {
-        face,
-        ring: if warning {
-            rgb(255, 183, 77)
-        } else {
-            rgb(255, 205, 210)
-        },
-        glyph: rgb(255, 255, 255),
-        badge: rgb(255, 255, 255),
-        badge_text: rgb(191, 54, 12),
-        border: rgb(32, 33, 36),
-    }
 }
 
 /// A left-button press in progress.
@@ -170,6 +125,91 @@ struct State {
     name: String,
     /// Live words / messages next to the text cursor.
     bubble: Option<crate::ui::caret::CaretBubble>,
+    /// The pointer is over the button (tracked with `TrackMouseEvent`).
+    hovered: bool,
+    /// A `WM_MOUSELEAVE` notification is armed.
+    tracking_leave: bool,
+    /// The layered window's bitmap (button size), reused between frames.
+    surface: Option<Surface>,
+    /// Scratch bitmap for the badge caption's coverage.
+    badge_surface: Option<Surface>,
+    /// CPU frame buffer, reused between frames (no per-frame allocation).
+    pixels: Vec<u32>,
+    /// Badge caption coverage, reused between frames.
+    badge_coverage: Vec<u8>,
+    /// The frame on screen; redraw only when it changes.
+    frame: Option<FrameSpec>,
+}
+
+/// A 32-bit top-down DIB section selected into a memory DC.
+struct Surface {
+    dc: HDC,
+    bitmap: HBITMAP,
+    old: HGDIOBJ,
+    bits: *mut u32,
+    side: i32,
+}
+
+impl Surface {
+    fn new(side: i32) -> Option<Self> {
+        let side = side.max(1);
+        unsafe {
+            let screen = GetDC(None);
+            let dc = CreateCompatibleDC(Some(screen));
+            ReleaseDC(None, screen);
+            if dc.0.is_null() {
+                return None;
+            }
+            let info = BITMAPINFO {
+                bmiHeader: BITMAPINFOHEADER {
+                    biSize: core::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                    biWidth: side,
+                    // Negative: top-down rows, matching the renderer.
+                    biHeight: -side,
+                    biPlanes: 1,
+                    biBitCount: 32,
+                    biCompression: BI_RGB.0,
+                    ..Default::default()
+                },
+                ..Default::default()
+            };
+            let mut bits: *mut core::ffi::c_void = core::ptr::null_mut();
+            let Ok(bitmap) = CreateDIBSection(Some(dc), &info, DIB_RGB_COLORS, &mut bits, None, 0)
+            else {
+                let _ = DeleteDC(dc);
+                return None;
+            };
+            if bits.is_null() {
+                let _ = DeleteObject(HGDIOBJ(bitmap.0));
+                let _ = DeleteDC(dc);
+                return None;
+            }
+            let old = SelectObject(dc, HGDIOBJ(bitmap.0));
+            Some(Self {
+                dc,
+                bitmap,
+                old,
+                bits: bits.cast(),
+                side,
+            })
+        }
+    }
+
+    fn pixels(&mut self) -> &mut [u32] {
+        // SAFETY: `bits` is the DIB section's `side * side` 32-bit pixels,
+        // owned by `bitmap`, which lives as long as `self`.
+        unsafe { core::slice::from_raw_parts_mut(self.bits, (self.side * self.side) as usize) }
+    }
+}
+
+impl Drop for Surface {
+    fn drop(&mut self) {
+        unsafe {
+            SelectObject(self.dc, self.old);
+            let _ = DeleteObject(HGDIOBJ(self.bitmap.0));
+            let _ = DeleteDC(self.dc);
+        }
+    }
 }
 
 /// The native round button. Must be created, driven and dropped on one
@@ -214,7 +254,7 @@ fn register_class() -> Result<(), String> {
         .clone()
 }
 
-fn make_font(height: i32, weight: i32) -> HFONT {
+fn make_font(height: i32, weight: i32, quality: FONT_QUALITY) -> HFONT {
     let face = wide("Segoe UI");
     unsafe {
         CreateFontW(
@@ -229,7 +269,7 @@ fn make_font(height: i32, weight: i32) -> HFONT {
             DEFAULT_CHARSET,
             OUT_DEFAULT_PRECIS,
             CLIP_DEFAULT_PRECIS,
-            CLEARTYPE_QUALITY,
+            quality,
             0,
             windows::core::PCWSTR(face.as_ptr()),
         )
@@ -282,20 +322,14 @@ fn on_screen(origin: (i32, i32), size: i32) -> (i32, i32) {
     layout::clamp_origin(origin, size, work)
 }
 
-/// Make the window region the button's circle (the system owns the
-/// region after a successful call).
-fn set_round_region(hwnd: HWND, size: i32) {
-    unsafe {
-        let region = CreateEllipticRgn(0, 0, size + 1, size + 1);
-        if SetWindowRgn(hwnd, Some(region), true) == 0 {
-            let _ = DeleteObject(HGDIOBJ(region.0));
-            tracing::warn!("SetWindowRgn failed; the button stays square");
-        }
-    }
+/// The badge caption font: grayscale anti-aliasing, so the rendered
+/// text is a clean coverage mask for the layered bitmap.
+fn badge_font(dpi: u32) -> HFONT {
+    make_font(-layout::scale(12, dpi), 700, ANTIALIASED_QUALITY)
 }
 
 /// Re-scale the button for `dpi` (a move to a monitor with another
-/// scale, or the first DPI query): size, badge font and window region.
+/// scale, or the first DPI query): size, badge font and bitmaps.
 /// `at`: the top-left corner Windows suggests for the new scale.
 fn apply_dpi(hwnd: HWND, state: &mut State, dpi: u32, at: Option<(i32, i32)>) {
     if dpi == state.dpi && at.is_none() {
@@ -304,7 +338,7 @@ fn apply_dpi(hwnd: HWND, state: &mut State, dpi: u32, at: Option<(i32, i32)>) {
     let old_size = state.size;
     state.dpi = dpi;
     state.size = layout::button_size(dpi);
-    let font_badge = make_font(-layout::scale(12, dpi), 700);
+    let font_badge = badge_font(dpi);
     unsafe {
         let _ = DeleteObject(HGDIOBJ(state.font_badge.0));
     }
@@ -328,10 +362,10 @@ fn apply_dpi(hwnd: HWND, state: &mut State, dpi: u32, at: Option<(i32, i32)>) {
             SWP_NOACTIVATE | SWP_NOZORDER,
         );
     }
-    set_round_region(hwnd, state.size);
-    unsafe {
-        let _ = InvalidateRect(Some(hwnd), None, false);
-    }
+    state.surface = None;
+    state.badge_surface = None;
+    state.frame = None;
+    redraw(hwnd, state);
 }
 
 /// The path of the user's configuration file, when it exists.
@@ -371,11 +405,18 @@ impl Overlay {
             dpi,
             quit: false,
             post_quit,
-            font: make_font(-layout::scale(17, dpi), 400),
-            font_badge: make_font(-layout::scale(12, dpi), 700),
+            font: make_font(-layout::scale(17, dpi), 400, CLEARTYPE_QUALITY),
+            font_badge: badge_font(dpi),
             error_seen: None,
             name: name.clone(),
             bubble: None,
+            hovered: false,
+            tracking_leave: false,
+            surface: None,
+            badge_surface: None,
+            pixels: Vec::new(),
+            badge_coverage: Vec::new(),
+            frame: None,
         });
         // A bubble failure only loses the preview; dictation still works.
         match crate::ui::caret::CaretBubble::create(state.font) {
@@ -389,7 +430,9 @@ impl Overlay {
         let title = wide(&name);
         let hwnd = unsafe {
             CreateWindowExW(
-                WINDOW_EX_STYLE(WS_EX_TOOLWINDOW.0 | WS_EX_NOACTIVATE.0 | WS_EX_TOPMOST.0),
+                WINDOW_EX_STYLE(
+                    WS_EX_TOOLWINDOW.0 | WS_EX_NOACTIVATE.0 | WS_EX_TOPMOST.0 | WS_EX_LAYERED.0,
+                ),
                 windows::core::PCWSTR(class.as_ptr()),
                 windows::core::PCWSTR(title.as_ptr()),
                 WS_POPUP,
@@ -404,7 +447,6 @@ impl Overlay {
             )
         }
         .map_err(|e| format!("CreateWindowExW(overlay): {e}"))?;
-        set_round_region(hwnd, size);
         // Per-Monitor v2: the monitor the button opens on may not have
         // the system DPI the first guess used.
         if let Some(window_dpi) = crate::ui::dpi::window_dpi(hwnd)
@@ -412,6 +454,8 @@ impl Overlay {
         {
             apply_dpi(hwnd, &mut state, window_dpi, None);
         }
+        // A layered window shows nothing until its first bitmap.
+        redraw(hwnd, &mut state);
         let ptr: *mut State = &mut *state;
         unsafe {
             SetWindowLongPtrW(hwnd, GWLP_USERDATA, ptr as isize);
@@ -489,6 +533,21 @@ impl Overlay {
         &self.state.snapshot
     }
 
+    /// Alpha (0–255) of the button bitmap on screen at client pixel
+    /// `(x, y)`, or `None` before the first frame (tests: the corners
+    /// must be transparent so clicks there reach the window below).
+    pub fn frame_alpha(&self, x: i32, y: i32) -> Option<u8> {
+        self.state.frame.as_ref()?;
+        let n = self.state.size;
+        if !(0..n).contains(&x) || !(0..n).contains(&y) {
+            return None;
+        }
+        self.state
+            .pixels
+            .get((y * n + x) as usize)
+            .map(|&v| (v >> 24) as u8)
+    }
+
     /// The accessible window name currently set.
     pub fn accessible_name(&self) -> &str {
         &self.state.name
@@ -522,9 +581,7 @@ fn post(hwnd: HWND, state: &mut State, action: UiAction) {
     if state.mailbox.post(action) == PostResult::Closed || quitting {
         request_quit(state);
     }
-    unsafe {
-        let _ = InvalidateRect(Some(hwnd), None, false);
-    }
+    redraw(hwnd, state);
 }
 
 fn request_quit(state: &mut State) {
@@ -564,9 +621,7 @@ fn refresh(hwnd: HWND, state: &mut State) {
             state.press.is_none() && next.overlay_position != state.snapshot.overlay_position;
         if next != state.snapshot {
             state.snapshot = next;
-            unsafe {
-                let _ = InvalidateRect(Some(hwnd), None, false);
-            }
+            redraw(hwnd, state);
         }
         if moved {
             let origin = on_screen(state.snapshot.overlay_position, state.size);
@@ -619,200 +674,142 @@ fn update_bubble(state: &mut State) {
     }
 }
 
-/// Select a solid pen (or none) and a solid brush (or none); returns the
-/// objects to restore and to delete.
-struct Tools {
-    old_pen: HGDIOBJ,
-    old_brush: HGDIOBJ,
-    pen: Option<HPEN>,
-    brush: Option<HBRUSH>,
-}
-
-fn select(hdc: HDC, pen: Option<(i32, COLORREF)>, brush: Option<COLORREF>) -> Tools {
-    unsafe {
-        let pen_obj = pen.map(|(width, color)| CreatePen(PS_SOLID, width.max(1), color));
-        let brush_obj = brush.map(|color| CreateSolidBrush(color));
-        let old_pen = SelectObject(
-            hdc,
-            pen_obj.map_or_else(|| GetStockObject(NULL_PEN), |p| HGDIOBJ(p.0)),
-        );
-        let old_brush = SelectObject(
-            hdc,
-            brush_obj.map_or_else(|| GetStockObject(NULL_BRUSH), |b| HGDIOBJ(b.0)),
-        );
-        Tools {
-            old_pen,
-            old_brush,
-            pen: pen_obj,
-            brush: brush_obj,
-        }
+/// Rasterize the badge caption with GDI into a coverage mask
+/// (`side` × `side`, row-major) for [`render::render`].
+fn badge_coverage(state: &mut State, text: &str, side: i32) -> bool {
+    if state.badge_surface.as_ref().is_none_or(|s| s.side != side) {
+        state.badge_surface = Surface::new(side);
     }
-}
-
-fn release(hdc: HDC, tools: Tools) {
-    unsafe {
-        SelectObject(hdc, tools.old_pen);
-        SelectObject(hdc, tools.old_brush);
-        if let Some(pen) = tools.pen {
-            let _ = DeleteObject(HGDIOBJ(pen.0));
-        }
-        if let Some(brush) = tools.brush {
-            let _ = DeleteObject(HGDIOBJ(brush.0));
-        }
-    }
-}
-
-fn circle(hdc: HDC, cx: i32, cy: i32, r: i32, fill: COLORREF) {
-    let tools = select(hdc, None, Some(fill));
-    unsafe {
-        let _ = Ellipse(hdc, cx - r, cy - r, cx + r + 1, cy + r + 1);
-    }
-    release(hdc, tools);
-}
-
-/// A microphone glyph centered at (cx, cy) with height `h`.
-fn mic_glyph(hdc: HDC, cx: i32, cy: i32, h: i32, color: COLORREF) {
-    let body_w = (h * 36 / 100).max(4);
-    let body_h = (h * 55 / 100).max(6);
-    let top = cy - h / 2;
-    let stroke = (h / 12).max(2);
-    // Capsule.
-    let tools = select(hdc, None, Some(color));
-    unsafe {
-        let _ = RoundRect(
-            hdc,
-            cx - body_w / 2,
-            top,
-            cx + body_w / 2 + 1,
-            top + body_h,
-            body_w,
-            body_w,
-        );
-    }
-    release(hdc, tools);
-    // Holder arc (lower half of a circle around the capsule), stem, base.
-    let tools = select(hdc, Some((stroke, color)), None);
-    let holder_r = body_w * 85 / 100;
-    let holder_cy = top + body_h - body_w / 2;
-    unsafe {
-        let _ = windows::Win32::Graphics::Gdi::Arc(
-            hdc,
-            cx - holder_r,
-            holder_cy - holder_r,
-            cx + holder_r,
-            holder_cy + holder_r,
-            cx - holder_r,
-            holder_cy,
-            cx + holder_r,
-            holder_cy,
-        );
-        let stem_top = holder_cy + holder_r;
-        let bottom = top + h;
-        let _ = MoveToEx(hdc, cx, stem_top, None);
-        let _ = LineTo(hdc, cx, bottom);
-        let _ = MoveToEx(hdc, cx - body_w / 2, bottom, None);
-        let _ = LineTo(hdc, cx + body_w / 2 + 1, bottom);
-    }
-    release(hdc, tools);
-}
-
-/// Three dots: "working".
-fn dots_glyph(hdc: HDC, cx: i32, cy: i32, size: i32, color: COLORREF) {
-    let r = (size / 18).max(2);
-    let gap = r * 3;
-    for dx in [-gap, 0, gap] {
-        circle(hdc, cx + dx, cy, r, color);
-    }
-}
-
-fn draw_centered(hdc: HDC, text: &str, rect: layout::Rect, color: COLORREF, font: HFONT) {
-    if text.is_empty() {
-        return;
-    }
+    let font = state.font_badge;
+    let Some(surface) = state.badge_surface.as_mut() else {
+        return false;
+    };
+    surface.pixels().fill(0);
     let mut buf: Vec<u16> = text.encode_utf16().collect();
-    let mut r = windows::Win32::Foundation::RECT {
-        left: rect.left,
-        top: rect.top,
-        right: rect.right,
-        bottom: rect.bottom,
+    if buf.is_empty() {
+        return false;
+    }
+    let mut r = RECT {
+        left: 0,
+        top: 0,
+        right: side,
+        bottom: side,
     };
     unsafe {
-        let old = SelectObject(hdc, HGDIOBJ(font.0));
-        SetBkMode(hdc, TRANSPARENT);
-        SetTextColor(hdc, color);
+        let old = SelectObject(surface.dc, HGDIOBJ(font.0));
+        SetBkMode(surface.dc, TRANSPARENT);
+        SetTextColor(surface.dc, COLORREF(0x00FF_FFFF));
         DrawTextW(
-            hdc,
+            surface.dc,
             &mut buf,
             &mut r,
             windows::Win32::Graphics::Gdi::DRAW_TEXT_FORMAT(
                 DT_CENTER.0 | DT_SINGLELINE.0 | DT_VCENTER.0,
             ),
         );
-        SelectObject(hdc, old);
+        SelectObject(surface.dc, old);
+        // The bits are read by the CPU next: finish GDI's batch first.
+        let _ = GdiFlush();
+    }
+    let pixels = surface.pixels();
+    state.badge_coverage.clear();
+    // White text on black: any channel is the (grayscale) coverage; GDI
+    // leaves the alpha byte undefined, so it is ignored.
+    state.badge_coverage.extend(
+        pixels
+            .iter()
+            .map(|&v| (((v >> 16) & 0xFF).max((v >> 8) & 0xFF).max(v & 0xFF)) as u8),
+    );
+    true
+}
+
+/// The pointer state as a button interaction.
+fn interaction(state: &State) -> Interaction {
+    Interaction::from_pointer(
+        state.hovered,
+        state.press.is_some(),
+        state.press.is_some_and(|p| p.dragging),
+    )
+}
+
+/// Draw the current frame into the layered window, only when it differs
+/// from the frame on screen.
+fn redraw(hwnd: HWND, state: &mut State) {
+    let spec = render::frame_spec(&state.snapshot, interaction(state), state.size, state.dpi);
+    if state.frame.as_ref() == Some(&spec) {
+        return;
+    }
+    let size = state.size;
+    if state.surface.as_ref().is_none_or(|s| s.side != size) {
+        state.surface = Surface::new(size);
+    }
+    if state.surface.is_none() {
+        tracing::warn!("button bitmap unavailable; the button is not drawn");
+        return;
+    }
+    let (_, _, side) = render::badge_square(size);
+    let has_caption = match spec.badge.as_deref() {
+        Some(text) => badge_coverage(state, text, side),
+        None => false,
+    };
+    state.pixels.resize((size * size) as usize, 0);
+    let mask = has_caption.then(|| BadgeMask {
+        size: side,
+        coverage: &state.badge_coverage,
+    });
+    render::render(&spec, &mut state.pixels, mask.as_ref());
+    let Some(surface) = state.surface.as_mut() else {
+        return;
+    };
+    unsafe {
+        let _ = GdiFlush();
+    }
+    surface.pixels().copy_from_slice(&state.pixels);
+    let blend = BLENDFUNCTION {
+        BlendOp: AC_SRC_OVER as u8,
+        BlendFlags: 0,
+        SourceConstantAlpha: 255,
+        AlphaFormat: AC_SRC_ALPHA as u8,
+    };
+    let extent = SIZE { cx: size, cy: size };
+    let source = POINT { x: 0, y: 0 };
+    // No destination point: the window keeps its position (moves go
+    // through SetWindowPos with SWP_NOACTIVATE).
+    let shown = unsafe {
+        UpdateLayeredWindow(
+            hwnd,
+            None,
+            None,
+            Some(&extent),
+            Some(surface.dc),
+            Some(&source),
+            COLORREF(0),
+            Some(&blend),
+            ULW_ALPHA,
+        )
+    };
+    match shown {
+        Ok(()) => state.frame = Some(spec),
+        Err(err) => tracing::warn!(error = %err, "UpdateLayeredWindow failed"),
     }
 }
 
-fn paint(hwnd: HWND, state: &State) {
-    let snap = &state.snapshot;
-    let visual = layout::visual(snap);
-    let colors = palette(visual, snap.high_contrast, snap.input_warning.is_some());
-    let size = state.size;
-    let c = size / 2;
-    let mut ps = PAINTSTRUCT::default();
-    let hdc = unsafe { BeginPaint(hwnd, &mut ps) };
-    // Border + face. While listening the face shrinks by the level ring.
-    circle(hdc, c, c, c, colors.border);
-    let inset = (size / 16).max(2);
-    let max_ring = (size / 8).max(2);
-    if visual == Visual::Listening {
-        let ring = snap
-            .input_level_db
-            .map_or(0, |db| layout::level_ring_width(db, size));
-        circle(hdc, c, c, c - 1, colors.face);
-        let inner = c - inset - max_ring;
-        if ring > 0 {
-            circle(hdc, c, c, inner + ring, colors.ring);
-        }
-        circle(hdc, c, c, inner, colors.face);
-    } else {
-        circle(hdc, c, c, c - 1, colors.face);
+/// Track hover from a client-area mouse move; arm `WM_MOUSELEAVE`.
+fn track_hover(hwnd: HWND, state: &mut State, lparam: LPARAM) {
+    let (x, y) = client_point(lparam);
+    let over = layout::hit_circle(x, y, state.size);
+    if !state.tracking_leave {
+        let mut track = TRACKMOUSEEVENT {
+            cbSize: core::mem::size_of::<TRACKMOUSEEVENT>() as u32,
+            dwFlags: TME_LEAVE,
+            hwndTrack: hwnd,
+            dwHoverTime: 0,
+        };
+        state.tracking_leave = unsafe { TrackMouseEvent(&mut track) }.is_ok();
     }
-    match visual {
-        Visual::Working => dots_glyph(hdc, c, c, size, colors.glyph),
-        Visual::Alert if snap.error_fa.is_some() || !snap.microphone_available => {
-            draw_centered(
-                hdc,
-                "!",
-                layout::Rect {
-                    left: 0,
-                    top: 0,
-                    right: size,
-                    bottom: size,
-                },
-                colors.glyph,
-                state.font,
-            );
-        }
-        _ => mic_glyph(hdc, c, c, size * 46 / 100, colors.glyph),
-    }
-    if let Some(text) = layout::badge_text(layout::badge_count(snap)) {
-        let (bx, by, br) = layout::badge_circle(size);
-        circle(hdc, bx, by, br, colors.badge);
-        draw_centered(
-            hdc,
-            &text,
-            layout::Rect {
-                left: bx - br,
-                top: by - br,
-                right: bx + br + 1,
-                bottom: by + br + 1,
-            },
-            colors.badge_text,
-            state.font_badge,
-        );
-    }
-    unsafe {
-        let _ = EndPaint(hwnd, &ps);
+    if over != state.hovered {
+        state.hovered = over;
+        redraw(hwnd, state);
     }
 }
 
@@ -975,10 +972,6 @@ unsafe extern "system" fn overlay_wnd_proc(
             }
             LRESULT(0)
         }
-        WM_PAINT => {
-            paint(hwnd, state);
-            LRESULT(0)
-        }
         WM_TIMER => {
             if wparam.0 == TIMER_REFRESH {
                 refresh(hwnd, state);
@@ -1011,13 +1004,26 @@ unsafe extern "system" fn overlay_wnd_proc(
                     dragging: false,
                 });
                 unsafe { SetCapture(hwnd) };
+                redraw(hwnd, state);
+            }
+            LRESULT(0)
+        }
+        WM_MOUSELEAVE => {
+            state.tracking_leave = false;
+            if state.hovered {
+                state.hovered = false;
+                redraw(hwnd, state);
             }
             LRESULT(0)
         }
         WM_MOUSEMOVE => {
+            track_hover(hwnd, state, lparam);
             if let (Some(mut press), Some((cx, cy))) = (state.press, cursor()) {
                 if !press.dragging && layout::is_drag(press.start, (cx, cy), state.dpi) {
                     press.dragging = true;
+                    state.press = Some(press);
+                    // A drag is a move, not a press: drop the pressed face.
+                    redraw(hwnd, state);
                 }
                 if press.dragging {
                     let origin = on_screen((cx - press.offset.0, cy - press.offset.1), state.size);
@@ -1046,16 +1052,19 @@ unsafe extern "system" fn overlay_wnd_proc(
                     toggle(hwnd, state);
                 }
             }
+            // Released: back to the hover / normal face.
+            redraw(hwnd, state);
             LRESULT(0)
         }
         WM_CAPTURECHANGED => {
             // Capture lost mid-press (e.g. a system dialog): a drag keeps
             // the place it reached; a click is cancelled.
-            if let Some(press) = state.press.take()
-                && press.dragging
-            {
-                let (x, y) = state.origin;
-                post(hwnd, state, UiAction::SetOverlayPosition { x, y });
+            if let Some(press) = state.press.take() {
+                if press.dragging {
+                    let (x, y) = state.origin;
+                    post(hwnd, state, UiAction::SetOverlayPosition { x, y });
+                }
+                redraw(hwnd, state);
             }
             LRESULT(0)
         }

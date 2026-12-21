@@ -20,6 +20,8 @@ pub mod layout;
 /// Native Win32 no-activate overlay renderer.
 #[cfg(windows)]
 pub mod overlay;
+/// Anti-aliased button rasterizer and state styles (platform independent).
+pub mod render;
 
 use std::collections::VecDeque;
 
