@@ -33,6 +33,15 @@
 # a source needs no separate ZWNJ copy. The audit lint is
 # tests/rule_audit_lint.rs.
 #
+# v0.3.1 (2026-12-21, owner decisions; docs/medical-style-guide.md §2, §10):
+#   * «دو بار در روز» → q12h (was BID); «دوبار در روز», «دو نوبت در روز» → q12h;
+#     typed or spelled BID («بی آی دی», b.i.d.) stays BID;
+#   * «روزی یکبار», «روزی یک بار» → daily;
+#   * the bare «زیرجلدی» / «زیر جلدی» → SC rules are removed: a bare route word is written SC only
+#     next to a drug, dose or injection (src/processing/context.rs), so
+#     «آمفیزم زیرجلدی» stays Persian. These frequency rules run in the text layer
+#     only, on the committed sentence (never streamed early, never biased).
+#
 # Schema (one [[rules]] entry per rule):
 #   from               - source phrase as it may be dictated
 #   to                 - normalized target text
@@ -4770,7 +4779,7 @@ numeric_in_source = false
 
 [[rules]]
 from = "دو بار در روز"
-to = "BID"
+to = "q12h"
 category = "specialty_terminology"
 confidence = "high"
 requires_context = false
@@ -5104,15 +5113,6 @@ numeric_in_source = false
 [[rules]]
 from = "زیر بغل"
 to = "axilla"
-category = "specialty_terminology"
-confidence = "high"
-requires_context = false
-dangerous = false
-numeric_in_source = false
-
-[[rules]]
-from = "زیر جلدی"
-to = "SC"
 category = "specialty_terminology"
 confidence = "high"
 requires_context = false
@@ -7564,15 +7564,6 @@ dangerous = false
 numeric_in_source = false
 
 [[rules]]
-from = "زیرجلدی"
-to = "SC"
-category = "specialty_terminology"
-confidence = "high"
-requires_context = false
-dangerous = false
-numeric_in_source = false
-
-[[rules]]
 from = "علایم حیاتی"
 to = "V/S"
 category = "specialty_terminology"
@@ -7611,6 +7602,69 @@ numeric_in_source = false
 [[rules]]
 from = "خطر سقوط"
 to = "fall risk"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+# --- v0.3.1 frequencies (owner decisions 2026-12-21) -----------------------
+
+# «جوراب واریس» (compression stockings) is a template term the owner's forms
+# write in Persian (data/medical_lexicon.toml tpl_varicose_stockings): kept
+# whole, so «واریس» → varicose veins cannot split it.
+[[rules]]
+from = "جوراب واریس"
+to = "جوراب واریس"
+keep = true
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+# «پی او تو» (PO2, a blood-gas value) is kept as dictated: never SpO2, and
+# never split into «PO تو» by the shorter «پی او» → PO route rule.
+[[rules]]
+from = "پی او تو"
+to = "پی او تو"
+keep = true
+category = "safe_lexical"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "دوبار در روز"
+to = "q12h"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "دو نوبت در روز"
+to = "q12h"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "روزی یکبار"
+to = "daily"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
+from = "روزی یک بار"
+to = "daily"
 category = "specialty_terminology"
 confidence = "high"
 requires_context = false

@@ -29,7 +29,10 @@ ROOT = Path(__file__).resolve().parents[1]
 SET = ROOT / "benchmarks" / "fa_medical_synthetic"
 VOICES = (("f", "fa-IR-DilaraNeural"), ("m", "fa-IR-FaridNeural"))
 FIELDS = ("medical_terms", "numbers_units", "medication_dosages", "negations",
-          "english_terms", "code_switch_terms", "term_format")
+          "english_terms", "code_switch_terms", "term_format",
+          # v0.3.1 nursing-report set (scripts/build_nursing_benchmark.py): end-to-end
+          # reference and the recall / fidelity annotations scripts/benchmark_asr.py scores
+          "form", "written", "terms", "numbers")
 
 
 def synth(text: str, voice: str, wav: Path) -> None:
@@ -47,6 +50,7 @@ def main() -> int:
     global SET
     # v0.3.0: `--set benchmarks/<dir>` generates another sentence set (the
     # nursing-template set for lexicon biasing); default: fa_medical_synthetic.
+    # v0.3.1: the primary set is benchmarks/nursing-reports (the owner's forms).
     if "--set" in sys.argv:
         SET = ROOT / sys.argv[sys.argv.index("--set") + 1]
     rel = SET.relative_to(ROOT).as_posix()
@@ -75,6 +79,8 @@ def main() -> int:
                 f'categories = ["synthetic", "voice-{tag}"' + (f', "{s["split"]}"' if "split" in s else "") + "]",
             ]
             lines += [f"{k} = {json.dumps(s[k], ensure_ascii=False)}" for k in FIELDS if k in s]
+            if "typed" in s:
+                lines.append(f"typed_reference = {json.dumps(s['typed'], ensure_ascii=False)}")
             lines.append("")
     (SET / "manifest.toml").write_text("\n".join(lines), encoding="utf-8")
     print(f"{2 * len(sentences)} samples ready in {SET}")

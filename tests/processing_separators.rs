@@ -185,5 +185,14 @@ fn ambiguous_two_letter_targets_are_spelled_out() {
 
 #[test]
 fn sc_owner_exception_is_kept() {
-    assert_eq!(apply(&engine(false), "تزریق زیر جلدی"), "تزریق SC");
+    // v0.3.1: a bare route word is written SC only next to a drug, dose or
+    // injection (src/processing/context.rs, pipeline stage after terminology);
+    // the terminology engine alone leaves it.
+    assert_eq!(apply(&engine(false), "تزریق زیر جلدی"), "تزریق زیر جلدی");
+    let p = Pipeline::new(NormalizeOptions::default(), false).unwrap();
+    assert_eq!(p.process("تزریق زیر جلدی").text, "تزریق SC");
+    assert_eq!(
+        p.process("آمفیزم زیر جلدی دارد").text,
+        "آمفیزم زیر جلدی دارد"
+    );
 }

@@ -269,6 +269,55 @@ pub fn number_words(text: &str) -> Vec<String> {
     out
 }
 
+/// Spoken units of `text` in order (canonical ids of the shared unit
+/// lexicon, [`super::units`]), each with the number said right before it:
+/// the digits or the number word, `None` when no number precedes. Matched at
+/// word starts of the normalized key, so «میلی گرم» inside a longer word is
+/// not a unit. The decoder-bias guard compares these (v0.3.1).
+pub fn spoken_units(text: &str) -> Vec<(Option<String>, &'static str)> {
+    let k = key(text).to_lowercase();
+    let mut out = Vec::new();
+    let mut prev: Option<&str> = None;
+    let mut pos = 0;
+    let mut skip_to = 0;
+    for w in k.split(' ') {
+        let start = pos;
+        pos += w.len() + 1;
+        if w.is_empty() {
+            continue;
+        }
+        if start >= skip_to
+            && let Some((unit, end)) = super::units::match_unit_at(&k, start)
+        {
+            let number = prev
+                .filter(|p| has_digit(p) || NUMBER_WORDS.contains(p))
+                .map(str::to_string);
+            out.push((number, unit));
+            skip_to = end;
+        }
+        prev = Some(w);
+    }
+    out
+}
+
+/// True when `text` contains a unit word of the shared unit lexicon
+/// («میلی اکی والان», «سی سی», «واحد», `mg` …). A letter spelling that only
+/// starts like a unit («سی سی یو» = CCU) is not one. Bias phrases never
+/// contain a unit word (v0.3.1): units are written only by the text layer,
+/// next to the number they belong to.
+pub fn contains_unit_word(text: &str) -> bool {
+    let units = spoken_units(text);
+    if units.is_empty() {
+        return false;
+    }
+    if is_letter_spelling(text) {
+        // a unit only when the whole spelling is that unit («سی سی»)
+        let k = key(text);
+        return super::units::match_unit_at(&k, 0).is_some_and(|(_, end)| end == k.len());
+    }
+    true
+}
+
 /// True when `text` carries a number (digit or number word).
 pub fn has_number(text: &str) -> bool {
     has_digit(text) || !number_words(text).is_empty()
@@ -361,6 +410,9 @@ impl Lexicon {
                 }
                 if key(s).chars().filter(|c| !c.is_whitespace()).count() < 3 {
                     return err(format!("{}: bias form «{s}» is too short", e.id));
+                }
+                if contains_unit_word(s) {
+                    return err(format!("{}: bias form «{s}» carries a unit word", e.id));
                 }
             }
             for s in e.rewrite.iter().chain(&e.variants) {
@@ -528,5 +580,34 @@ mod tests {
             "[[entry]]\nid=\"a\"\ncategory=\"x\"\noutput=\"q8h\"\nvariants=[\"q6h\"]\nhas_number=true\n",
         );
         assert!(Lexicon::from_toml_str(&digit).unwrap().validate().is_err());
+        // v0.3.1: unit words are never bias phrases
+        for unit in ["میلی اکی والان", "میلی گرم", "سی سی", "واحد بین المللی"]
+        {
+            let t = base(&format!(
+                "[[entry]]\nid=\"a\"\ncategory=\"units\"\noutput=\"mEq\"\nspoken=[\"{unit}\"]\nbias=[\"{unit}\"]\n"
+            ));
+            assert!(
+                Lexicon::from_toml_str(&t).unwrap().validate().is_err(),
+                "{unit}"
+            );
+        }
+    }
+
+    #[test]
+    fn unit_words_and_spoken_units() {
+        assert!(contains_unit_word("میلی اکی والان"));
+        assert!(contains_unit_word("پتاسیم میلی‌اکی‌والان"));
+        assert!(contains_unit_word("سی سی"));
+        assert!(!contains_unit_word("سی سی یو"));
+        assert!(!contains_unit_word("هموگلوبین"));
+        assert!(!contains_unit_word("گرمازدگی"));
+        assert_eq!(
+            spoken_units("بیست میلی گرم و 5 سی سی و واحد"),
+            vec![
+                (Some("بیست".to_string()), "mg"),
+                (Some("5".to_string()), "mL"),
+                (None, "units")
+            ]
+        );
     }
 }

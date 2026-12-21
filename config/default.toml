@@ -85,7 +85,8 @@ decode_rtf = 0.1
 enabled = true
 # Bonus per matched letter and per completed phrase (nats), and the cap on
 # one phrase's letter bonus. Tuned on the dev split of
-# benchmarks/fa_nursing_synthetic (docs/benchmark-v0.3.0-lexicon-biasing.md).
+# benchmarks/fa_nursing_synthetic (docs/benchmark-v0.3.0-lexicon-biasing.md);
+# measured on the nursing report forms in docs/benchmark-v0.3.1-nursing-reports.md.
 weight = 0.8
 completion = 1.5
 max_boost = 6.0

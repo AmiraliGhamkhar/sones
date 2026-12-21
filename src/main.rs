@@ -29,11 +29,21 @@ fn main() -> ExitCode {
             let path = match std::env::args().nth(2) {
                 Some(p) => p,
                 None => {
-                    eprintln!("usage: sones --transcribe <file.wav>");
+                    eprintln!("usage: sones --transcribe <file.wav> [--json]");
                     return ExitCode::from(2);
                 }
             };
-            return transcribe(&path);
+            let json = match std::env::args().nth(3).as_deref() {
+                None => false,
+                Some("--json") => true,
+                Some(other) => {
+                    eprintln!(
+                        "unknown argument: {other} (usage: sones --transcribe <file.wav> [--json])"
+                    );
+                    return ExitCode::from(2);
+                }
+            };
+            return transcribe(&path, json);
         }
         Some("--devices") => {
             list_devices();
@@ -53,7 +63,7 @@ fn main() -> ExitCode {
         }
         Some("--help") | Some("-h") => {
             println!(
-                "sones — offline medical dictation\n\nUSAGE:\n    sones [--help | --version | --licenses | --devices | --transcribe <file.wav> | --injection-lab | --headless]\n    sones eval <record|sheet|check|run|splits> ...   (real-speech evaluation; `sones eval --help`)\n\nDEFAULT (no arguments, Windows):\n    Starts the dictation app: a small always-on-top overlay that never\n    takes focus. Put the cursor where the text should go, press the\n    hotkey (ui.hotkey, default Ctrl+Alt+Space) or the overlay's Start\n    button, speak, then press it again to stop. The final text is typed\n    into the window that had focus when you started; if that window is\n    gone or changed, the text is kept for review under \"Recovery\".\n\nCONFIG:\n    SONES_CONFIG=<path> or the platform config dir; see config/default.toml\n\nTRANSCRIBE:\n    Loads the local ASR models once (no network), runs a streaming\n    recognition session over a local WAV recording and prints the final\n    transcript to stdout. Measurements go to stderr.\n\nINJECTION LAB (Windows only):\n    Interactive Win32 test utility for SYNTHETIC text only: exercises\n    focus capture, no-activate overlay behavior, SendInput/clipboard\n    injection and the recovery buffer. Never injects real transcripts."
+                "sones — offline medical dictation\n\nUSAGE:\n    sones [--help | --version | --licenses | --devices | --transcribe <file.wav> [--json] | --injection-lab | --headless]\n    sones eval <record|sheet|check|run|splits> ...   (real-speech evaluation; `sones eval --help`)\n\nDEFAULT (no arguments, Windows):\n    Starts the dictation app: a small always-on-top overlay that never\n    takes focus. Put the cursor where the text should go, press the\n    hotkey (ui.hotkey, default Ctrl+Alt+Space) or the overlay's Start\n    button, speak, then press it again to stop. The final text is typed\n    into the window that had focus when you started; if that window is\n    gone or changed, the text is kept for review under \"Recovery\".\n\nCONFIG:\n    SONES_CONFIG=<path> or the platform config dir; see config/default.toml\n\nTRANSCRIBE:\n    Loads the local ASR models once (no network), runs a streaming\n    recognition session over a local WAV recording and prints the final\n    transcript to stdout. Measurements go to stderr. With --json the line is\n    {{\"raw\": recognizer text, \"text\": final text}} (benchmarks).\n\nINJECTION LAB (Windows only):\n    Interactive Win32 test utility for SYNTHETIC text only: exercises\n    focus capture, no-activate overlay behavior, SendInput/clipboard\n    injection and the recovery buffer. Never injects real transcripts."
             );
             return ExitCode::SUCCESS;
         }
@@ -168,7 +178,7 @@ fn run_headless() -> ExitCode {
 /// session → push 16 kHz mono frames → handle every engine event →
 /// graceful finish. The transcript goes to stdout; text-free measurements
 /// go to stderr (medical transcripts are never logged).
-fn transcribe(path: &str) -> ExitCode {
+fn transcribe(path: &str, json: bool) -> ExitCode {
     use std::time::Instant;
 
     use sones::asr::transcript::Transcript;
@@ -291,9 +301,20 @@ fn transcribe(path: &str) -> ExitCode {
         };
         pipeline.process(&logical).text
     } else {
-        logical
+        logical.clone()
     };
-    println!("{}", printed);
+    if json {
+        // Benchmark mode (`--json`, v0.3.1): the recognizer's committed text
+        // and the final text on one line, so a benchmark can check that the
+        // text pipeline kept every number, unit and negation.
+        println!(
+            "{{\"raw\":{},\"text\":{}}}",
+            json_string(&logical),
+            json_string(&printed)
+        );
+    } else {
+        println!("{}", printed);
+    }
 
     // Text-free measurements (no transcript content in logs).
     let seconds = samples.len() as f64 / 16_000.0;
@@ -320,6 +341,25 @@ fn transcribe(path: &str) -> ExitCode {
         },
     );
     ExitCode::SUCCESS
+}
+
+/// A JSON string literal (RFC 8259 escaping).
+fn json_string(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 2);
+    out.push('"');
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
 }
 
 /// List capture devices (`--devices`). Informational: always exits 0,

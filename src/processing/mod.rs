@@ -22,6 +22,9 @@
 //!    choose; space ≡ ZWNJ; ezafe aware) with clinical-safety guardrails: numeric spans ([`numbers`])
 //!    and negation phrases ([`negation`]) are never rewritten, `unsafe`
 //!    rules are never applied, `context_dependent` rules are opt-in.
+//!    Then [`context`] (v0.3.1): the two rewrites that need a neighbour, a
+//!    bare «زیر پوستی» / «زیرجلدی» written `SC` only next to a drug, dose or
+//!    injection, and «سی سی» written `mL` only right after a number.
 //! 5. [`formatter`] — written form only: number–unit spacing (`5 mg`),
 //!    closed percent (`98%`), UCUM unit case (`mL`, `mg/dL`, `mmHg`), fixed
 //!    symbols (`SpO2`, `HbA1c`). Fail-closed: never changes a digit.
@@ -50,6 +53,9 @@
 pub mod bidi;
 /// Disfluency removal and typography (Phase 4 cleanliness stage).
 pub mod cleanup;
+/// Context-gated rewrites: route «زیر پوستی» → SC next to a drug/dose,
+/// «سی سی» → mL after a number (v0.3.1).
+pub mod context;
 /// Final fidelity guard: numbers, units, digit identifiers, negations.
 pub mod fidelity;
 /// Scientific-format stage: unit spacing/case, fixed symbols (Phase 5).
@@ -198,15 +204,17 @@ enum Stage {
     Disfluencies,
     AsrCorrections,
     Terminology,
+    Context,
     Format,
     Typography,
 }
 
 impl Stage {
-    const ALL: [Stage; 5] = [
+    const ALL: [Stage; 6] = [
         Stage::Disfluencies,
         Stage::AsrCorrections,
         Stage::Terminology,
+        Stage::Context,
         Stage::Format,
         Stage::Typography,
     ];
@@ -216,6 +224,7 @@ impl Stage {
             Stage::Disfluencies => "cleanup",
             Stage::AsrCorrections => "asr_corrections",
             Stage::Terminology => "terminology",
+            Stage::Context => "context",
             Stage::Format => "format",
             Stage::Typography => "typography",
         }
@@ -323,6 +332,7 @@ impl Pipeline {
             }
             Stage::AsrCorrections => self.asr_fixes.apply(text, &[]),
             Stage::Terminology => self.engine.apply(text, &[]),
+            Stage::Context => context::apply(text),
             Stage::Format => formatter::format_scientific(text),
             Stage::Typography => cleanup::typography(text),
         }

@@ -10,6 +10,7 @@ __pycache__/
 *.pyo
 /benchmarks/fa_medical_synthetic/wav/
 /benchmarks/fa_nursing_synthetic/wav/
+/benchmarks/nursing-reports/wav/
 # Real-speech evaluation data never enters the repository
 # (docs/real-speech-protocol.md): recordings, manifests and reports.
 sones-eval/

@@ -3,6 +3,23 @@
 
 No recordings or transcripts are downloaded. The report omits transcript text
 by default because clinical speech can contain sensitive information.
+
+Primary benchmark (v0.3.1): the owner's nursing report forms,
+benchmarks/nursing-reports (scripts/build_nursing_benchmark.py, audio by
+scripts/gen_fa_tts.py --set benchmarks/nursing-reports). Its samples carry a
+`typed_reference` (what Sones must type), `terms`, `numbers` and `negations`;
+for them the report adds the end-to-end WER/CER, medical-term recall, number
+accuracy and the number / negation fidelity of the text pipeline (the binary
+is run with `--transcribe <wav> --json`, which prints the recognizer text and
+the final text). Long runs resume from `--cache` (JSON lines) and stop after
+`--max-seconds`; `--compare A.jsonl B.jsonl` checks that biasing changed no
+number, unit or negation between two runs (biasing off vs on).
+
+    python3 scripts/benchmark_asr.py benchmarks/nursing-reports/manifest.toml \
+        --binary target/release/sones --biasing off --cache off.jsonl --out off.json
+    python3 scripts/benchmark_asr.py benchmarks/nursing-reports/manifest.toml \
+        --binary target/release/sones --biasing on --cache on.jsonl --out on.json
+    python3 scripts/benchmark_asr.py --compare off.jsonl on.jsonl
 """
 from __future__ import annotations
 
@@ -106,6 +123,177 @@ def error_counts(reference: str, hypothesis: str) -> dict[str, int]:
         "reference_words_normalized": len(nref.split()),
         "character_errors_normalized": edit_distance(list(nref), list(nhyp)),
         "reference_characters_normalized": len(nref),
+    }
+
+
+# --- v0.3.1 end-to-end metrics (nursing-report benchmark) -------------------
+
+# Spoken and written units → canonical id (a compact mirror of
+# src/processing/units.rs, so the fidelity check is independent of the Rust
+# guard it audits).
+_UNIT_FORMS = [
+    ("mg/dl", "mg/dL"), ("mmhg", "mmHg"), ("میلی متر جیوه", "mmHg"), ("میکروگرم", "mcg"),
+    ("میکرو گرم", "mcg"), ("mcg", "mcg"), ("میلی گرم", "mg"), ("mg", "mg"), ("کیلو گرم", "kg"),
+    ("کیلوگرم", "kg"), ("kg", "kg"), ("میلی لیتر", "mL"), ("سی سی", "mL"), ("سیسی", "mL"), ("ml", "mL"), ("cc", "mL"),
+    ("میلی اکی والان", "mEq"), ("meq", "mEq"), ("واحد", "units"), ("units", "units"), ("unit", "units"),
+    ("درصد", "%"), ("%", "%"), ("درجه", "°"), ("°c", "°"), ("گرم", "g"), ("لیتر", "L"),
+    ("دقیقه", "min"), ("ساعت", "h"), ("ثانیه", "s"), ("گیج", "gauge"),
+]
+_NEGATION_CUES = frozenset({
+    "نه", "نیست", "ندارد", "نداشت", "نشد", "نمی", "عدم", "منفی", "بدون", "فاقد", "هیچ",
+    "no", "not", "without", "negative", "denies", "nil", "absent",
+})
+
+
+def _fold(text: str) -> str:
+    text = unicodedata.normalize("NFKC", text).casefold().translate(_FA_CHAR_MAP)
+    text = text.replace("\u066b", ".")
+    return " ".join(re.sub(r"[^\w%°./&-]+", " ", text).replace("‌", " ").split())
+
+
+_DIGIT_WORDS = {"صفر": "0", "یک": "1", "دو": "2", "سه": "3", "چهار": "4", "پنج": "5", "شش": "6",
+                "شیش": "6", "هفت": "7", "هشت": "8", "نه": "9"}
+
+
+def _join_spoken_decimals(folded: str) -> str:
+    # «۳۶ ممیز نه» / «36 ممیز 9» is the value 36.9 (the pipeline writes it so)
+    def one(m: re.Match) -> str:
+        frac = _DIGIT_WORDS.get(m.group(2), m.group(2))
+        return f"{m.group(1)}.{frac}"
+    words = "|".join(_DIGIT_WORDS)
+    return re.sub(rf"(\d+) ممیز (\d+|{words})(?!\w)", one, folded)
+
+
+def number_items(text: str) -> list[tuple[str, str | None]]:
+    """Numbers in order with the unit that follows each (canonical id or None).
+
+    Digits inside a Latin identifier (SpO2, q12h, 20G) are not numbers; a
+    spoken decimal («۳۶ ممیز نه») is one number."""
+    folded = _join_spoken_decimals(_fold(text))
+    items = []
+    for m in re.finditer(r"(?<![a-z\d.])(\d+(?:[.]\d+)?)(?![a-z\d])", folded):
+        rest = folded[m.end():].lstrip()
+        unit = None
+        for form, canon in _UNIT_FORMS:
+            if rest.startswith(form) and not re.match(r"\w", rest[len(form):len(form) + 1]):
+                unit = canon
+                break
+        items.append((m.group(1), unit))
+    return items
+
+
+def negation_count(text: str) -> int:
+    words = _fold(text).split()
+    count = 0
+    for i, w in enumerate(words):
+        prev = words[i - 1] if i else ""
+        if w == "نه" and (prev in ("ممیز", "و") or prev[-1:].isdigit()):
+            continue  # «نه» = nine inside a number
+        if w in _NEGATION_CUES or w.startswith("نمی"):
+            count += 1
+    return count
+
+
+def term_hits(hypothesis: str, terms: list[str]) -> int:
+    """Expected typed terms found in the final text (whole tokens, each
+    occurrence counted at most as often as it is expected)."""
+    hay = _format_tokens(hypothesis)
+    hits = 0
+    used: dict[str, int] = {}
+    for term in terms:
+        needle = _format_tokens(term)
+        span = len(needle)
+        count = sum(1 for i in range(len(hay) - span + 1)
+                    if [t.casefold() for t in hay[i:i + span]] == [t.casefold() for t in needle])
+        key = term.casefold()
+        if used.get(key, 0) < count:
+            used[key] = used.get(key, 0) + 1
+            hits += 1
+    return hits
+
+
+def number_hits(hypothesis: str, numbers: list[str]) -> int:
+    found = [value for value, _ in number_items(hypothesis)]
+    hits = 0
+    for value in numbers:
+        if value in found:
+            found.remove(value)
+            hits += 1
+    return hits
+
+
+def end_to_end_scores(sample: dict[str, Any], raw: str | None, final: str) -> dict[str, Any]:
+    """Scores of a sample that carries `typed_reference` (nursing-report set)."""
+    ref = sample["typed_reference"]
+    nref, nhyp = normalize_fa(ref), normalize_fa(final)
+    out: dict[str, Any] = {
+        "e2e_word_errors": edit_distance(nref.split(), nhyp.split()),
+        "e2e_reference_words": len(nref.split()),
+        "e2e_character_errors": edit_distance(list(nref.replace(" ", "")), list(nhyp.replace(" ", ""))),
+        "e2e_reference_characters": len(nref.replace(" ", "")),
+        "terms_total": len(sample.get("terms", [])),
+        "terms_hit": term_hits(final, sample.get("terms", [])),
+        "numbers_total": len(sample.get("numbers", [])),
+        "numbers_hit": number_hits(final, sample.get("numbers", [])),
+        "negations_said": len(sample.get("negations", [])),
+        "negations_final": negation_count(final),
+    }
+    if raw is not None:
+        nspoken, nraw = normalize_fa(sample["reference"]), normalize_fa(raw)
+        out.update({
+            "asr_word_errors": edit_distance(nspoken.split(), nraw.split()),
+            "asr_reference_words": len(nspoken.split()),
+            # fidelity of the text pipeline: what the recognizer heard vs what is typed
+            "pipeline_numbers_unchanged": number_items(raw) == number_items(final),
+            "pipeline_negations_unchanged": negation_count(raw) == negation_count(final),
+        })
+    return out
+
+
+def aggregate_end_to_end(rows: list[dict[str, Any]]) -> dict[str, Any] | None:
+    rows = [r for r in rows if "e2e_word_errors" in r]
+    if not rows:
+        return None
+
+    def ratio(num: str, den: str) -> float | None:
+        d = sum(r.get(den, 0) for r in rows)
+        return sum(r.get(num, 0) for r in rows) / d if d else None
+
+    with_raw = [r for r in rows if "pipeline_numbers_unchanged" in r]
+    return {
+        "samples": len(rows),
+        "wer_typed": ratio("e2e_word_errors", "e2e_reference_words"),
+        "cer_typed": ratio("e2e_character_errors", "e2e_reference_characters"),
+        "wer_recognizer": ratio("asr_word_errors", "asr_reference_words") if with_raw else None,
+        "term_recall": ratio("terms_hit", "terms_total"),
+        "terms": f"{sum(r['terms_hit'] for r in rows)}/{sum(r['terms_total'] for r in rows)}",
+        "number_accuracy": ratio("numbers_hit", "numbers_total"),
+        "numbers": f"{sum(r['numbers_hit'] for r in rows)}/{sum(r['numbers_total'] for r in rows)}",
+        "pipeline_number_fidelity": (sum(r["pipeline_numbers_unchanged"] for r in with_raw) / len(with_raw)
+                                     if with_raw else None),
+        "pipeline_negation_fidelity": (sum(r["pipeline_negations_unchanged"] for r in with_raw) / len(with_raw)
+                                       if with_raw else None),
+        "mean_rtf": sum(r["rtf"] for r in rows) / len(rows),
+        "rtf_total": (sum(r["decode_ms"] for r in rows) / 1000 / sum(r["audio_s"] for r in rows)
+                      if all(r.get("audio_s") for r in rows) else None),
+    }
+
+
+def compare_runs(a_path: Path, b_path: Path) -> dict[str, Any]:
+    """Bias fidelity: the recognizer text of run B (biasing on) must carry the
+    numbers, units and negations of run A (biasing off) for every sample."""
+    def load(path: Path) -> dict[str, dict[str, Any]]:
+        return {r["id"]: r for r in map(json.loads, path.read_text(encoding="utf-8").splitlines()) if r}
+    a, b = load(a_path), load(b_path)
+    ids = sorted(set(a) & set(b))
+    numbers = [i for i in ids if number_items(a[i]["raw"]) != number_items(b[i]["raw"])]
+    negations = [i for i in ids if negation_count(a[i]["raw"]) != negation_count(b[i]["raw"])]
+    changed = [i for i in ids if a[i]["raw"] != b[i]["raw"]]
+    return {
+        "samples": len(ids), "samples_changed_by_biasing": len(changed),
+        "number_fidelity": 1 - len(numbers) / len(ids) if ids else None,
+        "negation_fidelity": 1 - len(negations) / len(ids) if ids else None,
+        "number_changes": numbers, "negation_changes": negations,
     }
 
 
@@ -366,7 +554,8 @@ def run_one(binary: Path, project_root: Path, sample: dict[str, Any], timeout: i
     env = os.environ.copy()
     env["SONES_CONFIG"] = str(config_path)
     started = time.perf_counter()
-    proc = subprocess.Popen([str(binary), "--transcribe", str(wav)], cwd=project_root,
+    command = [str(binary), "--transcribe", str(wav)] + (["--json"] if settings.get("json") else [])
+    proc = subprocess.Popen(command, cwd=project_root,
                             env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     stdout_parts: list[bytes] = []
     stderr_parts: list[bytes] = []
@@ -402,6 +591,11 @@ def run_one(binary: Path, project_root: Path, sample: dict[str, Any], timeout: i
         raise RuntimeError(f"sample {sample['id']}: sones output lacks benchmark metrics")
     load_ms = float(load_match.group(1))
     decode_ms, rtf, first_partial, finalize_ms, events = match.groups()
+    raw = None
+    if settings.get("json"):
+        printed = json.loads(stdout.splitlines()[-1])
+        raw, stdout = printed["raw"], printed["text"]
+    audio = re.search(r"audio: ([0-9.]+) s", stderr)
     errors = error_counts(sample["reference"], stdout)
     annotation = score_annotations(stdout, sample)
     term_format = score_term_format(stdout, sample)
@@ -416,6 +610,9 @@ def run_one(binary: Path, project_root: Path, sample: dict[str, Any], timeout: i
         # Count only: the offending words are transcript text.
         "style_violations": len(violations),
         **({"hypothesis": stdout, "reference": sample["reference"]} if settings.get("include_text") else {}),
+        **(end_to_end_scores(sample, raw, stdout) if "typed_reference" in sample else {}),
+        "audio_s": float(audio.group(1)) if audio else None,
+        "_raw": raw, "_text": stdout,
         "model_load_ms": load_ms,
         "decode_ms": float(decode_ms), "rtf": float(rtf),
         "first_partial_ms": None if first_partial == "n/a" else float(first_partial.removesuffix(" ms")),
@@ -443,6 +640,7 @@ def aggregate(rows: list[dict[str, Any]]) -> dict[str, Any]:
             term[key] += row.get("term_format", {}).get(key, 0)
     recognized = term["exact"] + term["miswritten"]
     return {
+        "end_to_end": aggregate_end_to_end(rows),
         "sample_count": len(rows),
         "wer": word_errors / reference_words if reference_words else None,
         "cer": char_errors / reference_chars if reference_chars else None,
@@ -571,7 +769,15 @@ def repository_metadata(root: Path, binary: Path) -> dict[str, Any]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("manifest", type=Path, help="local TOML benchmark manifest")
+    parser.add_argument("manifest", type=Path, nargs="?", help="local TOML benchmark manifest")
+    parser.add_argument("--compare", nargs=2, type=Path, metavar=("OFF_CACHE", "ON_CACHE"),
+                        help="bias fidelity between two --cache files (biasing off, on) and exit")
+    parser.add_argument("--cache", type=Path, default=None,
+                        help="JSON-lines cache of finished samples (resume; holds transcript text: synthetic data only)")
+    parser.add_argument("--max-seconds", type=float, default=None,
+                        help="stop after this many seconds (exit 3; rerun with the same --cache to continue)")
+    parser.add_argument("--no-json", action="store_true",
+                        help="binary without `--transcribe --json` (v0.3.0 and older): no recognizer text, no fidelity")
     parser.add_argument("--binary", type=Path, default=Path("target/release/sones"))
     parser.add_argument("--project-root", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--out", type=Path, default=Path("benchmark-report.json"))
@@ -589,6 +795,14 @@ def main() -> int:
     parser.add_argument("--include-text", action="store_true",
                         help="store reference and hypothesis text in the report (synthetic data only)")
     args = parser.parse_args()
+    if args.compare:
+        print(json.dumps(compare_runs(*args.compare), ensure_ascii=False, indent=2))
+        return 0
+    if args.manifest is None:
+        # the primary benchmark (v0.3.1): the owner's nursing report forms
+        args.manifest = Path(__file__).resolve().parents[1] / "benchmarks" / "nursing-reports" / "manifest.toml"
+        if not args.manifest.is_file():
+            parser.error(f"{args.manifest} not found: run scripts/gen_fa_tts.py --set benchmarks/nursing-reports")
     if not 0.01 <= args.decode_rtf <= 2.0:
         parser.error("--decode-rtf must be between 0.01 and 2.0")
     settings = {
@@ -599,6 +813,7 @@ def main() -> int:
         "bias_min_token_logp": args.bias_min_token_logp,
         "low_cpu": args.low_cpu, "decode_rtf": args.decode_rtf,
         "processing": not args.no_processing, "include_text": args.include_text,
+        "json": False,
     }
     root = args.project_root.resolve()
     binary = (args.binary if args.binary.is_absolute() else root / args.binary).resolve()
@@ -618,7 +833,39 @@ def main() -> int:
         if not sample.get("reference", "").strip() or not sample.get("wav", "").strip():
             parser.error(f"sample {sample.get('id', '<unknown>')} needs wav and reference fields")
     lint = load_style_lint(root)
-    rows = [run_one(binary, root, sample, args.timeout, settings, lint) for sample in samples]
+    settings["json"] = (not args.no_json) and any("typed_reference" in s for s in samples)
+    cached: dict[str, dict[str, Any]] = {}
+    if args.cache and args.cache.is_file():
+        for line in args.cache.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                row = json.loads(line)
+                cached[row["id"]] = row
+    started = time.perf_counter()
+    rows = []
+    for sample in samples:
+        if sample["id"] in cached:
+            entry = cached[sample["id"]]
+            row = entry["row"]
+            if "typed_reference" in sample:
+                # rescored from the cached texts, so metric fixes apply to old runs
+                for key in ("pipeline_numbers_unchanged", "pipeline_negations_unchanged",
+                            "asr_word_errors", "asr_reference_words"):
+                    row.pop(key, None)
+                row.update(end_to_end_scores(sample, entry["raw"] if entry.get("json") else None,
+                                             entry["text"]))
+            rows.append(row)
+            continue
+        if args.max_seconds is not None and time.perf_counter() - started > args.max_seconds:
+            print(f"partial: {len(rows)}/{len(samples)} samples; rerun with the same --cache to continue")
+            return 3
+        row = run_one(binary, root, sample, args.timeout, settings, lint)
+        raw, text = row.pop("_raw"), row.pop("_text")
+        if args.cache:
+            with args.cache.open("a", encoding="utf-8") as stream:
+                stream.write(json.dumps({"id": sample["id"], "raw": raw if raw is not None else text,
+                                         "text": text, "json": raw is not None, "row": row},
+                                        ensure_ascii=False) + "\n")
+        rows.append(row)
     report = {
         "manifest": str(manifest_path),
         "manifest_sha256": sha256_file(manifest_path),

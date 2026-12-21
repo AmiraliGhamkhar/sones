@@ -2,8 +2,18 @@
 """Build data/medical_lexicon.toml from the owner's dictionary + nursing templates.
 
 Inputs (committed):
-  data/lexicon/medical_dictionary.csv   owner dictionary, 282 concepts / 1,557 rows
-                                        (id,category,preferred_en,preferred_fa,variant,notes)
+  data/lexicon/persian_english_medical_dictionary.csv
+                                        owner dictionary (2026-12-21), 575 rows / 280 English
+                                        concepts (شماره,فارسی,English,دسته,نوع,اختصارها و معادل‌های
+                                        دیگر); the concept list and every concept's preferred
+                                        Persian term («اصلی») come from here
+  data/lexicon/medical_dictionary.csv   owner dictionary (2026-12-20), 282 concepts / 1,557 rows
+                                        (id,category,preferred_en,preferred_fa,variant,notes):
+                                        stable concept ids and written variants; the build fails
+                                        unless both dictionaries describe the same concepts
+  data/lexicon/placement.csv            owner-approved placement of every dictionary row
+                                        (decoder bias / text layer / unit / common / negation /
+                                        ambiguous): only «دیکودر» rows may ever be biased
   data/lexicon/nursing_templates_fa.txt owner nursing-report templates (sanitized)
   data/corrections.toml, data/asr_corrections.toml  existing rule tables (their
                                         decisions win: a spoken form they already
@@ -23,6 +33,9 @@ Safety rules applied to every entry (project decisions, docs/medical-style-guide
   * ISMP error-prone forms are never an output; as *inputs* only the unambiguous
     ones (qd, qod, b.i.d. ...) are normalized to the safe form;
   * everyday Persian words are never rewritten and never biased;
+  * unit and dose-form words are never biased (v0.3.1): they are written only by the
+    text layer, next to a number;
+  * frequencies that carry a number are text-layer rules only (data/corrections.toml);
   * a Persian phrase the owner's templates write in Persian stays Persian;
   * deterministic rules only, no LLM.
 """
@@ -38,9 +51,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CSV = ROOT / "data" / "lexicon" / "medical_dictionary.csv"
+OWNER_CSV = ROOT / "data" / "lexicon" / "persian_english_medical_dictionary.csv"
+PLACEMENT = ROOT / "data" / "lexicon" / "placement.csv"
 TEMPLATES = ROOT / "data" / "lexicon" / "nursing_templates_fa.txt"
 OUT = ROOT / "data" / "medical_lexicon.toml"
-LEXICON_VERSION = "0.3.0+2026-12-20"
+LEXICON_VERSION = "0.3.1+2026-12-21"
 
 ZWNJ = "\u200c"
 
@@ -178,14 +193,16 @@ NEG = "carries a negation cue: never rewritten"
 
 # time / frequency
 dec("time_frequency_0001", "daily", latin=["qd", "QD", "q.d.", "q.d", "quaque die"],
-    exclude={"qd": "ISMP (input only; normalized to daily)"}, note="0002 merged here")
+    note="0002 merged here; qd/QD/q.d. (ISMP error-prone) are inputs only, always written «daily»; "
+         "«روزی یکبار» / «روزی یک بار» → daily is a text-layer rule (owner decision 2026-12-21)")
 dec("time_frequency_0002", "daily", merge_into="time_frequency_0001",
     exclude={"od": ISMP + " (OD = right eye)", "OD": ISMP + " (OD = right eye)", "o.d.": ISMP + " (OD = right eye)"})
 dec("time_frequency_0003", "every other day", latin=["qod", "QOD", "q.o.d.", "q.o.d"])
 dec("time_frequency_0004", "q1h", latin=["qh", "QH", "q.h.", "q.h"])
 for i, n in zip(range(5, 11), (2, 3, 4, 6, 8, 12)):
     dec(f"time_frequency_{i:04d}", f"q{n}h",
-        exclude={"دو بار در روز": "conflicts with BID (owner decision D3: twice a day = BID)"} if n == 12 else {})
+        exclude={"دو بار در روز": "carries a number: the text layer writes q12h (data/corrections.toml, "
+                                   "owner decision 2026-12-21); typed/spoken BID stays BID"} if n == 12 else {})
 dec("time_frequency_0011", "BID", latin=["b.i.d.", "b.i.d", "BD", "bis in die"],
     exclude={"صبح و شب": LAY, "bid": "English word «bid»"})
 dec("time_frequency_0012", "TID", latin=["t.i.d.", "t.i.d", "tid", "TDS", "ter in die"])
@@ -233,8 +250,11 @@ dec("route_0049", "PO", rewrite=["از راه دهان"], spoken=["پی او"], 
     exclude={"خوراکی": EVD + " (also «snack»)", "دهانی": EVD})
 dec("route_0050", "IV", rewrite=["داخل وریدی", "تزریق وریدی"], latin=["i.v.", "i.v"], exclude={"وریدی": EVD + " (rule-audit common word)"})
 dec("route_0051", "IM", rewrite=["داخل عضلانی", "تزریق عضلانی"], latin=["i.m.", "i.m"], exclude={"عضلانی": EVD, "im": "English «I'm» typed without apostrophe"})
-dec("route_0052", "SC", rewrite=["زیر پوستی", "تزریق زیرجلدی"], latin=["SQ", "subq", "subcu", "s.c."],
-    note="SC: owner exception to ISMP 'subcut' (style guide §4)")
+dec("route_0052", "SC", rewrite=["تزریق زیرجلدی"],
+    latin=["SQ", "subq", "subcu", "s.c."],
+    note="SC: owner exception to ISMP 'subcut' (style guide §4). Bare «زیرجلدی» / «زیر پوستی» is "
+         "written SC only next to a drug, dose or injection (src/processing/context.rs, v0.3.1): "
+         "«آمفیزم زیر پوستی» stays Persian")
 dec("route_0053", "intradermal", rewrite=["داخل جلدی"], exclude={"ID": AMB})
 dec("route_0054", "SL", rewrite=["زیرزبانی"], exclude={"زیر زبان": EVD})
 dec("route_0055", "rectal", rewrite=["از راه مقعد", "از راه رکتوم", "رکتال"],
@@ -259,8 +279,9 @@ dec("vital_signs_0070", "TPR", rewrite=["حرارت نبض تنفس"])
 dec("vital_signs_0071", "BP", latin=["B/P", "B.P."])
 dec("vital_signs_0072", "HR")
 dec("vital_signs_0073", "RR", rewrite=["فرکانس تنفس"], spoken=["آر آر"])
-dec("vital_signs_0074", "SpO2", spoken=["اس پی او تو", "پی او تو"], latin=["SPO2", "SPo2", "spo2", "Spo2"],
-    exclude={"SaO2": NOTEQ + " (arterial saturation, from a blood gas, is not pulse oximetry)", "O2 sat": "digit variant; left as dictated"})
+dec("vital_signs_0074", "SpO2", spoken=["اس پی او تو"], latin=["SPO2", "SPo2", "spo2", "Spo2"],
+    exclude={"SaO2": NOTEQ + " (arterial saturation, from a blood gas, is not pulse oximetry)", "O2 sat": "digit variant; left as dictated",
+             "پی او تو": NOTEQ + " (PO2 = partial pressure of oxygen, a blood-gas value; kept as dictated, v0.3.1)"})
 dec("vital_signs_0075", "BMI", rewrite=["شاخص توده بدنی"], spoken=["بی ام آی"])
 dec("vital_signs_0076", "ECG", rewrite=["الکتروکاردیوگرام"], latin=["EKG"])
 dec("vital_signs_0077", "EEG", rewrite=["نوار مغز", "الکتروانسفالوگرام"], spoken=["ای ای جی"])
@@ -542,8 +563,9 @@ BIAS_EXTRA = {
     "diagnosis_0175": ["شکستگی"], "diagnosis_0143": ["نارسایی قلبی"], "diagnosis_0154": ["دیابت"],
     "diagnosis_0145": ["سکته قلبی"], "diagnosis_0146": ["سکته مغزی"],
     "vital_signs_0074": ["اشباع اکسیژن"], "vital_signs_0076": ["نوار قلب"], "vital_signs_0081": ["سونوگرافی"],
-    "route_0052": ["زیرجلدی"], "units_0042": ["میلی اکی والان"], "units_0030": ["سوسپانسیون"],
-    "units_0026": ["شیاف"], "units_0047": ["ویال"],
+    "route_0052": ["زیرجلدی", "زیر پوستی"],
+    # v0.3.1: unit and dose-form words («میلی اکی والان», «سوسپانسیون», «شیاف», «ویال») are
+    # never biased: a biased unit could replace the unit actually said after a number.
 }
 
 # Dictionary concepts the templates also use (their entries get the "templates" source).
@@ -563,7 +585,69 @@ EXTRA_SPELLED = {"lab_0202", "lab_0209", "lab_0210", "lab_0211", "lab_0212", "vi
 # Letter-name spellings that collide with words or with each other: never generated.
 SPELL_BLOCK = {"ای اف", "سی وی دی"}
 
+# Unit words (v0.3.1): the Persian spoken units of src/processing/units.rs (the shared unit
+# lexicon the fidelity guard uses) plus the dose-form words the placement table files as units.
+# A bias phrase that contains one is refused (here and by Lexicon::validate).
+UNIT_WORDS = {canon(x) for x in """
+میکرو گرم|میلی گرم|کیلو گرم|گرم|میلی لیتر|سی سی|دسی لیتر|لیتر|میلی اکی والان|میلی مول|واحد بین المللی
+|واحد|میلی متر|سانتی متر|کیلو متر|میلی متر جیوه|سانتی متر آب|درصد|درجه|درجه سانتی گراد|درجه سانتیگراد
+|درجه فارنهایت|دقیقه|ساعت|روز|هفته|ماه|بار در دقیقه
+""".replace("\n", "").split("|") if x.strip()}
+
 # --------------------------------------------------------------------------- build
+
+
+PLACEMENT_DECODER = "دیکودر"  # «دیکودر (کاندید بایاس، پس از سنجش خطا)»
+
+
+def contains_unit_word(s: str) -> bool:
+    toks = canon(s).split()
+    for i in range(len(toks)):
+        for j in range(i + 1, len(toks) + 1):
+            if " ".join(toks[i:j]) in UNIT_WORDS:
+                return True
+    return False
+
+
+def load_owner_dictionary(concepts):
+    """Cross-check the 2026-12-21 owner dictionary against the concept table.
+
+    Every row must name a known concept (by English term) and every concept must appear;
+    Persian forms are normalized (Arabic ي/ى/ك → Persian) and exact duplicates dropped.
+    Returns ({concept id: preferred Persian}, rows kept, duplicates dropped)."""
+    by_en = {}
+    for cid, c in concepts.items():
+        by_en.setdefault(c["en"], []).append(cid)
+    seen, kept, dups, preferred, used = set(), 0, 0, {}, set()
+    for r in csv.DictReader(OWNER_CSV.open(encoding="utf-8-sig")):
+        fa, en = canon(r["فارسی"]), r["English"].strip()
+        if (fa, en) in seen:
+            dups += 1
+            continue
+        seen.add((fa, en))
+        kept += 1
+        ids = by_en.get(en)
+        if not ids:
+            raise SystemExit(f"owner dictionary row {r['شماره']}: «{en}» is not a known concept")
+        target = next((i for i in ids if not D[i]["merge_into"]), ids[0])
+        used.update(ids)
+        if r["نوع"].strip() == "اصلی":
+            preferred.setdefault(target, fa)
+    missing = [cid for cid in concepts if cid not in used]
+    if missing:
+        raise SystemExit(f"concepts missing from the owner dictionary: {missing}")
+    return preferred, kept, dups
+
+
+def load_placement():
+    """Persian forms the placement table keeps out of the decoder (text layer, unit, common
+    word, negation, ambiguous)."""
+    no_bias = set()
+    for r in csv.DictReader(PLACEMENT.open(encoding="utf-8-sig")):
+        if not r["جای پیشنهادی"].startswith(PLACEMENT_DECODER):
+            no_bias.add(canon(r["فارسی"]))
+    return no_bias
+
 
 
 def load_rules():
@@ -595,6 +679,10 @@ def main() -> int:
     if missing or extra:
         print("decision table out of sync:", missing, extra, file=sys.stderr)
         return 2
+    preferred_fa, owner_rows, owner_dups = load_owner_dictionary(concepts)
+    for cid, fa in preferred_fa.items():
+        concepts[cid]["fa"] = fa
+    no_bias = load_placement()
     rules = load_rules()
     template_text = " " + re.sub(r"[^\w]+", " ", canon(TEMPLATES.read_text(encoding="utf-8"))) + " "
 
@@ -670,6 +758,8 @@ def main() -> int:
             toks = s.split()
             if has_number(s) or has_negation(s) or everyday(s) or len(s.replace(" ", "")) < 4:
                 continue
+            if s in no_bias or (contains_unit_word(s) and not (is_letter_spelling(s) and s not in UNIT_WORDS)):
+                continue  # v0.3.1: placement table / unit words: never biased
             if e.get("template_bias") is False:
                 continue
             bias_forms.append(s)
@@ -680,8 +770,10 @@ def main() -> int:
     lines = [
         "# Sones medical lexicon (generated by scripts/build_medical_lexicon.py — do not edit by hand;",
         "# change the decision tables in the script and regenerate). Review and every decision:",
-        "# docs/medical-dictionary-review.md. Sources: data/lexicon/medical_dictionary.csv (owner",
-        "# dictionary, 282 concepts) and data/lexicon/nursing_templates_fa.txt (owner templates).",
+        "# docs/medical-dictionary-review.md. Sources: data/lexicon/persian_english_medical_dictionary.csv",
+        f"# (owner dictionary 2026-12-21, {owner_rows} rows after normalization, {owner_dups} duplicates dropped),",
+        "# data/lexicon/medical_dictionary.csv (concept ids, written variants), data/lexicon/placement.csv",
+        "# (only decoder-placed forms are biased) and data/lexicon/nursing_templates_fa.txt (owner templates).",
         "#",
         "# Per entry:",
         "#   output     what Sones types for the concept (style guide: English term, BID/TID/QID, ASCII digits;",

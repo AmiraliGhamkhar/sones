@@ -13,6 +13,10 @@ Use `--threads`, `--beam`, `--low-cpu`, and `--decode-rtf` to compare ASR settin
 
 The manifest references only `tests/data/jfk.wav`, a public-domain English speech sample already used by CI. It is suitable only as a smoke/reference check. It contains no Persian, mixed-language, clinical, medical/nursing, medication, dosage, vital-sign, noisy, fast, long, repeated-phrase, or negation recordings. The text-only medical regression corpus is not speech recognition ground truth and must not be used to claim recognition accuracy.
 
+## Primary: nursing report forms (v0.3.1)
+
+`benchmarks/nursing-reports/` is the standard evaluation set: the owner's six nursing report forms (`source.md`), filled with fixed invented values by `scripts/build_nursing_benchmark.py` into 82 utterances (`sentences.toml`: what the nurse says, what Sones must type, terms, numbers, negations), voiced by `scripts/gen_fa_tts.py --set benchmarks/nursing-reports` (164 samples; audio not committed). `scripts/benchmark_asr.py` uses it by default and reports end-to-end WER/CER against the typed reference, recognizer WER, medical-term recall, number accuracy, number/negation fidelity of the text pipeline and RTF; `--compare off.jsonl on.jsonl` checks that biasing changed no number, unit or negation. Results: `docs/benchmark-v0.3.1-nursing-reports.md`.
+
 ## Synthetic Persian clinical set
 
 `benchmarks/fa_medical_synthetic/` holds 30 invented Persian clinical sentences with critical-span annotations. `scripts/gen_fa_tts.py` turns them into 60 TTS samples and a manifest. Results and their limits are recorded in `docs/benchmark-fa-medical-synthetic.md`. Synthetic speech is a regression baseline, not clinical evidence.
