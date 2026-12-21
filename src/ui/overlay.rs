@@ -33,7 +33,7 @@
 
 use std::time::{Duration, Instant};
 
-use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, WPARAM};
+use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
     BeginPaint, CLEARTYPE_QUALITY, CLIP_DEFAULT_PRECIS, CreateEllipticRgn, CreateFontW, CreatePen,
     CreateSolidBrush, DEFAULT_CHARSET, DT_CENTER, DT_SINGLELINE, DT_VCENTER, DeleteObject,
@@ -56,9 +56,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
     SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW, SetForegroundWindow,
     SetTimer, SetWindowLongPtrW, SetWindowPos, SetWindowTextW, TPM_LAYOUTRTL, TPM_NONOTIFY,
     TPM_RETURNCMD, TPM_RIGHTBUTTON, TrackPopupMenu, WINDOW_EX_STYLE, WM_CAPTURECHANGED,
-    WM_CONTEXTMENU, WM_DESTROY, WM_ERASEBKGND, WM_HOTKEY, WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP,
-    WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_NULL, WM_PAINT, WM_TIMER, WNDCLASSW, WS_EX_NOACTIVATE,
-    WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+    WM_CONTEXTMENU, WM_DESTROY, WM_DPICHANGED, WM_ERASEBKGND, WM_HOTKEY, WM_KEYDOWN,
+    WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEACTIVATE, WM_MOUSEMOVE, WM_NULL, WM_PAINT, WM_TIMER,
+    WNDCLASSW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 
 use crate::ui::caret::BubbleKind;
@@ -282,6 +282,58 @@ fn on_screen(origin: (i32, i32), size: i32) -> (i32, i32) {
     layout::clamp_origin(origin, size, work)
 }
 
+/// Make the window region the button's circle (the system owns the
+/// region after a successful call).
+fn set_round_region(hwnd: HWND, size: i32) {
+    unsafe {
+        let region = CreateEllipticRgn(0, 0, size + 1, size + 1);
+        if SetWindowRgn(hwnd, Some(region), true) == 0 {
+            let _ = DeleteObject(HGDIOBJ(region.0));
+            tracing::warn!("SetWindowRgn failed; the button stays square");
+        }
+    }
+}
+
+/// Re-scale the button for `dpi` (a move to a monitor with another
+/// scale, or the first DPI query): size, badge font and window region.
+/// `at`: the top-left corner Windows suggests for the new scale.
+fn apply_dpi(hwnd: HWND, state: &mut State, dpi: u32, at: Option<(i32, i32)>) {
+    if dpi == state.dpi && at.is_none() {
+        return;
+    }
+    let old_size = state.size;
+    state.dpi = dpi;
+    state.size = layout::button_size(dpi);
+    let font_badge = make_font(-layout::scale(12, dpi), 700);
+    unsafe {
+        let _ = DeleteObject(HGDIOBJ(state.font_badge.0));
+    }
+    state.font_badge = font_badge;
+    // A drag in progress keeps the same relative grip on the button.
+    if let Some(press) = state.press.as_mut() {
+        press.offset = (
+            press.offset.0 * state.size / old_size.max(1),
+            press.offset.1 * state.size / old_size.max(1),
+        );
+    }
+    state.origin = on_screen(at.unwrap_or(state.origin), state.size);
+    unsafe {
+        let _ = SetWindowPos(
+            hwnd,
+            None,
+            state.origin.0,
+            state.origin.1,
+            state.size,
+            state.size,
+            SWP_NOACTIVATE | SWP_NOZORDER,
+        );
+    }
+    set_round_region(hwnd, state.size);
+    unsafe {
+        let _ = InvalidateRect(Some(hwnd), None, false);
+    }
+}
+
 /// The path of the user's configuration file, when it exists.
 fn settings_path() -> Option<std::path::PathBuf> {
     let path = std::env::var_os("SONES_CONFIG")
@@ -327,7 +379,10 @@ impl Overlay {
         });
         // A bubble failure only loses the preview; dictation still works.
         match crate::ui::caret::CaretBubble::create(state.font) {
-            Ok(bubble) => state.bubble = Some(bubble),
+            Ok(mut bubble) => {
+                bubble.set_dpi(dpi);
+                state.bubble = Some(bubble);
+            }
             Err(err) => tracing::warn!(error = %err, "caret preview bubble unavailable"),
         }
         let class = class_name();
@@ -349,14 +404,13 @@ impl Overlay {
             )
         }
         .map_err(|e| format!("CreateWindowExW(overlay): {e}"))?;
-        unsafe {
-            // The window region is the circle (the system owns it after
-            // a successful call).
-            let region = CreateEllipticRgn(0, 0, size + 1, size + 1);
-            if SetWindowRgn(hwnd, Some(region), false) == 0 {
-                let _ = DeleteObject(HGDIOBJ(region.0));
-                tracing::warn!("SetWindowRgn failed; the button stays square");
-            }
+        set_round_region(hwnd, size);
+        // Per-Monitor v2: the monitor the button opens on may not have
+        // the system DPI the first guess used.
+        if let Some(window_dpi) = crate::ui::dpi::window_dpi(hwnd)
+            && window_dpi != dpi
+        {
+            apply_dpi(hwnd, &mut state, window_dpi, None);
         }
         let ptr: *mut State = &mut *state;
         unsafe {
@@ -910,6 +964,17 @@ unsafe extern "system" fn overlay_wnd_proc(
     let state = unsafe { &mut *ptr };
     match msg {
         WM_ERASEBKGND => LRESULT(1),
+        WM_DPICHANGED => {
+            // Moved to a monitor with another scale (Per-Monitor v2).
+            let dpi = u32::from((wparam.0 & 0xFFFF) as u16);
+            // SAFETY: for WM_DPICHANGED, lParam points to the suggested
+            // window rectangle for the new DPI.
+            let at = unsafe { (lparam.0 as *const RECT).as_ref() }.map(|r| (r.left, r.top));
+            if dpi > 0 {
+                apply_dpi(hwnd, state, dpi, at);
+            }
+            LRESULT(0)
+        }
         WM_PAINT => {
             paint(hwnd, state);
             LRESULT(0)

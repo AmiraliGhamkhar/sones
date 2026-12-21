@@ -42,7 +42,7 @@ use crate::ui::layout::{self, BUBBLE_MAX_WIDTH};
 const MA_NOACTIVATE: isize = 3;
 /// `HTTRANSPARENT`: the bubble is not a hit-test target.
 const HT_TRANSPARENT: isize = -1;
-/// Inner padding (pixels).
+/// Inner padding (pixels at 96 DPI).
 const PAD: i32 = 8;
 /// Characters of the live hypothesis or a message shown (newest words).
 const MAX_CHARS: usize = 220;
@@ -73,6 +73,8 @@ struct BubbleState {
     high_contrast: bool,
     kind: BubbleKind,
     font: HFONT,
+    /// DPI the bubble metrics are scaled for (the font's DPI).
+    dpi: u32,
 }
 
 /// The caret bubble window. Created, driven and dropped on the overlay's
@@ -177,6 +179,7 @@ impl CaretBubble {
             high_contrast: false,
             kind: BubbleKind::Live,
             font,
+            dpi: layout::BASE_DPI,
         });
         let name = wide("sones_caret_bubble");
         let title = wide("sones live");
@@ -214,6 +217,13 @@ impl CaretBubble {
             visible: false,
             last: None,
         })
+    }
+
+    /// Scale padding and size limits for `dpi`: the DPI `font` was made
+    /// for, so text and box grow together on high-DPI displays.
+    pub fn set_dpi(&mut self, dpi: u32) {
+        self.state.dpi = dpi;
+        self.last = None;
     }
 
     /// Window handle (tests, diagnostics).
@@ -297,14 +307,19 @@ impl CaretBubble {
     }
 
     fn measure(&self, text: &str) -> (i32, i32) {
+        let dpi = self.state.dpi;
+        let pad = layout::scale(PAD, dpi);
+        let max_w = layout::scale(BUBBLE_MAX_WIDTH, dpi);
+        let (min_w, min_h) = (layout::scale(40, dpi), layout::scale(24, dpi));
+        let max_h = layout::scale(320, dpi);
         if text.is_empty() {
-            return (40, 24);
+            return (min_w, min_h);
         }
         let mut buf: Vec<u16> = text.encode_utf16().collect();
         let mut r = RECT {
             left: 0,
             top: 0,
-            right: BUBBLE_MAX_WIDTH - 2 * PAD,
+            right: max_w - 2 * pad,
             bottom: 0,
         };
         unsafe {
@@ -319,8 +334,8 @@ impl CaretBubble {
             SelectObject(hdc, old);
             ReleaseDC(Some(self.hwnd), hdc);
         }
-        let w = (r.right - r.left + 2 * PAD).clamp(40, BUBBLE_MAX_WIDTH);
-        let h = (r.bottom - r.top + 2 * PAD).clamp(24, 320);
+        let w = (r.right - r.left + 2 * pad).clamp(min_w, max_w);
+        let h = (r.bottom - r.top + 2 * pad).clamp(min_h, max_h);
         (w, h)
     }
 }
@@ -368,11 +383,12 @@ fn paint(hwnd: HWND, state: &BubbleState) {
         SelectObject(hdc, HGDIOBJ(state.font.0))
     };
     let mut buf: Vec<u16> = state.text.encode_utf16().collect();
+    let pad = layout::scale(PAD, state.dpi);
     let mut r = RECT {
-        left: client.left + PAD,
-        top: client.top + PAD,
-        right: client.right - PAD,
-        bottom: client.bottom - PAD,
+        left: client.left + pad,
+        top: client.top + pad,
+        right: client.right - pad,
+        bottom: client.bottom - pad,
     };
     unsafe {
         DrawTextW(
