@@ -29,7 +29,7 @@ fn bilingual() -> Pipeline {
 #[test]
 fn the_lexicon_validates_and_covers_every_dictionary_concept() {
     let lex = Lexicon::builtin().unwrap();
-    assert!(lex.version.starts_with("0.3.0"), "{}", lex.version);
+    assert!(lex.version.starts_with("0.3.1"), "{}", lex.version);
     let csv = include_str!("../data/lexicon/medical_dictionary.csv");
     let ids: BTreeSet<&str> = csv
         .lines()
@@ -273,5 +273,102 @@ fn written_frequency_variants_normalize_to_the_style_guide_form() {
     // ambiguous ISMP forms are left as dictated (never guessed)
     for input in ["insulin 10 U", "1 tab OD", "D/C heparin", "10 cc"] {
         assert_eq!(p.process(input).text, input, "{input}");
+    }
+}
+
+/// v0.3.1 verification fixes and owner decisions (2026-12-21).
+#[test]
+fn v031_owner_decisions_and_verification_fixes() {
+    let p = replace();
+    for (input, expected) in [
+        // A1: «پی او تو» is PO2 (blood gas), never SpO2 and never «PO تو»
+        ("گازهای خون شریانی پی او تو 60", "ABG پی او تو 60"),
+        ("اس پی او تو 96", "SpO2 96"),
+        // A3: lowercase qd is normalized like QD
+        ("دارو qd داده شود", "دارو daily داده شود"),
+        ("دارو QD داده شود", "دارو daily داده شود"),
+        // A4: bare route words only next to a drug, dose or injection
+        ("آمفیزم زیر پوستی دارد", "آمفیزم زیر پوستی دارد"),
+        ("خونریزی زیر پوستی ندارد", "خونریزی زیر پوستی ندارد"),
+        ("آمفیزم زیرجلدی دارد", "آمفیزم زیرجلدی دارد"),
+        ("هپارین 5000 واحد زیر پوستی", "heparin 5000 واحد SC"),
+        (
+            "انسولین 10 واحد زیرجلدی تزریق شد",
+            "insulin 10 واحد SC تزریق شد",
+        ),
+        // B: frequencies
+        ("متفورمین 500 mg دو بار در روز", "متفورمین 500 mg q12h"),
+        ("دوبار در روز", "q12h"),
+        ("دو نوبت در روز", "q12h"),
+        ("بی آی دی", "BID"),
+        ("داروی b.i.d.", "داروی BID"),
+        ("روزی یکبار", "daily"),
+        ("روزی یک بار", "daily"),
+        // B: «سی سی» is mL only as a unit right after a number
+        ("شربت 5 سی سی", "شربت 5 mL"),
+        ("پنج سی سی شربت", "پنج mL شربت"),
+        ("سی سی یو", "CCU"),
+        // B: kept Persian / as dictated
+        ("بیمار ناشتا است", "بیمار ناشتا است"),
+        ("پس از عمل", "پس از عمل"),
+    ] {
+        let out = p.process(input).text;
+        assert_eq!(out, expected, "{input}");
+        let (a, b) = (signature(&p.process(input).normalized), signature(&out));
+        assert_eq!(a.numbers, b.numbers, "{input}: numbers/units");
+        assert_eq!(a.negations, b.negations, "{input}: negations");
+    }
+    // PT, PE, RR, Ca, SR are left as dictated
+    for abbr in ["PT", "PE", "RR", "Ca", "SR"] {
+        assert_eq!(p.process(abbr).text, abbr);
+    }
+}
+
+#[test]
+fn unit_words_are_never_bias_phrases() {
+    let lex = Lexicon::builtin().unwrap();
+    for phrase in lex.bias_phrases() {
+        assert!(
+            !sones::processing::lexicon::contains_unit_word(&phrase),
+            "{phrase}"
+        );
+    }
+    let phrases = lex.bias_phrases();
+    for unit in ["میلی اکی والان", "میلی گرم", "واحد", "سی سی", "شیاف", "ویال"]
+    {
+        assert!(!phrases.iter().any(|p| p == unit), "{unit}");
+    }
+    // placement: only decoder-placed forms are biased
+    let placement = include_str!("../data/lexicon/placement.csv");
+    for line in placement.lines().skip(1) {
+        let cols: Vec<&str> = line.split(',').collect();
+        if cols.len() >= 5 && !cols[4].starts_with("دیکودر") {
+            let key = sones::processing::lexicon::key(cols[1]);
+            assert!(
+                !phrases.contains(&key),
+                "{key} is placed outside the decoder"
+            );
+        }
+    }
+}
+
+#[test]
+fn the_owner_dictionary_is_committed_and_names_the_same_concepts() {
+    let csv = include_str!("../data/lexicon/persian_english_medical_dictionary.csv");
+    let header = csv.lines().next().unwrap().trim_start_matches('\u{feff}');
+    assert_eq!(
+        header,
+        "شماره,فارسی,English,دسته,نوع,اختصارها و معادل‌های دیگر"
+    );
+    assert_eq!(csv.lines().count(), 576);
+    let old = include_str!("../data/lexicon/medical_dictionary.csv");
+    let old_en: BTreeSet<&str> = old
+        .lines()
+        .skip(1)
+        .filter_map(|l| l.split(',').nth(2))
+        .collect();
+    for line in csv.lines().skip(1) {
+        let en = line.split(',').nth(2).unwrap();
+        assert!(old_en.contains(en), "{en}");
     }
 }

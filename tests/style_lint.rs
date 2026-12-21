@@ -40,6 +40,9 @@ struct RuleRow {
     from: String,
     to: String,
     applied: bool,
+    /// `keep = true`: a reviewed blocker rule that writes its source as
+    /// dictated so a shorter rule cannot split it (v0.3.1: «پی او تو»).
+    keep: bool,
 }
 
 fn rows_from(file: &'static str, tables: Vec<toml::Table>) -> Vec<RuleRow> {
@@ -56,11 +59,13 @@ fn rows_from(file: &'static str, tables: Vec<toml::Table>) -> Vec<RuleRow> {
                 .get("dangerous")
                 .and_then(|v| v.as_bool())
                 .unwrap_or(false);
+            let keep = t.get("keep").and_then(|v| v.as_bool()).unwrap_or(false);
             Some(RuleRow {
                 file,
                 from,
                 to,
                 applied: category != "unsafe" && !dangerous,
+                keep,
             })
         })
         .collect()
@@ -169,7 +174,7 @@ fn source_violations(row: &RuleRow) -> Vec<String> {
     if normalize(&row.from).is_empty() {
         out.push("empty source".to_string());
     }
-    if normalize(&row.from) == normalize(&row.to) {
+    if normalize(&row.from) == normalize(&row.to) && !row.keep {
         out.push(format!("source equals target `{}`", row.from));
     }
     for token in row.from.split_whitespace() {
@@ -254,6 +259,7 @@ fn row(from: &str, to: &str) -> RuleRow {
         from: from.to_string(),
         to: to.to_string(),
         applied: true,
+        keep: false,
     }
 }
 
@@ -297,7 +303,8 @@ fn lint_allows_eponyms_brands_abbreviations_and_exempts_unsafe_rules() {
         ("کراتینین", "Cr"),
         ("مقیاس سقوط مورس", "Morse Fall Scale"),
         ("زیر جلدی", "SC"),
-        ("دو بار در روز", "BID"),
+        ("دو بار در روز", "q12h"),
+        ("بی آی دی", "BID"),
         ("آسپرین", "aspirin"),
     ];
     let rows: Vec<RuleRow> = ok.iter().map(|(f, t)| row(f, t)).collect();
@@ -315,7 +322,18 @@ fn owner_decisions_are_reflected_in_the_shipped_rules() {
             .find(|r| r.file == "corrections.toml" && r.from == from)
             .map(|r| r.to.clone())
     };
-    assert_eq!(target("دو بار در روز").as_deref(), Some("BID"));
+    // v0.3.1 owner decisions (2026-12-21): twice a day = q12h, once a day =
+    // daily; spoken/typed BID stays BID (lexicon «بی آی دی», b.i.d.).
+    assert_eq!(target("دو بار در روز").as_deref(), Some("q12h"));
+    assert_eq!(target("دوبار در روز").as_deref(), Some("q12h"));
+    assert_eq!(target("دو نوبت در روز").as_deref(), Some("q12h"));
+    assert_eq!(target("روزی یکبار").as_deref(), Some("daily"));
+    assert_eq!(target("روزی یک بار").as_deref(), Some("daily"));
+    // «پی او تو» (PO2) is kept as dictated, never SpO2 / «PO تو».
+    assert_eq!(target("پی او تو").as_deref(), Some("پی او تو"));
+    // a bare «زیرجلدی» is written SC only in context (src/processing/context.rs)
+    assert_eq!(target("زیرجلدی"), None);
+    assert_eq!(target("زیر جلدی"), None);
     assert_eq!(target("سه بار در روز").as_deref(), Some("TID"));
     assert_eq!(target("چهار بار در روز").as_deref(), Some("QID"));
     assert_eq!(target("دیازپام").as_deref(), Some("diazepam"));
@@ -334,7 +352,6 @@ fn owner_decisions_are_reflected_in_the_shipped_rules() {
         ("در صورت لزوم", "PRN"),
         ("داخل وریدی", "IV"),
         ("داخل عضلانی", "IM"),
-        ("زیرجلدی", "SC"),
     ] {
         assert_eq!(target(from).as_deref(), Some(to), "{from}");
     }

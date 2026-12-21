@@ -5,6 +5,70 @@ the format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.3.1] — 2026-12-21
+
+Pre-release. Medical lexicon and decoder-biasing safety fixes from the v0.3.0
+verification, the owner's decisions of 2026-12-21, the owner's new dictionary,
+and a new primary benchmark built from the owner's nursing report forms.
+
+### Fixed (verification of v0.3.0)
+- **«پی او تو» is no longer typed `SpO2`.** It is PO2, a blood-gas value
+  («گازهای خون شریانی پی او تو ۶۰» was typed «ABG SpO2 60»). It is now typed
+  as dictated (a keep rule also stops «پی او» → `PO` from splitting it).
+  «اس پی او تو» → `SpO2` is unchanged.
+- **Unit words are never biased.** «میلی اکی والان», «سوسپانسیون», «شیاف»,
+  «ویال» left the bias phrases; the lexicon build drops, and
+  `Lexicon::validate` refuses, any bias phrase containing a unit word. The
+  decoder guard (`protected_signature`) also compares every spoken unit with
+  the number said before it: «بیست میلی گرم» can never become «بیست میلی اکی
+  والان».
+- **Lowercase `qd` → `daily`**, like `QD` and `q.d.`.
+- **«زیر پوستی» / «زیرجلدی» → `SC` only next to a drug, dose or injection**
+  (new stage `src/processing/context.rs`, after terminology): «آمفیزم زیر
+  پوستی» and «خونریزی زیر پوستی ندارد» stay Persian. The bare «زیرجلدی» /
+  «زیر جلدی» → `SC` rules were removed from `data/corrections.toml`.
+- **Biasing never replaces a well-recognized ordinary word with a lexicon
+  term.** A biased change must be a near-spelling of what the plain search
+  heard (at most 40 % of the letters changed): «فلویید ندارد» is never turned
+  into «فلبیت ندارد» (the v0.3.0 unit test asserted the opposite).
+- **«جوراب واریس»** (a template term the forms write in Persian) is kept whole
+  instead of «جوراب varicose veins».
+- The benchmark scorer behind the v0.3.0 numbers is now in the repository
+  (`scripts/score_synthetic.py`); it reproduces them exactly.
+
+### Changed (owner decisions, 2026-12-21)
+- «دو بار در روز», «دوبار در روز», «دو نوبت در روز» → `q12h` (was `BID`);
+  typed or spelled BID («بی آی دی», `b.i.d.`) stays `BID`.
+- «روزی یکبار», «روزی یک بار» → `daily`.
+- «سی سی» → `mL` only as a unit right after a number («۵ سی سی» → `5 mL`,
+  the number untouched); elsewhere as dictated («سی سی یو» → `CCU`).
+- «ناشتا» and «پس از» stay Persian; `PT`, `PE`, `RR`, `Ca`, `SR` are left as
+  dictated.
+- **Placement policy** (`data/lexicon/placement.csv`): the decoder is biased
+  only toward rare or loanword clinical terms; frequencies with numbers and
+  unit words are text-layer only (the committed sentence); common words and
+  negations are never biased. Removed from the bias phrases by it: «در مواقع
+  لزوم», «به هنگام نیاز», «آنمی», «سدیم», «سوفل».
+
+### Added
+- The owner's dictionary `data/lexicon/persian_english_medical_dictionary.csv`
+  (575 rows, 280 concepts, UTF-8) is a source of the lexicon build: concept
+  list and preferred Persian terms, Arabic ي / ى / ك normalized, 17
+  duplicates dropped, cross-checked against `medical_dictionary.csv`
+  (same concepts). `data/medical_lexicon.toml` regenerated (version
+  `0.3.1+2026-12-21`; 313 entries, 305 bias forms) and passes `--check`.
+- **Primary benchmark: the owner's nursing report forms**
+  (`benchmarks/nursing-reports/`: `source.md`, generated `sentences.toml`
+  and `manifest.toml`; 82 utterances × 2 TTS voices; audio regenerated, not
+  committed). `scripts/build_nursing_benchmark.py`; `tests/nursing_benchmark.rs`
+  proves perfect speech types the reference with every number and negation
+  kept. `scripts/benchmark_asr.py` uses it by default and adds end-to-end
+  WER/CER, medical-term recall, number accuracy, pipeline number/negation
+  fidelity, `--compare` (bias fidelity), `--cache`/`--max-seconds` resume.
+  Results: `docs/benchmark-v0.3.1-nursing-reports.md` (synthetic voices only).
+- `sones --transcribe <wav> --json` prints the recognizer text and the final
+  text on one line (benchmarks).
+
 ### Floating button: premium look, same behavior
 - **Sharp on high-DPI displays.** The app is Per-Monitor DPI aware v2
   (`src/ui/dpi.rs`; falls back to system awareness on older Windows). The

@@ -1,4 +1,4 @@
-# Medical dictionary review (v0.3.0, 2026-12-20)
+# Medical dictionary review (v0.3.0 2026-12-20, updated v0.3.1 2026-12-21)
 
 This is the review of the owner's medical dictionary and nursing templates
 that became `data/medical_lexicon.toml`. Every decision below is encoded in
@@ -12,7 +12,9 @@ generated from it and must not be edited by hand
 
 | Input | Content |
 |---|---|
-| `data/lexicon/medical_dictionary.csv` | Owner dictionary: 282 concepts, 1,557 rows (`id, category, preferred_en, preferred_fa, variant, notes`). |
+| `data/lexicon/persian_english_medical_dictionary.csv` | **Owner dictionary, 2026-12-21** (UTF-8): 575 rows, 280 English concepts (`شماره, فارسی, English, دسته, نوع, اختصارها و معادل‌های دیگر`). The build reads the concept list and each concept's preferred Persian term («اصلی») from it, normalizes Arabic ي / ى / ك to Persian and drops exact duplicates (17; 558 rows kept). It fails unless every row names a known concept and every concept appears: both dictionaries describe the same concepts. |
+| `data/lexicon/placement.csv` | Owner-approved placement of every dictionary row (v0.3.1): decoder bias candidate / text layer (number or frequency, after the sentence ends) / text layer with a number only (unit; never biased) / none (common word) / none (negation; never biased) / kept (two meanings). **Only «دیکودر» rows may be biased.** |
+| `data/lexicon/medical_dictionary.csv` | Owner dictionary, 2026-12-20: 282 concepts, 1,557 rows (`id, category, preferred_en, preferred_fa, variant, notes`): stable concept ids and the written variants. |
 | `data/lexicon/nursing_templates_fa.txt` | Owner nursing-report templates (sanitized, no patient data). |
 | `data/corrections.toml`, `data/asr_corrections.toml` | Existing reviewed rules. **Their decisions win**: a spoken form they already map is never re-mapped by the lexicon. |
 
@@ -22,9 +24,10 @@ truth; the PDF is not used.
 
 ## Result
 
-- **313 entries** (278 dictionary concepts after 4 merges, 35 template terms), 318 spoken forms.
-- **220 spoken forms rewritten** by the text layer, **48 written variants**
-  normalized (`b.i.d.` → `BID`, `EKG` → `ECG` …), **315 bias phrases** for the decoder.
+- **313 entries** (278 dictionary concepts after 4 merges, 35 template terms), 313 spoken forms.
+- **218 spoken forms rewritten** by the text layer, **49 written variants**
+  normalized (`b.i.d.` → `BID`, `qd` → `daily`, `EKG` → `ECG` …), **305 bias
+  forms** for the decoder (302 distinct phrases).
 - **243 dictionary variants excluded**, each with its reason (appendix).
 - Nothing that carries a digit, a number word or a negation cue is rewritten or biased.
 
@@ -73,7 +76,9 @@ specific concept keeps it only where it is unambiguous.
 
 | Problem | Decision |
 |---|---|
-| «دو بار در روز» listed under **q12h** | Conflicts with BID (D3: twice a day = BID). Removed from q12h. It carries a number word, so it is never rewritten anyway. |
+| «دو بار در روز» listed under **q12h** | v0.3.0: conflicted with BID (D3). **v0.3.1 owner decision (2026-12-21): «دو بار در روز», «دوبار در روز», «دو نوبت در روز» → `q12h`**, as a text-layer rule (`data/corrections.toml`; it carries a number word, so the lexicon never rewrites or biases it). Typed or spelled BID stays `BID`. |
+| «پی او تو» listed as a spoken form of **SpO2** | v0.3.1: wrong concept. «پی او تو» is PO2, a blood-gas partial pressure («گازهای خون شریانی پی او تو ۶۰» was typed «ABG SpO2 60»). Removed; a keep rule types it as dictated. «اس پی او تو» → `SpO2` stays. |
+| «زیر پوستی» → `SC` everywhere | v0.3.1: «آمفیزم زیر پوستی» (subcutaneous emphysema) and «خونریزی زیر پوستی» are findings, not routes. A bare route word is typed `SC` only next to a drug, dose or injection (`src/processing/context.rs`); the bare «زیرجلدی» / «زیر جلدی» → `SC` rules of `data/corrections.toml` were removed for the same reason. «تزریق زیرجلدی» → `SC` stays. |
 | «ناشتا» listed under **before meals** | Wrong concept: «ناشتا» means fasting / NPO, not before meals. Removed. The existing «ناشتا» → NPO rule is in the `unsafe` category and can never be enabled; NPO is not rewritten from «ناشتا». |
 | `SaO2` listed as **SpO2** | Arterial saturation from a blood gas is not pulse oximetry. Excluded. |
 | `STEMI`/`NSTEMI` under MI, `DM1`/`DM2`/`T1DM`/`T2DM` under diabetes mellitus, `FT4`/`FT3` under T4/T3, `TTE` under echo, Crohn / ulcerative colitis under IBD, `GFR` under eGFR, `cTnI`/`cTnT` under troponin, `NT-proBNP` under BNP | **Subtypes or different measurements are not synonyms.** Excluded (kept as dictated). |
@@ -105,6 +110,33 @@ collide with words or each other are blocked (`SPELL_BLOCK`: «ای اف», «س
 A spelling is typed as the term **alone** (`CBC`), not bilingually
 («سی بی سی (CBC)»), because both halves say the same thing.
 
+## Behaviour changes in v0.3.1 (2026-12-21)
+
+Verification fixes:
+
+1. «پی او تو» is no longer typed `SpO2` (see above).
+2. Unit and dose-form words are never bias phrases: «میلی اکی والان», «سوسپانسیون»,
+   «شیاف», «ویال» were removed from `BIAS_EXTRA`, the build drops any bias form that
+   contains a unit word, and `Lexicon::validate` refuses one. The decoder guard
+   (`protected_signature`) now also compares each spoken unit with the number said
+   before it, so «بیست میلی گرم» can never become «بیست میلی اکی والان».
+3. Lowercase `qd` is normalized to `daily` like `QD` (the v0.3.0 exclusion removed it).
+4. «زیر پوستی» → `SC` only next to a drug, dose or injection.
+5. Biasing never replaces a well-recognized ordinary word: a biased change must be a
+   near-spelling of what the plain search heard (≤ 40 % of the letters), so
+   «فلویید ندارد» is never turned into «فلبیت ندارد».
+
+Owner decisions (2026-12-21): «ناشتا» stays Persian; «دو بار در روز» / «دوبار در روز» /
+«دو نوبت در روز» → `q12h` (typed/spoken BID stays BID); «روزی یکبار» / «روزی یک بار» →
+`daily`; «سی سی» → `mL` only as a unit right after a number (the number untouched);
+«پس از» stays Persian; `PT`, `PE`, `RR`, `Ca`, `SR` are left as dictated.
+
+Placement policy: the decoder is biased only toward rare or loanword clinical terms
+(placement «دیکودر»); frequencies with numbers and units are text-layer only (the
+committed sentence); common words and negations are never biased. Bias forms removed by
+the placement table: «در مواقع لزوم», «به هنگام نیاز» (text layer), «آنمی», «سدیم»,
+«سوفل» (common words).
+
 ## Behaviour changes in v0.3.0
 
 - Spoken letter spellings type the term alone: «سی بی سی» → `CBC` (no bilingual gloss).
@@ -129,15 +161,14 @@ A spelling is typed as the term **alone** (`CBC`), not bilingually
 
 ## Appendix: every excluded variant (243)
 
-Reason counts: ambiguous abbreviation 47, different clinical concept, not a synonym 43, everyday word: rewriting it would change ordinary Persian text 40, ISMP error-prone abbreviation 18, lay or broader term, not equivalent 17, single letter / symbol 12, carries a negation cue: never rewritten 11, single letter 6, mixed-script variant 6, existing opt-in rule 6, kept as dictated 5, carries a number: never rewritten 3, synonym kept as dictated 3, see units_0039 2, ISMP 1, conflicts with BID 1, English word «bid» 1, wrong concept: fasting 1, trailing period 1, symbol, digit-like 1, conflicts with units_0041 1, English «I'm» typed without apostrophe 1, digit variant 1, existing dangerous rule 1, conflicts with misc_0097 1, conflicts with anatomy_0278 1, conflicts with anatomy_0282 1, kept: existing opt-in rule «نارسایی قلبی» → HF 1, obsolete synonym 1, existing rule 1, a finding, not a diagnosis: never infer a diagnosis from a measurement 1, a finding, not a diagnosis 1, obsolete Latin 1, case conflict with gtt 1, kept 1, conflicts with diagnosis_0151 in the dictionary 1, never re-cased to mg 1, short word, kept as dictated 1.
+Reason counts: ambiguous abbreviation 47, different clinical concept, not a synonym 44, everyday word: rewriting it would change ordinary Persian text 40, ISMP error-prone abbreviation 18, lay or broader term, not equivalent 17, single letter / symbol 12, carries a negation cue: never rewritten 11, single letter 6, mixed-script variant 6, existing opt-in rule 6, kept as dictated 5, carries a number: never rewritten 3, synonym kept as dictated 3, see units_0039 2, carries a number: the text layer writes q12h 1, English word «bid» 1, wrong concept: fasting 1, trailing period 1, symbol, digit-like 1, conflicts with units_0041 1, English «I'm» typed without apostrophe 1, digit variant 1, existing dangerous rule 1, conflicts with misc_0097 1, conflicts with anatomy_0278 1, conflicts with anatomy_0282 1, kept: existing opt-in rule «نارسایی قلبی» → HF 1, obsolete synonym 1, existing rule 1, a finding, not a diagnosis: never infer a diagnosis from a measurement 1, a finding, not a diagnosis 1, obsolete Latin 1, case conflict with gtt 1, kept 1, conflicts with diagnosis_0151 in the dictionary 1, never re-cased to mg 1, short word, kept as dictated 1.
 
 | Concept | Variant | Reason |
 |---|---|---|
-| time_frequency_0001 | qd | ISMP (input only; normalized to daily) |
 | time_frequency_0002 | od | ISMP error-prone abbreviation (OD = right eye) |
 | time_frequency_0002 | OD | ISMP error-prone abbreviation (OD = right eye) |
 | time_frequency_0002 | o.d. | ISMP error-prone abbreviation (OD = right eye) |
-| time_frequency_0010 | دو بار در روز | conflicts with BID (owner decision D3: twice a day = BID) |
+| time_frequency_0010 | دو بار در روز | carries a number: the text layer writes q12h (data/corrections.toml, owner decision 2026-12-21); typed/spoken BID stays BID |
 | time_frequency_0011 | صبح و شب | lay or broader term, not equivalent |
 | time_frequency_0011 | bid | English word «bid» |
 | time_frequency_0014 | HS | ISMP error-prone abbreviation (half-strength vs bedtime) |
@@ -197,6 +228,7 @@ Reason counts: ambiguous abbreviation 47, different clinical concept, not a syno
 | vital_signs_0069 | VS | ambiguous abbreviation (several meanings in clinical text) (versus) |
 | vital_signs_0074 | SaO2 | different clinical concept, not a synonym (arterial saturation, from a blood gas, is not pulse oximetry) |
 | vital_signs_0074 | O2 sat | digit variant; left as dictated |
+| vital_signs_0074 | پی او تو | different clinical concept, not a synonym (PO2 = partial pressure of oxygen, a blood-gas value; kept as dictated, v0.3.1) |
 | vital_signs_0081 | US | ambiguous abbreviation (several meanings in clinical text) (also the word «us») |
 | vital_signs_0081 | U/S | ambiguous abbreviation (several meanings in clinical text) |
 | diet_0083 | ناشتا | existing dangerous rule (never applied): fasting ≠ nothing by mouth in every context |

@@ -28,8 +28,17 @@
 //!   a digit, a number word or a negation cue ([`crate::processing::lexicon`]).
 //! * **Consensus guard** ([`protected_signature`]): whenever biasing changed a
 //!   result, the engine also runs the plain search; the biased words are used
-//!   only if numbers (with their units), digit identifiers, number words and
-//!   negation cues are exactly those of the plain result.
+//!   only if numbers (with their units), digit identifiers, number words,
+//!   spoken units (each with the number word or digits before it: «بیست میلی
+//!   گرم» can never become «بیست میلی اکی والان») and negation cues are
+//!   exactly those of the plain result.
+//! * **Lexicon-only, near-spelling changes** ([`LexiconBias::changes_are_lexicon_phrases`]):
+//!   every changed region must be a listed phrase, and that phrase must be a
+//!   near-spelling of what the plain search heard there (at most
+//!   [`MAX_EDIT_RATIO`] of its letters edited, v0.3.1). Biasing repairs a
+//!   misheard spelling («همو گلوبین», «پی او در»); it never replaces a
+//!   well-recognized ordinary word with a lexicon term («فلویید ندارد» stays,
+//!   never «فلبیت ندارد»).
 //!
 //! Greedy decoding (beam 1: streaming partials, `low_cpu` mid-sentence
 //! refreshes) is never biased; the full-context passes that commit text are.
@@ -37,7 +46,7 @@
 use std::collections::BTreeMap;
 
 use crate::processing::fidelity::{Signature, signature};
-use crate::processing::lexicon::{Lexicon, number_words};
+use crate::processing::lexicon::{Lexicon, number_words, spoken_units};
 use crate::processing::negation::count_negation_cues;
 use crate::processing::normalize::{NormalizeOptions, normalize_with};
 
@@ -302,6 +311,34 @@ impl LexiconBias {
     }
 }
 
+/// Largest share of a phrase's letters biasing may change (edit distance
+/// over the longer of the plain and biased letter strings, spaces ignored).
+pub const MAX_EDIT_RATIO: f32 = 0.4;
+
+/// Character edit distance.
+fn edit_distance(a: &[char], b: &[char]) -> usize {
+    let mut prev: Vec<usize> = (0..=b.len()).collect();
+    for (i, ca) in a.iter().enumerate() {
+        let mut cur = vec![i + 1];
+        for (j, cb) in b.iter().enumerate() {
+            let v = (prev[j] + usize::from(ca != cb))
+                .min(prev[j + 1] + 1)
+                .min(cur[j] + 1);
+            cur.push(v);
+        }
+        prev = cur;
+    }
+    prev[b.len()]
+}
+
+/// True when the letters of `biased` are a near-spelling of `plain`.
+fn near_spelling(plain: &[String], biased: &[String]) -> bool {
+    let a: Vec<char> = plain.iter().flat_map(|w| w.chars()).collect();
+    let b: Vec<char> = biased.iter().flat_map(|w| w.chars()).collect();
+    let longest = a.len().max(b.len());
+    longest == 0 || (edit_distance(&a, &b) as f32) <= MAX_EDIT_RATIO * longest as f32
+}
+
 /// Folded words of `text` (see [`fold`]).
 fn folded_words(text: &str) -> Vec<String> {
     let f: String = text.chars().filter_map(fold).collect();
@@ -380,27 +417,49 @@ impl LexiconBias {
     /// phrases. Every differing region of `biased` must overlap (or, for a
     /// pure deletion, touch) a listed phrase occurring in `biased`; a change
     /// anywhere else (an inserted or altered ordinary word) rejects the
-    /// biased result.
+    /// biased result. A region that replaces words must also be a
+    /// near-spelling of them (v0.3.1): the listed phrase, read with the
+    /// plain words in place of the changed ones, may differ in at most
+    /// [`MAX_EDIT_RATIO`] of its letters, so a well-recognized ordinary word
+    /// is never swapped for a lexicon term.
     pub fn changes_are_lexicon_phrases(&self, plain: &str, biased: &str) -> bool {
         let a = folded_words(plain);
         let b = folded_words(biased);
         let spans = self.phrase_spans(&b);
-        diff_hunks(&a, &b).into_iter().all(|(_, _, bs, be)| {
+        diff_hunks(&a, &b).into_iter().all(|(as_, ae, bs, be)| {
             spans.iter().any(|&(ps, pe)| {
                 if bs == be {
-                    ps <= bs && bs <= pe
-                } else {
-                    ps < be && bs < pe
+                    return ps <= bs && bs <= pe;
                 }
+                if !(ps < be && bs < pe) {
+                    return false;
+                }
+                if as_ == ae {
+                    // a pure insertion of (part of) a listed phrase
+                    return true;
+                }
+                let (lo, hi) = (ps.min(bs), pe.max(be));
+                let heard: Vec<String> = b[lo..bs]
+                    .iter()
+                    .chain(&a[as_..ae])
+                    .chain(&b[be..hi])
+                    .cloned()
+                    .collect();
+                near_spelling(&heard, &b[lo..hi])
             })
         })
     }
 }
 
+/// Spoken units in order, each with the number (word or digits) said right
+/// before it, if any ([`spoken_units`]).
+pub type SpokenUnits = Vec<(Option<String>, &'static str)>;
+
 /// What the consensus guard compares: numbers with units, digit
 /// identifiers and negation cues of the normalized text
-/// ([`crate::processing::fidelity::signature`]) plus its number words.
-pub fn protected_signature(text: &str) -> (Signature, usize, BTreeMap<String, usize>) {
+/// ([`crate::processing::fidelity::signature`]), its number words, and its
+/// spoken units with the number before each (v0.3.1).
+pub fn protected_signature(text: &str) -> (Signature, usize, BTreeMap<String, usize>, SpokenUnits) {
     let normalized = normalize_with(text, &NormalizeOptions::default());
     let mut words = BTreeMap::new();
     for w in number_words(&normalized) {
@@ -410,6 +469,7 @@ pub fn protected_signature(text: &str) -> (Signature, usize, BTreeMap<String, us
         signature(&normalized),
         count_negation_cues(&normalized),
         words,
+        spoken_units(&normalized),
     )
 }
 
@@ -553,19 +613,36 @@ mod tests {
 
     #[test]
     fn the_guard_rejects_changes_outside_lexicon_phrases() {
-        let b = bias(&["آی وی لاین", "فلبیت"]);
-        // a change into a listed phrase is fine
-        assert!(b.accept(
+        let b = bias(&["آی وی لاین", "فلبیت", "پی او تو", "هموگلوبین"]);
+        // a misheard spelling repaired into a listed phrase is fine
+        assert!(b.accept("آیا ویلا این فیکس شد", "آی وی لاین فیکس شد"));
+        assert!(b.accept("همو گلوبین پایین است", "هموگلوبین پایین است"));
+        assert!(b.accept("پی او در ۹۶", "پی او تو ۹۶"));
+        assert!(b.accept("فل بیت ندارد", "فلبیت ندارد"));
+        // a well-recognized ordinary word is never swapped for a lexicon term
+        // (v0.3.1): «فلویید» (fluid) stays «فلویید», split or not
+        assert!(!b.accept("فلویید ندارد", "فلبیت ندارد"));
+        assert!(!b.accept("فلو یید ندارد", "فلبیت ندارد"));
+        assert!(!b.accept(
             "آیا ویلا این فیکس شد و فلویید ندارد",
             "آی وی لاین فیکس شد و فلبیت ندارد"
         ));
         // an inserted ordinary phrase is not
         assert!(!b.accept("آیا ویلا این فیکس شد", "آیا این است آی وی لاین فیکس شد"));
         assert!(!b.accept("بیمار خوب است", "بیمار خیلی خوب است"));
-        // two misheard words merged into one listed word is fine; a deleted
-        // ordinary word is not
-        assert!(b.accept("فلو یید ندارد", "فلبیت ندارد"));
+        // a deleted ordinary word is not
         assert!(!b.accept("بیمار امروز خوب است", "بیمار خوب است"));
+    }
+
+    #[test]
+    fn the_guard_protects_spoken_number_words_with_their_units() {
+        let b = bias(&["میلی اکی والان", "سی بی سی"]);
+        // v0.3.1: a number word keeps its unit, digits or words
+        assert!(!b.accept("بیست میلی گرم", "بیست میلی اکی والان"));
+        assert!(!b.accept("پتاسیم ۲۰ میلی گرم", "پتاسیم ۲۰ میلی اکی والان"));
+        assert!(!b.accept("میلی گرم", "میلی اکی والان"));
+        assert!(!b.accept("پنج سی سی بی", "پنج سی بی سی"));
+        assert!(b.accept("بیست میلی گرم سی بی سی", "بیست میلی گرم سی‌بی‌سی"));
     }
 
     #[test]

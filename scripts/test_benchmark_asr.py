@@ -117,5 +117,26 @@ class MetricsTests(unittest.TestCase):
         self.assertEqual(d("فشار، فشار خون"), {"fillers": 0, "repeats": 0})
 
 
+class EndToEndTests(unittest.TestCase):
+    """v0.3.1 nursing-report metrics."""
+
+    def test_numbers_keep_their_units_and_skip_identifiers(self):
+        self.assertEqual(benchmark.number_items("هپارین ۵۰۰۰ واحد و SpO2 96 درصد و q12h"),
+                         [("5000", "units"), ("96", "%")])
+        self.assertEqual(benchmark.number_items("1000 سی سی"), benchmark.number_items("1000 mL"))
+        self.assertNotEqual(benchmark.number_items("20 میلی گرم"), benchmark.number_items("20 میلی اکی والان"))
+
+    def test_scores_and_pipeline_fidelity(self):
+        sample = {"reference": "بی پی ۱۲۰ روی ۸۰ فلبیت ندارد", "typed_reference": "BP 120 روی 80 فلبیت ندارد",
+                  "terms": ["BP", "فلبیت"], "numbers": ["120", "80"], "negations": ["ندارد"]}
+        good = benchmark.end_to_end_scores(sample, "بی پی ۱۲۰ روی ۸۰ فلبیت ندارد", "BP 120 روی 80 فلبیت ندارد")
+        self.assertEqual(good["e2e_word_errors"], 0)
+        self.assertEqual((good["terms_hit"], good["numbers_hit"]), (2, 2))
+        self.assertTrue(good["pipeline_numbers_unchanged"] and good["pipeline_negations_unchanged"])
+        bad = benchmark.end_to_end_scores(sample, "بی پی ۱۲۰ روی ۸۰ فلبیت ندارد", "BP 12 روی 80 فلبیت دارد")
+        self.assertFalse(bad["pipeline_numbers_unchanged"])
+        self.assertFalse(bad["pipeline_negations_unchanged"])
+
+
 if __name__ == "__main__":
     unittest.main()

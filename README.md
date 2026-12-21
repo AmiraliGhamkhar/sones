@@ -16,7 +16,8 @@ device.
 > speech the recognizer reaches about 21 % normalized WER
 > (`docs/benchmark-fa-medical-synthetic.md`); v0.3.0 adds a reviewed medical
 > dictionary and decoder biasing toward it
-> (`docs/benchmark-v0.3.0-lexicon-biasing.md`). **Clinical accuracy on real
+> (`docs/benchmark-v0.3.0-lexicon-biasing.md`); v0.3.1 measures everything on
+> the owner's nursing report forms (`docs/benchmark-v0.3.1-nursing-reports.md`). **Clinical accuracy on real
 > clinician speech is not yet measured; review every dictated text before
 > clinical use.**
 
@@ -223,6 +224,21 @@ true` is a safe way to get glosses for everyday words such as فشار خون,
   override.
 
 ## Status
+
+**v0.3.1 — pre-release (2026-12-21).** Safety fixes to the medical lexicon
+and decoder biasing found in the v0.3.0 verification («پی او تو» is no longer
+typed `SpO2`; unit words are never biased and the guard protects a spoken
+number with its unit; lowercase `qd` → `daily`; «زیر پوستی» → `SC` only next
+to a drug, dose or injection; biasing never swaps a well-recognized word for a
+lexicon term), the owner's decisions of 2026-12-21 («دو بار در روز» → `q12h`,
+«روزی یک بار» → `daily`, «سی سی» → `mL` only after a number), the owner's new
+dictionary (`data/lexicon/persian_english_medical_dictionary.csv`) and
+placement table, and a new primary benchmark built from the owner's nursing
+report forms. On synthetic TTS speech: end-to-end WER 13.8 % → 11.1 % with
+biasing, medical-term recall 170/258 → 215/258, numbers and negations 100 %
+unchanged by biasing and by the text pipeline
+(`docs/benchmark-v0.3.1-nursing-reports.md`). Real clinician speech is still
+unmeasured; published as a pre-release.
 
 **v0.3.0 — pre-release (2026-12-20).** Adds the reviewed medical
 dictionary (`data/medical_lexicon.toml`, 313 entries from the owner's

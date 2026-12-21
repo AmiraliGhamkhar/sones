@@ -119,7 +119,7 @@ expected = "insulin 10 واحد قبل از شام SC تزریق شود"
 id = "endo_metformin_05"
 domain = "endocrine"
 input = "متفورمین 500 میلی\u200Cگرم دو بار در روز تجویز شد"
-expected = "متفورمین 500 میلی\u200Cگرم BID تجویز شد"
+expected = "متفورمین 500 میلی\u200Cگرم q12h تجویز شد"
 
 [[cases]]
 id = "endo_tsh_06"
@@ -374,7 +374,7 @@ negations = ["داده نشود"]
 id = "med_filler_13"
 domain = "medication"
 input = "اِ متفورمین 500 میلی\u200Cگرم اِ دو بار در روز"
-expected = "متفورمین 500 میلی\u200Cگرم اِ BID"
+expected = "متفورمین 500 میلی\u200Cگرم اِ q12h"
 
 # Repeats next to a number are never collapsed: "5000 5000" may be a real value pair, so the word repeat before it stays too.
 [[cases]]
@@ -401,7 +401,7 @@ expected = "ECG نرمال است ولی troponin بالا است"
 id = "mix_bid_03"
 domain = "mixed"
 input = "metformin 500 mg دو بار در روز"
-expected = "metformin 500 mg BID"
+expected = "metformin 500 mg q12h"
 
 [[cases]]
 id = "mix_iv_04"

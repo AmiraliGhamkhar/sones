@@ -1,0 +1,576 @@
+﻿شماره,فارسی,English,دسته,نوع,اختصارها و معادل‌های دیگر
+1,هر روز,every day,زمان و تعداد دفعات,اصلی,q.d. | qd | QD | q.d | quotidie | quaque die | once daily | daily | once a day
+2,هرروز,every day,زمان و تعداد دفعات,مترادف,q.d. | qd | QD | q.d | quotidie | quaque die | once daily | daily | once a day
+3,روزی یکبار,every day,زمان و تعداد دفعات,مترادف,q.d. | qd | QD | q.d | quotidie | quaque die | once daily | daily | once a day
+4,روزانه,every day,زمان و تعداد دفعات,مترادف,q.d. | qd | QD | q.d | quotidie | quaque die | once daily | daily | once a day
+5,روزی یک بار,once a day,زمان و تعداد دفعات,اصلی,o.d. | od | OD | once daily | q.d. | qd
+6,روزی یکبار,once a day,زمان و تعداد دفعات,مترادف,o.d. | od | OD | once daily | q.d. | qd
+7,یکبار در روز,once a day,زمان و تعداد دفعات,مترادف,o.d. | od | OD | once daily | q.d. | qd
+8,یک روز در میان,every other day,زمان و تعداد دفعات,اصلی,q.o.d. | qod | QOD | q.o.d | alternate days | every second day
+9,یکروز درمیان,every other day,زمان و تعداد دفعات,مترادف,q.o.d. | qod | QOD | q.o.d | alternate days | every second day
+10,هر ساعت,every hour,زمان و تعداد دفعات,اصلی,q.h. | qh | QH | q.h | quaque hora | hourly
+11,هر ساعت یکبار,every hour,زمان و تعداد دفعات,مترادف,q.h. | qh | QH | q.h | quaque hora | hourly
+12,هر ۲ ساعت,every 2 hours,زمان و تعداد دفعات,اصلی,q2h | q2h. | q.2h | every two hours
+13,هر دو ساعت,every 2 hours,زمان و تعداد دفعات,مترادف,q2h | q2h. | q.2h | every two hours
+14,هر2ساعت,every 2 hours,زمان و تعداد دفعات,مترادف,q2h | q2h. | q.2h | every two hours
+15,هر ۳ ساعت,every 3 hours,زمان و تعداد دفعات,اصلی,q3h | q3h. | every three hours
+16,هر سه ساعت,every 3 hours,زمان و تعداد دفعات,مترادف,q3h | q3h. | every three hours
+17,هر ۴ ساعت,every 4 hours,زمان و تعداد دفعات,اصلی,q4h | q4h. | every four hours
+18,هر چهار ساعت,every 4 hours,زمان و تعداد دفعات,مترادف,q4h | q4h. | every four hours
+19,هر ۶ ساعت,every 6 hours,زمان و تعداد دفعات,اصلی,q6h | q6h. | every six hours
+20,هر شش ساعت,every 6 hours,زمان و تعداد دفعات,مترادف,q6h | q6h. | every six hours
+21,هر ۸ ساعت,every 8 hours,زمان و تعداد دفعات,اصلی,q8h | q8h. | every eight hours
+22,هر هشت ساعت,every 8 hours,زمان و تعداد دفعات,مترادف,q8h | q8h. | every eight hours
+23,هر ۱۲ ساعت,every 12 hours,زمان و تعداد دفعات,اصلی,q12h | q12h. | every twelve hours
+24,هر دوازده ساعت,every 12 hours,زمان و تعداد دفعات,مترادف,q12h | q12h. | every twelve hours
+25,دو بار در روز,every 12 hours,زمان و تعداد دفعات,مترادف,q12h | q12h. | every twelve hours
+26,دو بار در روز,twice a day,زمان و تعداد دفعات,اصلی,b.i.d. | bid | BID | b.i.d | bis in die | twice daily | 2 times a day
+27,دوبار در روز,twice a day,زمان و تعداد دفعات,مترادف,b.i.d. | bid | BID | b.i.d | bis in die | twice daily | 2 times a day
+28,دو نوبت در روز,twice a day,زمان و تعداد دفعات,مترادف,b.i.d. | bid | BID | b.i.d | bis in die | twice daily | 2 times a day
+29,صبح و شب,twice a day,زمان و تعداد دفعات,مترادف,b.i.d. | bid | BID | b.i.d | bis in die | twice daily | 2 times a day
+30,سه بار در روز,three times a day,زمان و تعداد دفعات,اصلی,t.i.d. | tid | TID | t.i.d | ter in die | three times daily | 3 times a day
+31,سه نوبت در روز,three times a day,زمان و تعداد دفعات,مترادف,t.i.d. | tid | TID | t.i.d | ter in die | three times daily | 3 times a day
+32,چهار بار در روز,four times a day,زمان و تعداد دفعات,اصلی,q.i.d. | qid | QID | q.i.d | quater in die | four times daily | 4 times a day
+33,چهار نوبت,four times a day,زمان و تعداد دفعات,مترادف,q.i.d. | qid | QID | q.i.d | quater in die | four times daily | 4 times a day
+34,هنگام خواب,at bedtime,زمان و تعداد دفعات,اصلی,h.s. | hs | HS | hora somni | at night | nightly | bedtime
+35,موقع خواب,at bedtime,زمان و تعداد دفعات,مترادف,h.s. | hs | HS | hora somni | at night | nightly | bedtime
+36,شب‌ها,at bedtime,زمان و تعداد دفعات,مترادف,h.s. | hs | HS | hora somni | at night | nightly | bedtime
+37,قبل از خواب,at bedtime,زمان و تعداد دفعات,مترادف,h.s. | hs | HS | hora somni | at night | nightly | bedtime
+38,قبل از غذا,before meals,زمان و تعداد دفعات,اصلی,a.c. | ac | AC | ante cibum | before food
+39,قبل غذا,before meals,زمان و تعداد دفعات,مترادف,a.c. | ac | AC | ante cibum | before food
+40,ناشتا,before meals,زمان و تعداد دفعات,مترادف,a.c. | ac | AC | ante cibum | before food
+41,بعد از غذا,after meals,زمان و تعداد دفعات,اصلی,p.c. | pc | PC | post cibum | after food
+42,بعد غذا,after meals,زمان و تعداد دفعات,مترادف,p.c. | pc | PC | post cibum | after food
+43,پس از غذا,after meals,زمان و تعداد دفعات,مترادف,p.c. | pc | PC | post cibum | after food
+44,در صورت نیاز,as needed,زمان و تعداد دفعات,اصلی,p.r.n. | prn | PRN | pro re nata | as required | when necessary
+45,درصورت نیاز,as needed,زمان و تعداد دفعات,مترادف,p.r.n. | prn | PRN | pro re nata | as required | when necessary
+46,به هنگام نیاز,as needed,زمان و تعداد دفعات,مترادف,p.r.n. | prn | PRN | pro re nata | as required | when necessary
+47,در مواقع لزوم,as needed,زمان و تعداد دفعات,مترادف,p.r.n. | prn | PRN | pro re nata | as required | when necessary
+48,به مقدار دلخواه,as desired,زمان و تعداد دفعات,اصلی,ad lib. | ad lib | adlib | ad libitum | freely
+49,به دلخواه,as desired,زمان و تعداد دفعات,مترادف,ad lib. | ad lib | adlib | ad libitum | freely
+50,آزاد,as desired,زمان و تعداد دفعات,مترادف,ad lib. | ad lib | adlib | ad libitum | freely
+51,فوری,immediately,زمان و تعداد دفعات,اصلی,stat | STAT | statim | now | urgent
+52,فوراً,immediately,زمان و تعداد دفعات,مترادف,stat | STAT | statim | now | urgent
+53,همین حالا,immediately,زمان و تعداد دفعات,مترادف,stat | STAT | statim | now | urgent
+54,هر صبح,every morning,زمان و تعداد دفعات,اصلی,q.a.m. | qam | QAM | every am | morning
+55,صبح‌ها,every morning,زمان و تعداد دفعات,مترادف,q.a.m. | qam | QAM | every am | morning
+56,هر عصر,every evening,زمان و تعداد دفعات,اصلی,q.p.m. | qpm | QPM | every pm | evening
+57,عصرها,every evening,زمان و تعداد دفعات,مترادف,q.p.m. | qpm | QPM | every pm | evening
+58,هر شب,every evening,زمان و تعداد دفعات,مترادف,q.p.m. | qpm | QPM | every pm | evening
+59,هفتگی,weekly,زمان و تعداد دفعات,اصلی,q.wk | q week | once a week
+60,یکبار در هفته,weekly,زمان و تعداد دفعات,مترادف,q.wk | q week | once a week
+61,هفته‌ای یکبار,weekly,زمان و تعداد دفعات,مترادف,q.wk | q week | once a week
+62,ماهانه,monthly,زمان و تعداد دفعات,اصلی,q.mo | q month | once a month
+63,یکبار در ماه,monthly,زمان و تعداد دفعات,مترادف,q.mo | q month | once a month
+64,ماهی یکبار,monthly,زمان و تعداد دفعات,مترادف,q.mo | q month | once a month
+65,قرص,tablet,واحدها و مقادیر,اصلی,tab | Tab | TAB | tabs | pill
+66,حبه,tablet,واحدها و مقادیر,مترادف,tab | Tab | TAB | tabs | pill
+67,کپسول,capsule,واحدها و مقادیر,اصلی,cap | Cap | CAP | caps
+68,شیاف,suppository,واحدها و مقادیر,اصلی,supp | Supp
+69,پماد,ointment,واحدها و مقادیر,اصلی,ung | ung. | oint
+70,مرهم,ointment,واحدها و مقادیر,مترادف,ung | ung. | oint
+71,کرم,cream,واحدها و مقادیر,اصلی,crm
+72,محلول,solution,واحدها و مقادیر,اصلی,sol | soln
+73,سوسپانسیون,suspension,واحدها و مقادیر,اصلی,susp
+74,تعلیق,suspension,واحدها و مقادیر,مترادف,susp
+75,شربت,syrup,واحدها و مقادیر,اصلی,syr
+76,قطره,drop,واحدها و مقادیر,اصلی,gtt | gtt. | gtts | drops
+77,قطره‌ها,drop,واحدها و مقادیر,مترادف,gtt | gtt. | gtts | drops
+78,نصف,one half,واحدها و مقادیر,اصلی,ss | ½ | semis
+79,نیمه,one half,واحدها و مقادیر,مترادف,ss | ½ | semis
+80,نیم,one half,واحدها و مقادیر,مترادف,ss | ½ | semis
+81,میلی‌گرم,milligram,واحدها و مقادیر,اصلی,mg | mg. | milligrams
+82,میلی گرم,milligram,واحدها و مقادیر,مترادف,mg | mg. | milligrams
+83,میکروگرم,microgram,واحدها و مقادیر,اصلی,mcg | µg | ug
+84,میکرو گرم,microgram,واحدها و مقادیر,مترادف,mcg | µg | ug
+85,گرم,gram,واحدها و مقادیر,اصلی,g | gm | grams
+86,کیلوگرم,kilogram,واحدها و مقادیر,اصلی,kg
+87,کیلو,kilogram,واحدها و مقادیر,مترادف,kg
+88,گرین,grain,واحدها و مقادیر,اصلی,gr
+89,دانه,grain,واحدها و مقادیر,مترادف,gr
+90,میلی‌لیتر,milliliter,واحدها و مقادیر,اصلی,ml | mL | millilitre
+91,میلی لیتر,milliliter,واحدها و مقادیر,مترادف,ml | mL | millilitre
+92,سی سی,milliliter,واحدها و مقادیر,مترادف,ml | mL | millilitre
+93,لیتر,liter,واحدها و مقادیر,اصلی,L | l | litre
+94,سانتی‌متر مکعب,cubic centimeter,واحدها و مقادیر,اصلی,cc | cm3
+95,سانتی متر مکعب,cubic centimeter,واحدها و مقادیر,مترادف,cc | cm3
+96,سی‌سی,cubic centimeter,واحدها و مقادیر,مترادف,cc | cm3
+97,میلی‌اکی‌والان,milliequivalent,واحدها و مقادیر,اصلی,mEq | meq
+98,میلی اکی والان,milliequivalent,واحدها و مقادیر,مترادف,mEq | meq
+99,واحد,unit,واحدها و مقادیر,اصلی,U | u | IU | units | international unit
+100,واحد بین‌المللی,unit,واحدها و مقادیر,مترادف,U | u | IU | units | international unit
+101,قاشق چای‌خوری,teaspoon,واحدها و مقادیر,اصلی,tsp
+102,قاشق چایخوری,teaspoon,واحدها و مقادیر,مترادف,tsp
+103,۵ میلی‌لیتر,teaspoon,واحدها و مقادیر,مترادف,tsp
+104,قاشق غذاخوری,tablespoon,واحدها و مقادیر,اصلی,tbsp
+105,۱۵ میلی‌لیتر,tablespoon,واحدها و مقادیر,مترادف,tbsp
+106,آمپول,ampoule,واحدها و مقادیر,اصلی,amp | ampule
+107,ویال,vial,واحدها و مقادیر,اصلی,
+108,پچ,patch,واحدها و مقادیر,اصلی,transdermal patch
+109,برچسب پوستی,patch,واحدها و مقادیر,مترادف,transdermal patch
+110,خوراکی,by mouth / oral,راه‌های تجویز دارو,اصلی,PO | p.o. | po | per os | oral | by mouth | orally
+111,دهانی,by mouth / oral,راه‌های تجویز دارو,مترادف,PO | p.o. | po | per os | oral | by mouth | orally
+112,از راه دهان,by mouth / oral,راه‌های تجویز دارو,مترادف,PO | p.o. | po | per os | oral | by mouth | orally
+113,داخل وریدی,intravenous,راه‌های تجویز دارو,اصلی,IV | i.v. | iv | intravenously
+114,وریدی,intravenous,راه‌های تجویز دارو,مترادف,IV | i.v. | iv | intravenously
+115,تزریق وریدی,intravenous,راه‌های تجویز دارو,مترادف,IV | i.v. | iv | intravenously
+116,داخل عضلانی,intramuscular,راه‌های تجویز دارو,اصلی,IM | i.m. | im | intramuscularly
+117,عضلانی,intramuscular,راه‌های تجویز دارو,مترادف,IM | i.m. | im | intramuscularly
+118,تزریق عضلانی,intramuscular,راه‌های تجویز دارو,مترادف,IM | i.m. | im | intramuscularly
+119,زیرجلدی,subcutaneous,راه‌های تجویز دارو,اصلی,SC | SQ | subq | subcu | subcutaneously
+120,زیر پوستی,subcutaneous,راه‌های تجویز دارو,مترادف,SC | SQ | subq | subcu | subcutaneously
+121,تزریق زیرجلدی,subcutaneous,راه‌های تجویز دارو,مترادف,SC | SQ | subq | subcu | subcutaneously
+122,داخل جلدی,intradermal,راه‌های تجویز دارو,اصلی,ID
+123,زیرزبانی,sublingual,راه‌های تجویز دارو,اصلی,SL | subling
+124,زیر زبان,sublingual,راه‌های تجویز دارو,مترادف,SL | subling
+125,از راه رکتوم,rectal,راه‌های تجویز دارو,اصلی,PR | rect | rectally | per rectum
+126,رکتال,rectal,راه‌های تجویز دارو,مترادف,PR | rect | rectally | per rectum
+127,از راه مقعد,rectal,راه‌های تجویز دارو,مترادف,PR | rect | rectally | per rectum
+128,شیاف مقعدی,rectal,راه‌های تجویز دارو,مترادف,PR | rect | rectally | per rectum
+129,از راه واژن,vaginal,راه‌های تجویز دارو,اصلی,PV | vag | vaginally | per vaginam
+130,واژینال,vaginal,راه‌های تجویز دارو,مترادف,PV | vag | vaginally | per vaginam
+131,استنشاقی,inhalation,راه‌های تجویز دارو,اصلی,INH | inh | neb | nebulizer | inhaled
+132,نبولایزر,inhalation,راه‌های تجویز دارو,مترادف,INH | inh | neb | nebulizer | inhaled
+133,اسپری,inhalation,راه‌های تجویز دارو,مترادف,INH | inh | neb | nebulizer | inhaled
+134,موضعی,topical,راه‌های تجویز دارو,اصلی,TOP | top
+135,روی پوست,topical,راه‌های تجویز دارو,مترادف,TOP | top
+136,تراپوستی,transdermal,راه‌های تجویز دارو,اصلی,TD | transderm
+137,از راه پوست,transdermal,راه‌های تجویز دارو,مترادف,TD | transderm
+138,داخل نخاعی,intrathecal,راه‌های تجویز دارو,اصلی,IT
+139,اینتراتکال,intrathecal,راه‌های تجویز دارو,مترادف,IT
+140,داخل شریانی,intra-arterial,راه‌های تجویز دارو,اصلی,IA
+141,لوله بینی-معدی,nasogastric,راه‌های تجویز دارو,اصلی,NG | NGT | nasogastric tube | NG tube
+142,لوله بینی معدی,nasogastric,راه‌های تجویز دارو,مترادف,NG | NGT | nasogastric tube | NG tube
+143,لوله دهانی-معدی,orogastric,راه‌های تجویز دارو,اصلی,OG | OGT
+144,لوله دهانی معدی,orogastric,راه‌های تجویز دارو,مترادف,OG | OGT
+145,لوله داخل تراشه,endotracheal,راه‌های تجویز دارو,اصلی,ET | ETT | endotracheal tube
+146,لوله تراشه,endotracheal,راه‌های تجویز دارو,مترادف,ET | ETT | endotracheal tube
+147,اینتوبه,endotracheal,راه‌های تجویز دارو,مترادف,ET | ETT | endotracheal tube
+148,باکال,buccal,راه‌های تجویز دارو,اصلی,
+149,کنار گونه,buccal,راه‌های تجویز دارو,مترادف,
+150,چشمی,ophthalmic,راه‌های تجویز دارو,اصلی,ophth | eye drops
+151,قطره چشمی,ophthalmic,راه‌های تجویز دارو,مترادف,ophth | eye drops
+152,گوشی,otic,راه‌های تجویز دارو,اصلی,ear drops
+153,قطره گوش,otic,راه‌های تجویز دارو,مترادف,ear drops
+154,بینی,nasal,راه‌های تجویز دارو,اصلی,intranasal
+155,اسپری بینی,nasal,راه‌های تجویز دارو,مترادف,intranasal
+156,علائم حیاتی,vital signs,علائم حیاتی و اقدامات,اصلی,VS | V/S | V.S.
+157,ساین‌های حیاتی,vital signs,علائم حیاتی و اقدامات,مترادف,VS | V/S | V.S.
+158,حرارت نبض تنفس,temperature pulse respiration,علائم حیاتی و اقدامات,اصلی,TPR
+159,حرارت/نبض/تنفس,temperature pulse respiration,علائم حیاتی و اقدامات,مترادف,TPR
+160,فشار خون,blood pressure,علائم حیاتی و اقدامات,اصلی,BP | B/P | B.P.
+161,فشارخون,blood pressure,علائم حیاتی و اقدامات,مترادف,BP | B/P | B.P.
+162,ضربان قلب,heart rate,علائم حیاتی و اقدامات,اصلی,HR | pulse rate
+163,تعداد نبض,heart rate,علائم حیاتی و اقدامات,مترادف,HR | pulse rate
+164,تعداد تنفس,respiratory rate,علائم حیاتی و اقدامات,اصلی,RR | respiration rate
+165,فرکانس تنفس,respiratory rate,علائم حیاتی و اقدامات,مترادف,RR | respiration rate
+166,اشباع اکسیژن,oxygen saturation,علائم حیاتی و اقدامات,اصلی,SpO2 | SaO2 | O2 sat
+167,اشباع O2,oxygen saturation,علائم حیاتی و اقدامات,مترادف,SpO2 | SaO2 | O2 sat
+168,شاخص توده بدنی,body mass index,علائم حیاتی و اقدامات,اصلی,BMI
+169,بی‌ام‌آی,body mass index,علائم حیاتی و اقدامات,مترادف,BMI
+170,نوار قلب,electrocardiogram,علائم حیاتی و اقدامات,اصلی,ECG | EKG | electrocardiograph
+171,الکتروکاردیوگرام,electrocardiogram,علائم حیاتی و اقدامات,مترادف,ECG | EKG | electrocardiograph
+172,نوار مغز,electroencephalogram,علائم حیاتی و اقدامات,اصلی,EEG
+173,الکتروانسفالوگرام,electroencephalogram,علائم حیاتی و اقدامات,مترادف,EEG
+174,رادیوگرافی قفسه سینه,chest x-ray,علائم حیاتی و اقدامات,اصلی,CXR | chest radiograph
+175,عکس قفسه سینه,chest x-ray,علائم حیاتی و اقدامات,مترادف,CXR | chest radiograph
+176,سی‌تی اسکن,computed tomography,علائم حیاتی و اقدامات,اصلی,CT | CAT | CT scan
+177,سی تی,computed tomography,علائم حیاتی و اقدامات,مترادف,CT | CAT | CT scan
+178,ام‌آرآی,magnetic resonance imaging,علائم حیاتی و اقدامات,اصلی,MRI
+179,ام آر آی,magnetic resonance imaging,علائم حیاتی و اقدامات,مترادف,MRI
+180,تصویربرداری تشدید مغناطیسی,magnetic resonance imaging,علائم حیاتی و اقدامات,مترادف,MRI
+181,سونوگرافی,ultrasound,علائم حیاتی و اقدامات,اصلی,US | U/S | sonography | sono
+182,اولتراسوند,ultrasound,علائم حیاتی و اقدامات,مترادف,US | U/S | sonography | sono
+183,گازهای خون شریانی,arterial blood gas,علائم حیاتی و اقدامات,اصلی,ABG
+184,ناشتا / هیچ چیز از راه دهان,nothing by mouth,دستورات غذایی,اصلی,NPO | NBM | nil per os | N.P.O.
+185,ناشتا,nothing by mouth,دستورات غذایی,مترادف,NPO | NBM | nil per os | N.P.O.
+186,هیچ چیز از دهان,nothing by mouth,دستورات غذایی,مترادف,NPO | NBM | nil per os | N.P.O.
+187,جذب و دفع,intake and output,دستورات غذایی,اصلی,I&O | I & O | I/O
+188,ورودی و خروجی,intake and output,دستورات غذایی,مترادف,I&O | I & O | I/O
+189,فقط مایعات,liquids only,دستورات غذایی,اصلی,liq | liquids | clear liquids | clear liq
+190,رژیم مایعات,liquids only,دستورات غذایی,مترادف,liq | liquids | clear liquids | clear liq
+191,رژیم نرم,soft diet,دستورات غذایی,اصلی,soft
+192,غذای نرم,soft diet,دستورات غذایی,مترادف,soft
+193,رژیم معمولی,regular diet,دستورات غذایی,اصلی,reg | regular
+194,غذای معمولی,regular diet,دستورات غذایی,مترادف,reg | regular
+195,رژیم دیابتی,diabetic diet,دستورات غذایی,اصلی,ADA | DM diet
+196,رژیم قندی,diabetic diet,دستورات غذایی,مترادف,ADA | DM diet
+197,رژیم کم‌نمک,low sodium,دستورات غذایی,اصلی,low Na | LoNa | low salt
+198,رژیم کم نمک,low sodium,دستورات غذایی,مترادف,low Na | LoNa | low salt
+199,کم‌نمک,low sodium,دستورات غذایی,مترادف,low Na | LoNa | low salt
+200,رژیم کم‌چرب,low fat,دستورات غذایی,اصلی,low-fat
+201,رژیم کم چرب,low fat,دستورات غذایی,مترادف,low-fat
+202,کم‌چرب,low fat,دستورات غذایی,مترادف,low-fat
+203,تغذیه کامل وریدی,total parenteral nutrition,دستورات غذایی,اصلی,TPN
+204,تغذیه محیطی وریدی,peripheral parenteral nutrition,دستورات غذایی,اصلی,PPN
+205,تغذیه محیطی,peripheral parenteral nutrition,دستورات غذایی,مترادف,PPN
+206,تغذیه از راه لوله,nasogastric feeding,دستورات غذایی,اصلی,NG feed | tube feeding | enteral feeding
+207,تغذیه لوله‌ای,nasogastric feeding,دستورات غذایی,مترادف,NG feed | tube feeding | enteral feeding
+208,تغذیه از راه NG,nasogastric feeding,دستورات غذایی,مترادف,NG feed | tube feeding | enteral feeding
+209,با,with,اختصارات متفرقه,اصلی,c | c̄ | cum
+210,همراه با,with,اختصارات متفرقه,مترادف,c | c̄ | cum
+211,بدون,without,اختصارات متفرقه,اصلی,s | s̄ | sine
+212,فاقد,without,اختصارات متفرقه,مترادف,s | s̄ | sine
+213,قبل از,before,اختصارات متفرقه,اصلی,ā | a | ante
+214,پیش از,before,اختصارات متفرقه,مترادف,ā | a | ante
+215,بعد از,after,اختصارات متفرقه,اصلی,p̄ | p | post
+216,پس از,after,اختصارات متفرقه,مترادف,p̄ | p | post
+217,قطع کردن / ترخیص,discontinue / discharge,اختصارات متفرقه,اصلی,DC | D/C | D.C. | discontinue | discharge | disc.
+218,قطع,discontinue / discharge,اختصارات متفرقه,مترادف,DC | D/C | D.C. | discontinue | discharge | disc.
+219,ترخیص,discontinue / discharge,اختصارات متفرقه,مترادف,DC | D/C | D.C. | discontinue | discharge | disc.
+220,قطع دارو,discontinue / discharge,اختصارات متفرقه,مترادف,DC | D/C | D.C. | discontinue | discharge | disc.
+221,خارج کردن,discontinue / discharge,اختصارات متفرقه,مترادف,DC | D/C | D.C. | discontinue | discharge | disc.
+222,مراقبت با محبت,tender loving care,اختصارات متفرقه,اصلی,TLC
+223,مراقبت محبت‌آمیز,tender loving care,اختصارات متفرقه,مترادف,TLC
+224,معاینه تحت بیهوشی,examination under anesthesia,اختصارات متفرقه,اصلی,EUA
+225,معاینه زیر بیهوشی,examination under anesthesia,اختصارات متفرقه,مترادف,EUA
+226,آماده‌سازی,prepare,اختصارات متفرقه,اصلی,prep | preparation
+227,آماده کردن,prepare,اختصارات متفرقه,مترادف,prep | preparation
+228,زن,female,اختصارات متفرقه,اصلی,♀ | F
+229,مؤنث,female,اختصارات متفرقه,مترادف,♀ | F
+230,خانم,female,اختصارات متفرقه,مترادف,♀ | F
+231,مرد,male,اختصارات متفرقه,اصلی,♂ | M
+232,مذکر,male,اختصارات متفرقه,مترادف,♂ | M
+233,آقا,male,اختصارات متفرقه,مترادف,♂ | M
+234,تاریخ تولد,date of birth,اختصارات متفرقه,اصلی,DOB | D.O.B.
+235,تولد,date of birth,اختصارات متفرقه,مترادف,DOB | D.O.B.
+236,ساله,years old,اختصارات متفرقه,اصلی,YO | y/o | y.o.
+237,سال,years old,اختصارات متفرقه,مترادف,YO | y/o | y.o.
+238,در محدوده طبیعی,within normal limits,اختصارات متفرقه,اصلی,WNL
+239,نرمال,within normal limits,اختصارات متفرقه,مترادف,WNL
+240,بدون دیسترس حاد,no acute distress,اختصارات متفرقه,اصلی,NAD
+241,بدون دیسترس,no acute distress,اختصارات متفرقه,مترادف,NAD
+242,تنگی نفس,shortness of breath,اختصارات متفرقه,اصلی,SOB | dyspnea
+243,کوتاهی نفس,shortness of breath,اختصارات متفرقه,مترادف,SOB | dyspnea
+244,بدون آلرژی شناخته‌شده,no known allergies,اختصارات متفرقه,اصلی,NKA | NKDA | no known drug allergies
+245,بدون آلرژی,no known allergies,اختصارات متفرقه,مترادف,NKA | NKDA | no known drug allergies
+246,بدون حساسیت دارویی,no known allergies,اختصارات متفرقه,مترادف,NKA | NKDA | no known drug allergies
+247,صبح,morning,اختصارات متفرقه,اصلی,AM | a.m.
+248,عصر / شب,afternoon / evening,اختصارات متفرقه,اصلی,PM | p.m. | afternoon | evening
+249,عصر,afternoon / evening,اختصارات متفرقه,مترادف,PM | p.m. | afternoon | evening
+250,شب,afternoon / evening,اختصارات متفرقه,مترادف,PM | p.m. | afternoon | evening
+251,شکایت از,complaint of,اختصارات متفرقه,اصلی,c/o | c/o. | complains of
+252,شکایت دارد از,complaint of,اختصارات متفرقه,مترادف,c/o | c/o. | complains of
+253,پس از,status post,اختصارات متفرقه,اصلی,s/p
+254,بعد از عمل,status post,اختصارات متفرقه,مترادف,s/p
+255,رد کردن,rule out,اختصارات متفرقه,اصلی,R/O | r/o
+256,رد تشخیص,rule out,اختصارات متفرقه,مترادف,R/O | r/o
+257,خارج از تشخیص,rule out,اختصارات متفرقه,مترادف,R/O | r/o
+258,سابقه,history of,اختصارات متفرقه,اصلی,h/o | hx of
+259,سابقه ابتلا به,history of,اختصارات متفرقه,مترادف,h/o | hx of
+260,تا حد تحمل,as tolerated,اختصارات متفرقه,اصلی,as tol
+261,باز نگه داشتن ورید,keep vein open,اختصارات متفرقه,اصلی,KVO | TKO | to keep open
+262,اتاق عمل,operating room,بخش‌های بیمارستانی,اصلی,OR | theatre
+263,اتاق جراحی,operating room,بخش‌های بیمارستانی,مترادف,OR | theatre
+264,اتاق ریکاوری,recovery room,بخش‌های بیمارستانی,اصلی,RR | PACU | post-anesthesia care unit
+265,ریکاوری,recovery room,بخش‌های بیمارستانی,مترادف,RR | PACU | post-anesthesia care unit
+266,بخش مراقبت‌های ویژه,intensive care unit,بخش‌های بیمارستانی,اصلی,ICU
+267,مراقبت ویژه,intensive care unit,بخش‌های بیمارستانی,مترادف,ICU
+268,آی‌سی‌یو,intensive care unit,بخش‌های بیمارستانی,مترادف,ICU
+269,بخش مراقبت‌های قلبی,coronary care unit,بخش‌های بیمارستانی,اصلی,CCU | cardiac care unit
+270,مراقبت قلبی,coronary care unit,بخش‌های بیمارستانی,مترادف,CCU | cardiac care unit
+271,سی‌سی‌یو,coronary care unit,بخش‌های بیمارستانی,مترادف,CCU | cardiac care unit
+272,بخش مراقبت ویژه نوزادان,neonatal intensive care unit,بخش‌های بیمارستانی,اصلی,NICU | neonatal ICU
+273,مراقبت ویژه نوزادان,neonatal intensive care unit,بخش‌های بیمارستانی,مترادف,NICU | neonatal ICU
+274,ان‌آی‌سی‌یو,neonatal intensive care unit,بخش‌های بیمارستانی,مترادف,NICU | neonatal ICU
+275,بخش مراقبت ویژه اطفال,pediatric intensive care unit,بخش‌های بیمارستانی,اصلی,PICU | pediatric ICU
+276,مراقبت ویژه اطفال,pediatric intensive care unit,بخش‌های بیمارستانی,مترادف,PICU | pediatric ICU
+277,اورژانس,emergency room / department,بخش‌های بیمارستانی,اصلی,ER | ED | emergency room | emergency department | A&E
+278,بخش اورژانس,emergency room / department,بخش‌های بیمارستانی,مترادف,ER | ED | emergency room | emergency department | A&E
+279,درمانگاه سرپایی,out-patient department,بخش‌های بیمارستانی,اصلی,OPD | OPC | out-patient | outpatient department
+280,کلینیک سرپایی,out-patient department,بخش‌های بیمارستانی,مترادف,OPD | OPC | out-patient | outpatient department
+281,درمانگاه,out-patient department,بخش‌های بیمارستانی,مترادف,OPD | OPC | out-patient | outpatient department
+282,آزمایشگاه,laboratory,بخش‌های بیمارستانی,اصلی,Lab | LAB
+283,لابراتوار,laboratory,بخش‌های بیمارستانی,مترادف,Lab | LAB
+284,رادیولوژی,radiology,بخش‌های بیمارستانی,اصلی,Rad | X-ray
+285,بخش تصویربرداری,radiology,بخش‌های بیمارستانی,مترادف,Rad | X-ray
+286,مدارک پزشکی,medical records,بخش‌های بیمارستانی,اصلی,MR | HIM | health information
+287,اطفال,pediatrics,بخش‌های بیمارستانی,اصلی,Peds | paeds | paediatrics
+288,کودکان,pediatrics,بخش‌های بیمارستانی,مترادف,Peds | paeds | paediatrics
+289,زنان و زایمان,obstetrics / gynecology,بخش‌های بیمارستانی,اصلی,OB | GYN | OB/GYN | obstetrics | gynecology
+290,زنان,obstetrics / gynecology,بخش‌های بیمارستانی,مترادف,OB | GYN | OB/GYN | obstetrics | gynecology
+291,زایمان,obstetrics / gynecology,بخش‌های بیمارستانی,مترادف,OB | GYN | OB/GYN | obstetrics | gynecology
+292,گوش حلق بینی,ear nose throat,بخش‌های بیمارستانی,اصلی,ENT | otolaryngology
+293,ادراری تناسلی,genitourinary,بخش‌های بیمارستانی,اصلی,GU | urology
+294,اورولوژی,genitourinary,بخش‌های بیمارستانی,مترادف,GU | urology
+295,ارتوپدی,orthopedics,بخش‌های بیمارستانی,اصلی,Ortho | orthopaedics
+296,اعصاب,neurology,بخش‌های بیمارستانی,اصلی,Neuro | neurosurgery
+297,مغز و اعصاب,neurology,بخش‌های بیمارستانی,مترادف,Neuro | neurosurgery
+298,روان‌پزشکی,psychiatry,بخش‌های بیمارستانی,اصلی,Psych | NP | neuropsychiatric
+299,روانپزشکی,psychiatry,بخش‌های بیمارستانی,مترادف,Psych | NP | neuropsychiatric
+300,اعصاب و روان,psychiatry,بخش‌های بیمارستانی,مترادف,Psych | NP | neuropsychiatric
+301,مددکاری اجتماعی,social service,بخش‌های بیمارستانی,اصلی,SS | SW | social work
+302,مددکاری,social service,بخش‌های بیمارستانی,مترادف,SS | SW | social work
+303,فیزیوتراپی,physical therapy,بخش‌های بیمارستانی,اصلی,PT | physiotherapy
+304,کاردرمانی,occupational therapy,بخش‌های بیمارستانی,اصلی,OT
+305,تنفس‌درمانی,respiratory therapy,بخش‌های بیمارستانی,اصلی,RT
+306,تنفس درمانی,respiratory therapy,بخش‌های بیمارستانی,مترادف,RT
+307,فیزیوتراپی تنفسی,respiratory therapy,بخش‌های بیمارستانی,مترادف,RT
+308,مرکز تدارکات,central supply,بخش‌های بیمارستانی,اصلی,CS | central service | CSR
+309,تدارکات مرکزی,central supply,بخش‌های بیمارستانی,مترادف,CS | central service | CSR
+310,پذیرش و ترخیص,admitting and discharge,بخش‌های بیمارستانی,اصلی,A&D | A & D | admitting
+311,پذیرش,admitting and discharge,بخش‌های بیمارستانی,مترادف,A&D | A & D | admitting
+312,بیماری قلبی عروقی,cardiovascular disease,تشخیص‌ها و بیماری‌ها,اصلی,CVD
+313,بیماری قلبی-عروقی,cardiovascular disease,تشخیص‌ها و بیماری‌ها,مترادف,CVD
+314,بیماری‌های قلبی عروقی,cardiovascular disease,تشخیص‌ها و بیماری‌ها,مترادف,CVD
+315,نارسایی قلبی,congestive heart failure,تشخیص‌ها و بیماری‌ها,اصلی,CHF | HF | heart failure
+316,نارسایی قلب,congestive heart failure,تشخیص‌ها و بیماری‌ها,مترادف,CHF | HF | heart failure
+317,نارسایی احتقانی قلب,congestive heart failure,تشخیص‌ها و بیماری‌ها,مترادف,CHF | HF | heart failure
+318,بیماری عروق کرونر,coronary artery disease,تشخیص‌ها و بیماری‌ها,اصلی,CAD | CHD | coronary heart disease
+319,بیماری کرونری,coronary artery disease,تشخیص‌ها و بیماری‌ها,مترادف,CAD | CHD | coronary heart disease
+320,بیماری عروق کرونر قلب,coronary artery disease,تشخیص‌ها و بیماری‌ها,مترادف,CAD | CHD | coronary heart disease
+321,سکته قلبی,myocardial infarction,تشخیص‌ها و بیماری‌ها,اصلی,MI | AMI | heart attack | STEMI | NSTEMI
+322,انفارکتوس میوکارد,myocardial infarction,تشخیص‌ها و بیماری‌ها,مترادف,MI | AMI | heart attack | STEMI | NSTEMI
+323,حمله قلبی,myocardial infarction,تشخیص‌ها و بیماری‌ها,مترادف,MI | AMI | heart attack | STEMI | NSTEMI
+324,سکته مغزی,cerebrovascular accident,تشخیص‌ها و بیماری‌ها,اصلی,CVA | stroke | brain attack
+325,حادثه عروقی مغز,cerebrovascular accident,تشخیص‌ها و بیماری‌ها,مترادف,CVA | stroke | brain attack
+326,حمله ایسکمیک گذرا,transient ischemic attack,تشخیص‌ها و بیماری‌ها,اصلی,TIA | mini-stroke
+327,بیماری انسدادی مزمن ریه,chronic obstructive pulmonary disease,تشخیص‌ها و بیماری‌ها,اصلی,COPD | COLD
+328,عفونت دستگاه تنفسی فوقانی,upper respiratory infection,تشخیص‌ها و بیماری‌ها,اصلی,URI | URTI | upper respiratory tract infection
+329,عفونت تنفسی فوقانی,upper respiratory infection,تشخیص‌ها و بیماری‌ها,مترادف,URI | URTI | upper respiratory tract infection
+330,سرماخوردگی,upper respiratory infection,تشخیص‌ها و بیماری‌ها,مترادف,URI | URTI | upper respiratory tract infection
+331,عفونت مجاری ادراری,urinary tract infection,تشخیص‌ها و بیماری‌ها,اصلی,UTI
+332,عفونت ادراری,urinary tract infection,تشخیص‌ها و بیماری‌ها,مترادف,UTI
+333,سرطان,cancer / carcinoma,تشخیص‌ها و بیماری‌ها,اصلی,Ca | CA | Ca. | carcinoma | cancer | malignancy
+334,کارسینوم,cancer / carcinoma,تشخیص‌ها و بیماری‌ها,مترادف,Ca | CA | Ca. | carcinoma | cancer | malignancy
+335,بدخیمی,cancer / carcinoma,تشخیص‌ها و بیماری‌ها,مترادف,Ca | CA | Ca. | carcinoma | cancer | malignancy
+336,آرتروز,osteoarthritis,تشخیص‌ها و بیماری‌ها,اصلی,OA | DJD | degenerative joint disease
+337,استئوآرتریت,osteoarthritis,تشخیص‌ها و بیماری‌ها,مترادف,OA | DJD | degenerative joint disease
+338,بیماری دژنراتیو مفصل,osteoarthritis,تشخیص‌ها و بیماری‌ها,مترادف,OA | DJD | degenerative joint disease
+339,آرتریت روماتوئید,rheumatoid arthritis,تشخیص‌ها و بیماری‌ها,اصلی,RA
+340,روماتیسم مفصلی,rheumatoid arthritis,تشخیص‌ها و بیماری‌ها,مترادف,RA
+341,دیابت,diabetes mellitus,تشخیص‌ها و بیماری‌ها,اصلی,DM | DM1 | DM2 | T1DM | T2DM | diabetes
+342,دیابت قندی,diabetes mellitus,تشخیص‌ها و بیماری‌ها,مترادف,DM | DM1 | DM2 | T1DM | T2DM | diabetes
+343,مرض قند,diabetes mellitus,تشخیص‌ها و بیماری‌ها,مترادف,DM | DM1 | DM2 | T1DM | T2DM | diabetes
+344,فشار خون بالا,hypertension,تشخیص‌ها و بیماری‌ها,اصلی,HTN | HT | high blood pressure
+345,هیپرتانسیون,hypertension,تشخیص‌ها و بیماری‌ها,مترادف,HTN | HT | high blood pressure
+346,پرفشاری خون,hypertension,تشخیص‌ها و بیماری‌ها,مترادف,HTN | HT | high blood pressure
+347,چربی خون بالا,hyperlipidemia,تشخیص‌ها و بیماری‌ها,اصلی,HLD | dyslipidemia | high cholesterol
+348,دیس‌لیپیدمی,hyperlipidemia,تشخیص‌ها و بیماری‌ها,مترادف,HLD | dyslipidemia | high cholesterol
+349,بیماری مزمن کلیه,chronic kidney disease,تشخیص‌ها و بیماری‌ها,اصلی,CKD | CRF | chronic renal failure
+350,نارسایی مزمن کلیه,chronic kidney disease,تشخیص‌ها و بیماری‌ها,مترادف,CKD | CRF | chronic renal failure
+351,نارسایی انتهایی کلیه,end-stage renal disease,تشخیص‌ها و بیماری‌ها,اصلی,ESRD | end stage kidney disease
+352,دیالیزی,end-stage renal disease,تشخیص‌ها و بیماری‌ها,مترادف,ESRD | end stage kidney disease
+353,رفلاکس معده,gastroesophageal reflux disease,تشخیص‌ها و بیماری‌ها,اصلی,GERD | gastroesophageal reflux | acid reflux
+354,رفلاکس,gastroesophageal reflux disease,تشخیص‌ها و بیماری‌ها,مترادف,GERD | gastroesophageal reflux | acid reflux
+355,ریفلاکس معده به مری,gastroesophageal reflux disease,تشخیص‌ها و بیماری‌ها,مترادف,GERD | gastroesophageal reflux | acid reflux
+356,سوزش سر دل,gastroesophageal reflux disease,تشخیص‌ها و بیماری‌ها,مترادف,GERD | gastroesophageal reflux | acid reflux
+357,سندرم روده تحریک‌پذیر,irritable bowel syndrome,تشخیص‌ها و بیماری‌ها,اصلی,IBS
+358,سندرم روده تحریک پذیر,irritable bowel syndrome,تشخیص‌ها و بیماری‌ها,مترادف,IBS
+359,بیماری التهابی روده,inflammatory bowel disease,تشخیص‌ها و بیماری‌ها,اصلی,IBD | Crohn | ulcerative colitis
+360,کرون,inflammatory bowel disease,تشخیص‌ها و بیماری‌ها,مترادف,IBD | Crohn | ulcerative colitis
+361,کولیت اولسراتیو,inflammatory bowel disease,تشخیص‌ها و بیماری‌ها,مترادف,IBD | Crohn | ulcerative colitis
+362,آمبولی ریه,pulmonary embolism,تشخیص‌ها و بیماری‌ها,اصلی,PE
+363,آمبولی پولمونری,pulmonary embolism,تشخیص‌ها و بیماری‌ها,مترادف,PE
+364,ترومبوز ورید عمقی,deep vein thrombosis,تشخیص‌ها و بیماری‌ها,اصلی,DVT | deep venous thrombosis
+365,لخته در ورید عمقی,deep vein thrombosis,تشخیص‌ها و بیماری‌ها,مترادف,DVT | deep venous thrombosis
+366,فیبریلاسیون دهلیزی,atrial fibrillation,تشخیص‌ها و بیماری‌ها,اصلی,AF | AFib | A-fib
+367,بیماری تصلب شرایین قلب,arteriosclerotic heart disease,تشخیص‌ها و بیماری‌ها,اصلی,ASHD | atherosclerotic heart disease
+368,تصلب شرایین قلب,arteriosclerotic heart disease,تشخیص‌ها و بیماری‌ها,مترادف,ASHD | atherosclerotic heart disease
+369,تب با منشأ ناشناخته,fever of unknown origin,تشخیص‌ها و بیماری‌ها,اصلی,FUO
+370,تب ناشناخته,fever of unknown origin,تشخیص‌ها و بیماری‌ها,مترادف,FUO
+371,تب با علت نامشخص,fever of unknown origin,تشخیص‌ها و بیماری‌ها,مترادف,FUO
+372,سپسیس,sepsis,تشخیص‌ها و بیماری‌ها,اصلی,septicemia | SIRS
+373,عفونت خون,sepsis,تشخیص‌ها و بیماری‌ها,مترادف,septicemia | SIRS
+374,سپتی‌سمی,sepsis,تشخیص‌ها و بیماری‌ها,مترادف,septicemia | SIRS
+375,پنومونی,pneumonia,تشخیص‌ها و بیماری‌ها,اصلی,PNA
+376,ذات‌الریه,pneumonia,تشخیص‌ها و بیماری‌ها,مترادف,PNA
+377,عفونت ریه,pneumonia,تشخیص‌ها و بیماری‌ها,مترادف,PNA
+378,آسم,asthma,تشخیص‌ها و بیماری‌ها,اصلی,RAD | reactive airway disease
+379,بیماری راه‌های هوایی,asthma,تشخیص‌ها و بیماری‌ها,مترادف,RAD | reactive airway disease
+380,کم‌خونی,anemia,تشخیص‌ها و بیماری‌ها,اصلی,anaemia
+381,کم خونی,anemia,تشخیص‌ها و بیماری‌ها,مترادف,anaemia
+382,آنمی,anemia,تشخیص‌ها و بیماری‌ها,مترادف,anaemia
+383,کم‌کاری تیروئید,hypothyroidism,تشخیص‌ها و بیماری‌ها,اصلی,underactive thyroid
+384,کم کاری تیروئید,hypothyroidism,تشخیص‌ها و بیماری‌ها,مترادف,underactive thyroid
+385,هیپوتیروئیدی,hypothyroidism,تشخیص‌ها و بیماری‌ها,مترادف,underactive thyroid
+386,پرکاری تیروئید,hyperthyroidism,تشخیص‌ها و بیماری‌ها,اصلی,overactive thyroid
+387,هیپرتیروئیدی,hyperthyroidism,تشخیص‌ها و بیماری‌ها,مترادف,overactive thyroid
+388,افسردگی,depression,تشخیص‌ها و بیماری‌ها,اصلی,MDD | major depressive disorder
+389,دپرسیون,depression,تشخیص‌ها و بیماری‌ها,مترادف,MDD | major depressive disorder
+390,اضطراب,anxiety,تشخیص‌ها و بیماری‌ها,اصلی,GAD | generalized anxiety
+391,نگرانی,anxiety,تشخیص‌ها و بیماری‌ها,مترادف,GAD | generalized anxiety
+392,شکستگی,fracture,تشخیص‌ها و بیماری‌ها,اصلی,Fx | fx
+393,شکسته,fracture,تشخیص‌ها و بیماری‌ها,مترادف,Fx | fx
+394,کوفتگی,contusion,تشخیص‌ها و بیماری‌ها,اصلی,bruise
+395,کبودی,contusion,تشخیص‌ها و بیماری‌ها,مترادف,bruise
+396,پارگی,laceration,تشخیص‌ها و بیماری‌ها,اصلی,lac
+397,بریدگی,laceration,تشخیص‌ها و بیماری‌ها,مترادف,lac
+398,درد شکم,abdominal pain,تشخیص‌ها و بیماری‌ها,اصلی,abd pain
+399,درد شکمی,abdominal pain,تشخیص‌ها و بیماری‌ها,مترادف,abd pain
+400,درد قفسه سینه,chest pain,تشخیص‌ها و بیماری‌ها,اصلی,CP | C/P
+401,درد سینه,chest pain,تشخیص‌ها و بیماری‌ها,مترادف,CP | C/P
+402,سردرد,headache,تشخیص‌ها و بیماری‌ها,اصلی,HA | H/A
+403,درد سر,headache,تشخیص‌ها و بیماری‌ها,مترادف,HA | H/A
+404,تهوع و استفراغ,nausea and vomiting,تشخیص‌ها و بیماری‌ها,اصلی,N/V | N&V | nausea vomiting
+405,تهوع استفراغ,nausea and vomiting,تشخیص‌ها و بیماری‌ها,مترادف,N/V | N&V | nausea vomiting
+406,اسهال,diarrhea,تشخیص‌ها و بیماری‌ها,اصلی,diarrhoea
+407,یبوست,constipation,تشخیص‌ها و بیماری‌ها,اصلی,
+408,ادم / ورم,edema,تشخیص‌ها و بیماری‌ها,اصلی,oedema | swelling
+409,ادم,edema,تشخیص‌ها و بیماری‌ها,مترادف,oedema | swelling
+410,ورم,edema,تشخیص‌ها و بیماری‌ها,مترادف,oedema | swelling
+411,تورم,edema,تشخیص‌ها و بیماری‌ها,مترادف,oedema | swelling
+412,شکایت اصلی,chief complaint,شرح حال و معاینه,اصلی,CC | c/c
+413,علت مراجعه,chief complaint,شرح حال و معاینه,مترادف,CC | c/c
+414,شرح حال بیماری فعلی,history of present illness,شرح حال و معاینه,اصلی,HPI | PI | present illness
+415,شرح حال فعلی,history of present illness,شرح حال و معاینه,مترادف,HPI | PI | present illness
+416,بیماری فعلی,history of present illness,شرح حال و معاینه,مترادف,HPI | PI | present illness
+417,سابقه پزشکی گذشته,past medical history,شرح حال و معاینه,اصلی,PMH | PH | PMHx | past history
+418,سابقه پزشکی,past medical history,شرح حال و معاینه,مترادف,PMH | PH | PMHx | past history
+419,سابقه بیماری,past medical history,شرح حال و معاینه,مترادف,PMH | PH | PMHx | past history
+420,سابقه جراحی,past surgical history,شرح حال و معاینه,اصلی,PSH | surgical history
+421,سابقه خانوادگی,family history,شرح حال و معاینه,اصلی,FH | FHx
+422,تاریخچه خانوادگی,family history,شرح حال و معاینه,مترادف,FH | FHx
+423,سابقه اجتماعی,social history,شرح حال و معاینه,اصلی,SH | SocHx
+424,بررسی سیستم‌ها,review of systems,شرح حال و معاینه,اصلی,ROS | SR | systemic review
+425,نسخه,prescription,شرح حال و معاینه,اصلی,Rx | RX | recipe
+426,دستور دارو,prescription,شرح حال و معاینه,مترادف,Rx | RX | recipe
+427,تشخیص,diagnosis,شرح حال و معاینه,اصلی,Dx | DX
+428,دیآگنوز,diagnosis,شرح حال و معاینه,مترادف,Dx | DX
+429,شرح حال,history,شرح حال و معاینه,اصلی,Hx | HX
+430,تاریخچه,history,شرح حال و معاینه,مترادف,Hx | HX
+431,علائم,symptoms,شرح حال و معاینه,اصلی,Sx | SX
+432,نشانه‌ها,symptoms,شرح حال و معاینه,مترادف,Sx | SX
+433,سمپتوم,symptoms,شرح حال و معاینه,مترادف,Sx | SX
+434,درمان,treatment,شرح حال و معاینه,اصلی,Tx | TX | therapy
+435,تراپی,treatment,شرح حال و معاینه,مترادف,Tx | TX | therapy
+436,معاینه فیزیکی,physical examination,شرح حال و معاینه,اصلی,PE | PEx | physical exam
+437,معاینه بدنی,physical examination,شرح حال و معاینه,مترادف,PE | PEx | physical exam
+438,سر چشم گوش بینی حلق,head eyes ears nose throat,شرح حال و معاینه,اصلی,HEENT
+439,سر و گردن,head eyes ears nose throat,شرح حال و معاینه,مترادف,HEENT
+440,دق و سمع,percussion and auscultation,شرح حال و معاینه,اصلی,P&A | A&P | auscultation and percussion
+441,سمع و دق,percussion and auscultation,شرح حال و معاینه,مترادف,P&A | A&P | auscultation and percussion
+442,سوفل قلبی,murmur,شرح حال و معاینه,اصلی,m | heart murmur
+443,سوفل,murmur,شرح حال و معاینه,مترادف,m | heart murmur
+444,صدای اضافه قلب,murmur,شرح حال و معاینه,مترادف,m | heart murmur
+445,هوشیار و جهت‌دار,alert and oriented,شرح حال و معاینه,اصلی,A&O | A/O | AAOx3
+446,هوشیار,alert and oriented,شرح حال و معاینه,مترادف,A&O | A/O | AAOx3
+447,اورینته,alert and oriented,شرح حال و معاینه,مترادف,A&O | A/O | AAOx3
+448,شمارش کامل خون,complete blood count,آزمایشگاه و بیوشیمی,اصلی,CBC | full blood count | FBC
+449,گلبول قرمز,red blood cell,آزمایشگاه و بیوشیمی,اصلی,RBC | red blood count | erythrocyte
+450,اریتروسیت,red blood cell,آزمایشگاه و بیوشیمی,مترادف,RBC | red blood count | erythrocyte
+451,گلبول سفید,white blood cell,آزمایشگاه و بیوشیمی,اصلی,WBC | white blood count | leukocyte
+452,لکوسیت,white blood cell,آزمایشگاه و بیوشیمی,مترادف,WBC | white blood count | leukocyte
+453,هموگلوبین,hemoglobin,آزمایشگاه و بیوشیمی,اصلی,Hb | Hgb | haemoglobin
+454,هماتوکریت,hematocrit,آزمایشگاه و بیوشیمی,اصلی,Hct | HCT | crit | haematocrit
+455,پلاکت,platelet,آزمایشگاه و بیوشیمی,اصلی,Plt | PLT | platelet count
+456,شمارش پلاکت,platelet,آزمایشگاه و بیوشیمی,مترادف,Plt | PLT | platelet count
+457,سرعت رسوب گلبول قرمز,erythrocyte sedimentation rate,آزمایشگاه و بیوشیمی,اصلی,ESR | Sed rate | SR
+458,سرعت رسوب,erythrocyte sedimentation rate,آزمایشگاه و بیوشیمی,مترادف,ESR | Sed rate | SR
+459,زمان پروترومبین,prothrombin time,آزمایشگاه و بیوشیمی,اصلی,PT
+460,زمان ترومبوپلاستین نسبی,partial thromboplastin time,آزمایشگاه و بیوشیمی,اصلی,PTT | aPTT
+461,زمان PTT,partial thromboplastin time,آزمایشگاه و بیوشیمی,مترادف,PTT | aPTT
+462,نسبت نرمال شده بین‌المللی,international normalized ratio,آزمایشگاه و بیوشیمی,اصلی,INR
+463,قند خون ناشتا,fasting blood sugar,آزمایشگاه و بیوشیمی,اصلی,FBS | FBG | fasting blood glucose | FPG
+464,قند ناشتا,fasting blood sugar,آزمایشگاه و بیوشیمی,مترادف,FBS | FBG | fasting blood glucose | FPG
+465,قند خون تصادفی,random blood sugar,آزمایشگاه و بیوشیمی,اصلی,RBS | RBG | random glucose
+466,قند تصادفی,random blood sugar,آزمایشگاه و بیوشیمی,مترادف,RBS | RBG | random glucose
+467,هموگلوبین گلیکوزیله,glycated hemoglobin,آزمایشگاه و بیوشیمی,اصلی,HbA1c | A1C | A1c | glycohemoglobin
+468,تست تحمل گلوکز,glucose tolerance test,آزمایشگاه و بیوشیمی,اصلی,GTT | OGTT | oral glucose tolerance test
+469,نیتروژن اوره خون,blood urea nitrogen,آزمایشگاه و بیوشیمی,اصلی,BUN | urea
+470,اوره,blood urea nitrogen,آزمایشگاه و بیوشیمی,مترادف,BUN | urea
+471,کراتینین,creatinine,آزمایشگاه و بیوشیمی,اصلی,Cr | Creat
+472,نرخ تخمینی فیلتراسیون گلومرولی,estimated GFR,آزمایشگاه و بیوشیمی,اصلی,eGFR | GFR | estimated glomerular filtration rate
+473,سدیم,sodium,آزمایشگاه و بیوشیمی,اصلی,Na | Na+
+474,پتاسیم,potassium,آزمایشگاه و بیوشیمی,اصلی,K | K+
+475,کلر,chloride,آزمایشگاه و بیوشیمی,اصلی,Cl | Cl-
+476,کلسیم,calcium,آزمایشگاه و بیوشیمی,اصلی,Ca | Ca2+
+477,منیزیم,magnesium,آزمایشگاه و بیوشیمی,اصلی,Mg
+478,فسفر,phosphorus,آزمایشگاه و بیوشیمی,اصلی,Phos | P | phosphate
+479,آسپارتات آمینوترانسفراز,AST,آزمایشگاه و بیوشیمی,اصلی,SGOT | aspartate aminotransferase
+480,آلانین آمینوترانسفراز,ALT,آزمایشگاه و بیوشیمی,اصلی,SGPT | alanine aminotransferase
+481,آلکالین فسفاتاز,alkaline phosphatase,آزمایشگاه و بیوشیمی,اصلی,ALP | Alk Phos
+482,بیلی‌روبین,bilirubin,آزمایشگاه و بیوشیمی,اصلی,Bil | TBil | DBil | total bilirubin | direct bilirubin
+483,بیلی روبین,bilirubin,آزمایشگاه و بیوشیمی,مترادف,Bil | TBil | DBil | total bilirubin | direct bilirubin
+484,آلبومین,albumin,آزمایشگاه و بیوشیمی,اصلی,Alb
+485,پروتئین تام,total protein,آزمایشگاه و بیوشیمی,اصلی,TP
+486,کلسترول,cholesterol,آزمایشگاه و بیوشیمی,اصلی,Chol | TC | total cholesterol
+487,کلسترول بد,LDL,آزمایشگاه و بیوشیمی,اصلی,LDL-C | low density lipoprotein
+488,کلسترول خوب,HDL,آزمایشگاه و بیوشیمی,اصلی,HDL-C | high density lipoprotein
+489,تری‌گلیسرید,triglycerides,آزمایشگاه و بیوشیمی,اصلی,TG
+490,تری گلیسرید,triglycerides,آزمایشگاه و بیوشیمی,مترادف,TG
+491,هورمون محرک تیروئید,thyroid stimulating hormone,آزمایشگاه و بیوشیمی,اصلی,TSH
+492,تیروکسین,thyroxine,آزمایشگاه و بیوشیمی,اصلی,T4 | free T4 | FT4
+493,تری‌یدوتیرونین,triiodothyronine,آزمایشگاه و بیوشیمی,اصلی,T3 | free T3 | FT3
+494,پپتید ناتریورتیک نوع B,B-type natriuretic peptide,آزمایشگاه و بیوشیمی,اصلی,BNP | NT-proBNP
+495,تروپونین قلبی,cardiac troponin,آزمایشگاه و بیوشیمی,اصلی,Troponin | cTn | cTnI | cTnT | troponin
+496,تروپونین,cardiac troponin,آزمایشگاه و بیوشیمی,مترادف,Troponin | cTn | cTnI | cTnT | troponin
+497,کراتین کیناز,creatine kinase,آزمایشگاه و بیوشیمی,اصلی,CK | CPK
+498,کشت و حساسیت,culture and sensitivity,آزمایشگاه و بیوشیمی,اصلی,C&S | C & S | C/S
+499,کشت و آنتی‌بیوگرام,culture and sensitivity,آزمایشگاه و بیوشیمی,مترادف,C&S | C & S | C/S
+500,باسیل اسید فست,acid-fast bacillus,آزمایشگاه و بیوشیمی,اصلی,AFB | acid fast bacillus | tuberculosis smear
+501,اسمیر سل,acid-fast bacillus,آزمایشگاه و بیوشیمی,مترادف,AFB | acid fast bacillus | tuberculosis smear
+502,واکنش زنجیره‌ای پلیمراز,polymerase chain reaction,آزمایشگاه و بیوشیمی,اصلی,PCR
+503,اچ‌آی‌وی,HIV,آزمایشگاه و بیوشیمی,اصلی,human immunodeficiency virus | HIV Ab | HIV Ag
+504,اچ آی وی,HIV,آزمایشگاه و بیوشیمی,مترادف,human immunodeficiency virus | HIV Ab | HIV Ag
+505,ویروس نقص ایمنی,HIV,آزمایشگاه و بیوشیمی,مترادف,human immunodeficiency virus | HIV Ab | HIV Ag
+506,آنتی‌ژن سطحی هپاتیت B,hepatitis B surface antigen,آزمایشگاه و بیوشیمی,اصلی,HBsAg
+507,آنتی‌بادی هپاتیت C,hepatitis C antibody,آزمایشگاه و بیوشیمی,اصلی,Anti-HCV | HCV Ab
+508,آنتی HCV,hepatitis C antibody,آزمایشگاه و بیوشیمی,مترادف,Anti-HCV | HCV Ab
+509,عکس ریه,chest x-ray,رادیولوژی و تصویربرداری,مترادف,CXR | chest xray | chest radiograph
+510,رادیوگرافی کلیه حالب مثانه,kidneys ureters bladder,رادیولوژی و تصویربرداری,اصلی,KUB
+511,پیلوگرافی وریدی,intravenous pyelogram,رادیولوژی و تصویربرداری,اصلی,IVP | IVU | intravenous urogram
+512,تنقیه باریم,barium enema,رادیولوژی و تصویربرداری,اصلی,BE | B.E.
+513,سری دستگاه گوارش فوقانی,upper GI series,رادیولوژی و تصویربرداری,اصلی,UGI | GIS | barium swallow
+514,سری گوارشی فوقانی,upper GI series,رادیولوژی و تصویربرداری,مترادف,UGI | GIS | barium swallow
+515,سری کیسه صفرا,gallbladder series,رادیولوژی و تصویربرداری,اصلی,GBS
+516,آنژیوگرافی سی‌تی,CT angiography,رادیولوژی و تصویربرداری,اصلی,CTA
+517,آنژیوگرافی سی تی,CT angiography,رادیولوژی و تصویربرداری,مترادف,CTA
+518,آنژیوگرافی ام‌آر,MR angiography,رادیولوژی و تصویربرداری,اصلی,MRA
+519,آنژیوگرافی ام آر,MR angiography,رادیولوژی و تصویربرداری,مترادف,MRA
+520,اکوکاردیوگرافی,echocardiogram,رادیولوژی و تصویربرداری,اصلی,Echo | TTE | transthoracic echo
+521,اکو قلب,echocardiogram,رادیولوژی و تصویربرداری,مترادف,Echo | TTE | transthoracic echo
+522,اکو از راه مری,transesophageal echocardiogram,رادیولوژی و تصویربرداری,اصلی,TEE
+523,اکو مری,transesophageal echocardiogram,رادیولوژی و تصویربرداری,مترادف,TEE
+524,وضعیت ایستاده,upright position,رادیولوژی و تصویربرداری,اصلی,Up. | upright | standing
+525,وضعیت خوابیده,decubitus position,رادیولوژی و تصویربرداری,اصلی,decub | decubitus | lying
+526,وضعیت خوابیده به پهلو,decubitus position,رادیولوژی و تصویربرداری,مترادف,decub | decubitus | lying
+527,خلفی قدامی,posteroanterior,رادیولوژی و تصویربرداری,اصلی,PA | PA view
+528,نماى خلفى قدامى,posteroanterior,رادیولوژی و تصویربرداری,مترادف,PA | PA view
+529,قدامی خلفی,anteroposterior,رادیولوژی و تصویربرداری,اصلی,AP | AP view
+530,نماى قدامى خلفى,anteroposterior,رادیولوژی و تصویربرداری,مترادف,AP | AP view
+531,نمای جانبی,lateral view,رادیولوژی و تصویربرداری,اصلی,lat | lateral
+532,نماى جانبى,lateral view,رادیولوژی و تصویربرداری,مترادف,lat | lateral
+533,آنتی‌بیوتیک,antibiotic,کلاس‌های دارویی,اصلی,Abx | antibiotics
+534,آنتی بیوتیک,antibiotic,کلاس‌های دارویی,مترادف,Abx | antibiotics
+535,مسکن,analgesic,کلاس‌های دارویی,اصلی,painkiller
+536,ضد درد,analgesic,کلاس‌های دارویی,مترادف,painkiller
+537,ضد تب,antipyretic,کلاس‌های دارویی,اصلی,
+538,کاهنده تب,antipyretic,کلاس‌های دارویی,مترادف,
+539,داروی فشار خون,antihypertensive,کلاس‌های دارویی,اصلی,BP med
+540,کاهنده فشار,antihypertensive,کلاس‌های دارویی,مترادف,BP med
+541,ضد انعقاد,anticoagulant,کلاس‌های دارویی,اصلی,blood thinner
+542,رقیق‌کننده خون,anticoagulant,کلاس‌های دارویی,مترادف,blood thinner
+543,ضد پلاکت,antiplatelet,کلاس‌های دارویی,اصلی,
+544,مدر,diuretic,کلاس‌های دارویی,اصلی,water pill
+545,ادرارآور,diuretic,کلاس‌های دارویی,مترادف,water pill
+546,گشادکننده برونش,bronchodilator,کلاس‌های دارویی,اصلی,
+547,اسپری تنفسی,bronchodilator,کلاس‌های دارویی,مترادف,
+548,کورتون,corticosteroid,کلاس‌های دارویی,اصلی,steroid
+549,کورتیکواستروئید,corticosteroid,کلاس‌های دارویی,مترادف,steroid
+550,انسولین,insulin,کلاس‌های دارویی,اصلی,
+551,قرص دیابت,oral hypoglycemic,کلاس‌های دارویی,اصلی,OHA | oral antidiabetic
+552,قرص قند,oral hypoglycemic,کلاس‌های دارویی,مترادف,OHA | oral antidiabetic
+553,داروی خوراکی دیابت,oral hypoglycemic,کلاس‌های دارویی,مترادف,OHA | oral antidiabetic
+554,قلبی عروقی,cardiovascular,سیستم‌های بدن,اصلی,CV | cardiac
+555,قلبی,cardiovascular,سیستم‌های بدن,مترادف,CV | cardiac
+556,تنفسی,respiratory,سیستم‌های بدن,اصلی,resp | pulmonary
+557,ریوی,respiratory,سیستم‌های بدن,مترادف,resp | pulmonary
+558,گوارشی,gastrointestinal,سیستم‌های بدن,اصلی,GI
+559,دستگاه گوارش,gastrointestinal,سیستم‌های بدن,مترادف,GI
+560,ادراری,genitourinary,سیستم‌های بدن,مترادف,GU
+561,تناسلی,genitourinary,سیستم‌های بدن,مترادف,GU
+562,عضلانی اسکلتی,musculoskeletal,سیستم‌های بدن,اصلی,MSK
+563,استخوان و عضله,musculoskeletal,سیستم‌های بدن,مترادف,MSK
+564,عصبی,neurological,سیستم‌های بدن,اصلی,neuro | CNS
+565,سیستم عصبی,neurological,سیستم‌های بدن,مترادف,neuro | CNS
+566,غدد درون‌ریز,endocrine,سیستم‌های بدن,اصلی,endo
+567,غدد,endocrine,سیستم‌های بدن,مترادف,endo
+568,اندوکرین,endocrine,سیستم‌های بدن,مترادف,endo
+569,خون‌شناسی,hematologic,سیستم‌های بدن,اصلی,heme | hematology
+570,خون,hematologic,سیستم‌های بدن,مترادف,heme | hematology
+571,هماتولوژی,hematologic,سیستم‌های بدن,مترادف,heme | hematology
+572,پوستی,dermatologic,سیستم‌های بدن,اصلی,derm | skin
+573,درماتولوژی,dermatologic,سیستم‌های بدن,مترادف,derm | skin
+574,روانی,psychiatric,سیستم‌های بدن,اصلی,psych
+575,سایک,psychiatric,سیستم‌های بدن,مترادف,psych

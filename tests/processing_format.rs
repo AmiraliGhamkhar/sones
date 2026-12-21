@@ -168,7 +168,7 @@ fn formatting_regression_corpus() {
         ("قند خون 110 mg/dl", "قند خون 110 mg/dL"),
         ("نرمال سالین 500 ml", "normal saline 500 mL"),
         ("آسپرین 80 میلی‌گرم روزانه", "aspirin 80 میلی‌گرم روزانه"),
-        ("متفورمین 500 mg دو بار در روز", "متفورمین 500 mg BID"),
+        ("متفورمین 500 mg دو بار در روز", "متفورمین 500 mg q12h"),
         ("دیازپام 5 mg", "دیازپام 5 mg"),
         // context_dependent anatomy stays Persian by default.
         ("درد آرنج", "درد آرنج"),
