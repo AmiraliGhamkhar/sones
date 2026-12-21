@@ -5,6 +5,30 @@ the format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Floating button: premium look, same behavior
+- **Sharp on high-DPI displays.** The app is Per-Monitor DPI aware v2
+  (`src/ui/dpi.rs`; falls back to system awareness on older Windows). The
+  button and the caret bubble are drawn at the real scale instead of being
+  bitmap-stretched; moving the button to a monitor with another scale
+  resizes it (`WM_DPICHANGED`). Saved positions are physical pixels now;
+  an old position is pulled back on screen as before.
+- **Anti-aliased round button.** A layered window with per-pixel alpha
+  (`UpdateLayeredWindow`) replaces the circular window region and GDI
+  ellipses: smooth edge, transparent (click-through) corners. Drawing is
+  platform independent and unit-tested (`src/ui/render.rs`), redrawn only
+  when the frame changes; one reusable bitmap, no new dependency.
+- **Colors (135°, top-left → bottom-right).** Ready: `#A78BFA` → `#8B5CF6`
+  → `#2563EB`, border `#1E2433`, soft top sheen, white microphone. Hover
+  +10 % lighter, pressed 14 % darker with a slightly smaller glyph (a drag
+  shows no pressed face). Listening: red `#EF4444` → `#C62828` with the
+  real input-level ring (amber `#FFB74D` on low input or clipping).
+  Starting/finalizing: indigo `#4F46E5` → `#312E81` with dots. Alert:
+  orange `#F57C00` → `#D84315` with the count badge. High contrast is
+  unchanged (flat colors, yellow border, now 2 px, 3 px on hover).
+- Unchanged: no-activate model (`WS_EX_NOACTIVATE`, `MA_NOACTIVATE`,
+  `SWP_NOACTIVATE`), topmost, click/drag/hotkey/menu, accessible name,
+  audio, ASR, text processing, injection and recovery.
+
 ## [0.3.0] — 2026-12-20
 
 ### Medical dictionary (`data/medical_lexicon.toml`)

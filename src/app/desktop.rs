@@ -23,6 +23,10 @@ const ACTION_QUEUE: usize = 32;
 /// Run the desktop application until the user quits or Windows asks the
 /// process to end. Returns after the worker finalized and joined.
 pub fn run(mut config: Config) -> Result<(), Error> {
+    // Before any window exists: crisp, correctly sized UI on 125 % / 150 %
+    // displays instead of a bitmap-stretched (blurry) button.
+    let awareness = crate::ui::dpi::enable_per_monitor_awareness();
+    tracing::info!(?awareness, "DPI awareness");
     // Started from Explorer or a shortcut, the working directory is not
     // necessarily the install folder: find relative model paths next to
     // the executable when they are not under the working directory.

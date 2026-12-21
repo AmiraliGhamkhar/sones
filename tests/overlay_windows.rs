@@ -311,6 +311,12 @@ fn overlay_clicks_drag_and_hotkey_never_take_focus() {
         let _ = GetWindowRect(overlay.hwnd(), &mut r);
     }
     assert_eq!((r.right - r.left, r.bottom - r.top), (size, size));
+    // The layered bitmap is round: opaque in the middle, transparent in
+    // the square's corners (so clicks there fall through).
+    assert_eq!(overlay.frame_alpha(size / 2, size / 2), Some(255));
+    for (x, y) in [(0, 0), (size - 1, 0), (0, size - 1), (size - 1, size - 1)] {
+        assert_eq!(overlay.frame_alpha(x, y), Some(0), "corner {x},{y}");
+    }
     assert!(
         overlay.accessible_name().starts_with("Sones"),
         "{}",
@@ -358,6 +364,15 @@ fn overlay_clicks_drag_and_hotkey_never_take_focus() {
         Err(e) => eprintln!("SKIP (subcase) hotkey: {e}"),
     }
     assert_eq!(target.text(), "", "no input may reach the target");
+
+    // A click in the transparent corner is not a button click.
+    let (ox, oy) = window_origin(overlay.hwnd());
+    assert!(click_at(ox + 1, oy + 1), "SendInput corner click failed");
+    assert_eq!(
+        wait_action(&rx, 300),
+        None,
+        "a corner click must not toggle"
+    );
     drop(overlay);
 }
 

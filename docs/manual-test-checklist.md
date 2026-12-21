@@ -35,9 +35,9 @@ being recognized and any error message; it only displays text.
 
 **The round button (rc.4).** The overlay is one round button: left click =
 start/stop, drag = move, right click = menu (microphone, recovery texts,
-high contrast, settings file, quit). Gray = ready, red with a level ring =
-listening, blue dots = working, orange with a number = error or texts
-waiting in recovery.
+high contrast, settings file, quit). Purple-to-blue = ready, red with a
+level ring = listening, deep indigo dots = working, orange with a number =
+error or texts waiting in recovery.
 
 Tick each box, and write down anything odd (what you said, what was typed,
 which app). **Never dictate real patient information while testing** — use
@@ -221,8 +221,17 @@ restart sones after each change, dictate sentences 1–6.
 - [ ] «متن‌های بازیابی» → «نمایش متن‌ها» shows them in the bubble; «کپی همه»
       copies; «پاک کردن همه…» needs a second, confirming choice.
 - [ ] High contrast (menu or `ui.high_contrast = true`): button readable.
-- [ ] Display scaling 150 % / 200 %: the button is round and sharp enough,
-      not cut off.
+- [ ] Display scaling 100 % / 125 % / 150 % / 200 %: the button edge is
+      smooth (no jagged steps, no blur), the microphone is centered, nothing
+      is cut off. The bubble next to the cursor scales with the text.
+- [ ] Two monitors with different scaling: drag the button from one to the
+      other; it resizes on arrival and stays sharp; the drag never toggles.
+- [ ] Hover: the button brightens slightly; moving away restores it. Press
+      and hold: it darkens; release over it: it toggles. Your field keeps
+      the cursor in every case.
+- [ ] Click just outside the circle (in the square's corner): the window
+      underneath gets the click; dictation does not toggle.
+- [ ] Idle for a minute (Task Manager): Sones' CPU stays near 0 %.
 - [ ] Streaming correction: say a sentence slowly, watch a word change at
       the end; the field ends with the final sentence and nothing before
       that sentence was touched. Repeat while typing a letter into the field

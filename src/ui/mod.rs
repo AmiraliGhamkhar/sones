@@ -8,6 +8,9 @@
 /// Live-words bubble next to the text cursor (Win32).
 #[cfg(windows)]
 pub mod caret;
+/// Per-monitor DPI awareness (Win32).
+#[cfg(windows)]
+pub mod dpi;
 /// Floating-interface snapshots, direction helpers and nonblocking mailbox.
 pub mod floating;
 /// Global start/stop hotkey parsing.
@@ -17,6 +20,8 @@ pub mod layout;
 /// Native Win32 no-activate overlay renderer.
 #[cfg(windows)]
 pub mod overlay;
+/// Anti-aliased button rasterizer and state styles (platform independent).
+pub mod render;
 
 use std::collections::VecDeque;
 
