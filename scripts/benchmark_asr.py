@@ -132,7 +132,7 @@ def error_counts(reference: str, hypothesis: str) -> dict[str, int]:
 # src/processing/units.rs, so the fidelity check is independent of the Rust
 # guard it audits).
 _UNIT_FORMS = [
-    ("mg/dl", "mg/dL"), ("mmhg", "mmHg"), ("میلی متر جیوه", "mmHg"), ("میکروگرم", "mcg"),
+    ("mg/dl", "mg/dL"), ("mmhg", "mmHg"), ("میلی متر جیوه", "mmHg"), ("میلیمتر جیوه", "mmHg"), ("میکروگرم", "mcg"),
     ("میکرو گرم", "mcg"), ("mcg", "mcg"), ("میلی گرم", "mg"), ("mg", "mg"), ("کیلو گرم", "kg"),
     ("کیلوگرم", "kg"), ("kg", "kg"), ("میلی لیتر", "mL"), ("سی سی", "mL"), ("سیسی", "mL"), ("ml", "mL"), ("cc", "mL"),
     ("میلی اکی والان", "mEq"), ("meq", "mEq"), ("واحد", "units"), ("units", "units"), ("unit", "units"),

@@ -33,6 +33,11 @@ the format follows [Keep a Changelog](https://keepachangelog.com/).
 - Benchmark references (`benchmarks/nursing-reports/sentences.toml`,
   `scripts/build_nursing_benchmark.py`) and the style regression corpus
   follow the new notation.
+- Measured in `docs/benchmark-2026-12-22-admission-report.md`: on the same
+  audio, end-to-end WER 13.2 % → 11.6 %, recognizer output unchanged, number
+  and negation fidelity 100 %. The recognition errors on the vital-sign line
+  («T3 میز 7», «از پی او تو 90 و 7») are listed there and are not fixed in
+  text (frozen corrections; numbers are never rewritten).
 
 ### Release process
 - `.github/workflows/release.yml` runs the release approval gate
