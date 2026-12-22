@@ -5,6 +5,14 @@ the format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Release process
+- `.github/workflows/release.yml` runs the release approval gate
+  (`packaging/build_windows.py --check-only`) before building. While a gate
+  is open (today: licensing, product, installer tool, notices, dependency
+  review, asset manifest) the build still runs, but the draft release is
+  always a pre-release and its notes start with «NOT APPROVED FOR
+  DISTRIBUTION» and the gate's reason; the job summary shows the gate result.
+
 ### Documentation
 - `docs/phase12-final-production-audit.md`: status table at the top giving
   the current state of every finding (C-01, H-03, H-04, M-01, M-02 resolved;

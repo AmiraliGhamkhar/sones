@@ -27,13 +27,14 @@
 > | L-01 `PipelineSpec::max_frames` unused | **Open** | `src/audio/pipeline.rs` chunks on `block_frames` only |
 > | L-02 `--transcribe` prints transcript | **Unchanged (by design)** | |
 >
-> **Release process note.** Pre-releases v0.2.0-rc.1 … v0.3.1 are published
-> by `.github/workflows/release.yml`, which packages with
-> `packaging/stage_package.ps1` and `packaging/build_installer.ps1`. The
-> approval gate in `packaging/build_windows.py` (which refuses while
-> `release-approval.toml` is `blocked`) is **not** part of that workflow, so
-> published pre-releases have not passed the licensing/product/installer
-> approval gates. The overall decision below therefore still stands for a
+> **Release process note.** Pre-releases v0.2.0-rc.1 … v0.3.1 were built
+> by `.github/workflows/release.yml` (packaging with
+> `packaging/stage_package.ps1` and `packaging/build_installer.ps1`) without
+> running the approval gate in `packaging/build_windows.py`, so they have not
+> passed the licensing/product/installer approval gates. Since 2026-12-22 the
+> workflow runs `build_windows.py --check-only` first; while it reports
+> `RELEASE BLOCKED`, the draft release is forced to a pre-release and its
+> notes say it is not approved for distribution, with the reason. The overall decision below therefore still stands for a
 > production (non-pre-release) distribution: **NO-GO** until C-02, H-05 and
 > the Windows installer tests (`packaging/WINDOWS-TEST-REPORT.md`, all
 > "Not run") are closed.
