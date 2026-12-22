@@ -5,6 +5,13 @@ the format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.3.2] — 2026-12-22
+
+Pre-release. Not approved for distribution: the release approval gate
+(`packaging/release-approval.toml`) is still blocked on licensing, product,
+installer tool and notices; the release workflow marks the draft
+accordingly.
+
 ### Fixed (owner's admission-report test, 2026-12-22)
 - **Windows 11 Notepad typed repeated characters** («مممممم» for «می‌کنم»,
   «کککک», «؟؟؟؟») while the same dictation was correct in Chrome. Most
