@@ -61,6 +61,8 @@ struct MockPlatform {
     pastes: usize,
     /// Clock.
     now: u64,
+    /// Recorded pauses between paced characters (ms).
+    pauses: Vec<u64>,
 }
 
 impl MockPlatform {
@@ -92,6 +94,7 @@ impl MockPlatform {
             bump_on_paste: 0,
             pastes: 0,
             now: 1000,
+            pauses: Vec::new(),
         }
     }
 }
@@ -181,6 +184,10 @@ impl InjectionPlatform for MockPlatform {
     fn now_ms(&mut self) -> u64 {
         self.now += 1;
         self.now
+    }
+
+    fn pause_ms(&mut self, ms: u64) {
+        self.pauses.push(ms);
     }
 }
 
@@ -1185,4 +1192,92 @@ fn long_text_is_sent_in_char_aligned_chunks_and_stops_when_focus_moves() {
     assert!(!delivered.is_empty());
     assert_eq!(format!("{delivered}{}", report.recovered_text), text);
     assert_recovered(&report, &report.recovered_text.clone(), &inj);
+}
+
+// ---------------------------------------------------------------------------
+// Paced classes (Windows 11 Notepad repeated the last character of a batch)
+// ---------------------------------------------------------------------------
+
+fn notepad_current() -> CurrentFocus {
+    make_current(1, 2, "RichEditD2DPT", true, true, 0)
+}
+
+fn paced_config(delay: u64) -> InjectorConfig {
+    InjectorConfig {
+        paced_classes: vec!["richeditd2dpt".into()],
+        paced_delay_ms: delay,
+        ..InjectorConfig::default()
+    }
+}
+
+#[test]
+fn paced_class_gets_one_character_per_sendinput_call() {
+    let current = notepad_current();
+    let target = target_of(&current);
+    let mock = MockPlatform::new(Ok(current));
+    let mut inj = injector(mock, paced_config(10));
+    let text = "می\u{200c}کنم یک";
+    let report = inj.commit(&target, text);
+    assert!(report.fully_delivered(), "{report:?}");
+    assert_eq!(report.delivered_text, text);
+    let calls = &inj.platform().sent;
+    let chars = text.chars().count();
+    assert_eq!(calls.len(), chars, "one SendInput call per character");
+    for (call, ch) in calls.iter().zip(text.chars()) {
+        let units: Vec<u16> = call.iter().filter(|e| !e.key_up).map(|e| e.unit).collect();
+        let mut buf = [0u16; 2];
+        assert_eq!(units, ch.encode_utf16(&mut buf).to_vec());
+        assert_eq!(call.len(), units.len() * 2, "down and up of the same unit");
+    }
+    assert_eq!(inj.platform().pauses, vec![10; chars - 1]);
+}
+
+#[test]
+fn paced_class_keeps_a_surrogate_pair_in_one_call() {
+    let current = notepad_current();
+    let target = target_of(&current);
+    let mock = MockPlatform::new(Ok(current));
+    let mut inj = injector(mock, paced_config(5));
+    let report = inj.commit(&target, "a\u{1F600}b");
+    assert!(report.fully_delivered(), "{report:?}");
+    let sizes: Vec<usize> = inj.platform().sent.iter().map(Vec::len).collect();
+    assert_eq!(sizes, vec![2, 4, 2]);
+    assert_eq!(inj.platform().pauses, vec![5, 5]);
+}
+
+#[test]
+fn paced_class_still_stops_when_focus_moves() {
+    let current = notepad_current();
+    let target = target_of(&current);
+    let mut mock = MockPlatform::new(Ok(current));
+    mock.focus_after_first_query = Some(Ok(edit_current(1, 3)));
+    let mut inj = injector(mock, paced_config(10));
+    let text: String = std::iter::repeat_n('ک', 80).collect();
+    let report = inj.commit(&target, &text);
+    assert!(!report.fully_delivered(), "{report:?}");
+    assert!(report.failure.is_some());
+    let delivered = report.delivered_text.chars().count();
+    assert!(
+        delivered <= 32,
+        "revalidated within one 64-event window: {delivered}"
+    );
+}
+
+#[test]
+fn other_classes_and_zero_delay_are_not_paced() {
+    let current = edit_current(1, 2);
+    let target = target_of(&current);
+    let mock = MockPlatform::new(Ok(current));
+    let mut inj = injector(mock, paced_config(10));
+    assert!(inj.commit(&target, "سلام").fully_delivered());
+    assert_eq!(inj.platform().sent.len(), 1);
+    assert!(inj.platform().pauses.is_empty());
+
+    let current = notepad_current();
+    let target = target_of(&current);
+    let mock = MockPlatform::new(Ok(current));
+    let mut inj = injector(mock, paced_config(0));
+    assert!(inj.commit(&target, "سلام").fully_delivered());
+    assert_eq!(inj.platform().sent.len(), 1);
+    assert!(inj.platform().pauses.is_empty());
 }

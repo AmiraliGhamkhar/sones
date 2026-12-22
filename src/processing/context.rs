@@ -16,6 +16,16 @@
 //!   anywhere else «سی سی» is left as dictated (it is also the letters C C
 //!   and thirty-thirty).
 //!
+//! * **Vital signs in the form notation** (owner, 2026-12-22): after a
+//!   vital-sign label the terminology stage wrote, the spoken connectors
+//!   become the written notation of the nursing forms — «تی ۳۶.۷» →
+//!   `T 36.7` (only for 30–45, a body temperature), `SpO2 97 درصد` → `SpO2 97%`, `PR 88 در دقیقه` → `PR 88/min`
+//!   (also `RR`, `HR`, «بار در دقیقه»), `BP 140 روی 85` → `BP 140/85`, and
+//!   «میلی‌متر جیوه» after a number → `mmHg` (a «روی» ratio followed by
+//!   it becomes `140/85 mmHg` without a label). Only digits count as the
+//!   number here; a bare «درجه» stays as dictated (it may be an angle or a
+//!   grade, and the guard treats it as a different unit from `°C`).
+//!
 //! The stage runs after terminology and before the formatter, on committed
 //! sentences only. It never changes a digit, a unit (the fidelity guard
 //! treats «سی سی» and `mL` as the same unit) or a negation, and it is
@@ -202,7 +212,138 @@ fn apply_line(line: &str) -> String {
         out.push(words[i].to_string());
         i += 1;
     }
-    out.join(" ")
+    let out = vital_labels(out);
+    mmhg(out).join(" ")
+}
+
+/// Vital-sign labels the terminology stage writes, lowercased.
+const PER_MINUTE_LABELS: &[&str] = &["pr", "rr", "hr"];
+
+/// A digit number (`88`, `36.7`) with no punctuation after it.
+fn is_bare_digits(word: &str) -> bool {
+    !word.is_empty()
+        && word.chars().all(|c| c.is_ascii_digit() || c == '.')
+        && word.starts_with(|c: char| c.is_ascii_digit())
+        && word.ends_with(|c: char| c.is_ascii_digit())
+}
+
+/// A digit number, possibly followed by clause punctuation.
+fn is_digits(word: &str) -> bool {
+    is_bare_digits(core(word).as_str()) && word.starts_with(|c: char| c.is_ascii_digit())
+}
+
+/// A body temperature in °C (30–45): «تی ۴» is not a temperature (it may be
+/// the thyroid hormone said with a digit), so it stays as dictated.
+fn is_body_temperature(word: &str) -> bool {
+    core(word)
+        .parse::<f64>()
+        .is_ok_and(|t| (30.0..=45.0).contains(&t))
+}
+
+/// The vital-sign notation after a label (module docs).
+fn vital_labels(words: Vec<String>) -> Vec<String> {
+    let w: Vec<&str> = words.iter().map(String::as_str).collect();
+    let mut out: Vec<String> = Vec::with_capacity(w.len());
+    let mut i = 0;
+    while i < w.len() {
+        let label = core(w[i]);
+        out.push(w[i].to_string());
+        // «تی» right before a number is the temperature label T.
+        if label == "تی" && i + 1 < w.len() && is_digits(w[i + 1]) && is_body_temperature(w[i + 1])
+        {
+            *out.last_mut().unwrap() = with_trailing("T", w[i]);
+        }
+        let n = i + 1;
+        if label == "spo2" && n + 1 < w.len() && is_bare_digits(w[n]) && core(w[n + 1]) == "درصد"
+        {
+            out.push(with_trailing(&format!("{}%", w[n]), w[n + 1]));
+            i = n + 2;
+            continue;
+        }
+        if PER_MINUTE_LABELS.contains(&label.as_str()) && n < w.len() && is_bare_digits(w[n]) {
+            let mut k = n + 1;
+            if k < w.len() && core(w[k]) == "بار" && !ends_clause(w[k]) {
+                k += 1;
+            }
+            if k + 1 < w.len() && w[k] == "در" && core(w[k + 1]) == "دقیقه" {
+                out.push(with_trailing(&format!("{}/min", w[n]), w[k + 1]));
+                i = k + 2;
+                continue;
+            }
+        }
+        if label == "bp"
+            && n + 2 < w.len()
+            && is_bare_digits(w[n])
+            && w[n + 1] == "روی"
+            && is_digits(w[n + 2])
+        {
+            out.push(with_trailing(
+                &format!("{}/{}", w[n], core(w[n + 2])),
+                w[n + 2],
+            ));
+            i = n + 3;
+            continue;
+        }
+        i += 1;
+    }
+    out
+}
+
+/// Words of «میلی‌متر جیوه» starting at `i`: their count, if present.
+fn mmhg_at(w: &[&str], i: usize) -> Option<usize> {
+    let forms: [&[&str]; 2] = [&["میلیمتر", "جیوه"], &["میلی", "متر", "جیوه"]];
+    forms.iter().find_map(|form| {
+        let n = form.len();
+        if i + n > w.len() || w[i..i + n - 1].iter().any(|x| ends_clause(x)) {
+            return None;
+        }
+        w[i..i + n]
+            .iter()
+            .map(|x| core(x))
+            .eq(form.iter().map(|f| f.to_string()))
+            .then_some(n)
+    })
+}
+
+/// «میلی‌متر جیوه» after a number → `mmHg`; a bare «a روی b» ratio right
+/// before it → `a/b mmHg`.
+fn mmhg(words: Vec<String>) -> Vec<String> {
+    let w: Vec<&str> = words.iter().map(String::as_str).collect();
+    let mut out: Vec<String> = Vec::with_capacity(w.len());
+    let mut i = 0;
+    while i < w.len() {
+        if i + 2 < w.len()
+            && is_bare_digits(w[i])
+            && w[i + 1] == "روی"
+            && is_bare_digits(w[i + 2])
+            && let Some(n) = mmhg_at(&w, i + 3)
+        {
+            out.push(format!("{}/{}", w[i], w[i + 2]));
+            out.push(with_trailing("mmHg", w[i + 2 + n]));
+            i += 3 + n;
+            continue;
+        }
+        if i > 0
+            && is_number_unit_host(w[i - 1])
+            && let Some(n) = mmhg_at(&w, i)
+        {
+            out.push(with_trailing("mmHg", w[i + n - 1]));
+            i += n;
+            continue;
+        }
+        out.push(w[i].to_string());
+        i += 1;
+    }
+    out
+}
+
+/// A number (`85`) or a ratio (`140/85`) with nothing attached after it.
+fn is_number_unit_host(word: &str) -> bool {
+    !word.is_empty()
+        && word
+            .chars()
+            .all(|c| c.is_ascii_digit() || c == '.' || c == '/')
+        && word.ends_with(|c: char| c.is_ascii_digit())
 }
 
 /// `replacement` followed by the trailing punctuation of `last`.
@@ -297,5 +438,39 @@ mod tests {
         assert_eq!(apply("سرم سی سی"), "سرم سی سی");
         assert_eq!(apply("سی سی یو"), "سی سی یو");
         assert_eq!(apply("5 سی سی یو"), "5 سی سی یو");
+    }
+
+    #[test]
+    fn vital_signs_take_the_form_notation_after_their_label() {
+        assert_eq!(
+            apply("PR 88 در دقیقه، تی 36.7 درجه، SpO2 97 درصد، BP 140 روی 85 میلی متر جیوه"),
+            "PR 88/min، T 36.7 درجه، SpO2 97%، BP 140/85 mmHg"
+        );
+        assert_eq!(
+            apply("PR، 92، تی، 37.8 درجه، SpO2، 94 درصد، BP، 130 روی 85"),
+            "PR، 92، T، 37.8 درجه، SpO2، 94%، BP، 130/85"
+        );
+        assert_eq!(apply("RR 22 بار در دقیقه است"), "RR 22/min است");
+        assert_eq!(apply("HR 110 بار در دقیقه"), "HR 110/min");
+        assert_eq!(
+            apply("فشار خون 140 روی 90 میلی\u{200c}متر جیوه است"),
+            "فشار خون 140/90 mmHg است"
+        );
+    }
+
+    #[test]
+    fn vital_sign_rewrites_need_their_label_and_digits() {
+        // no label: the words stay as dictated
+        assert_eq!(apply("94 درصد بیماران"), "94 درصد بیماران");
+        assert_eq!(apply("هر 15 دقیقه"), "هر 15 دقیقه");
+        assert_eq!(apply("2 روی 3"), "2 روی 3");
+        // «تی» before a number that is not a body temperature stays
+        assert_eq!(apply("تی 4 پایین است"), "تی 4 پایین است");
+        assert_eq!(apply("پی تی 12 ثانیه"), "پی تی 12 ثانیه");
+        // number words are not digits
+        assert_eq!(apply("SpO2 نود درصد"), "SpO2 نود درصد");
+        assert_eq!(apply("BP 140 روی نود"), "BP 140 روی نود");
+        // a bare «درجه» is never °C
+        assert_eq!(apply("تی 38 درجه"), "T 38 درجه");
     }
 }

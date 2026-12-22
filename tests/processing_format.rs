@@ -164,7 +164,7 @@ fn formatting_regression_corpus() {
     for (input, expected) in [
         ("فشار خون 120/80mmHg است", "فشار خون 120/80 mmHg است"),
         ("SpO2 98 % در هوای اتاق", "SpO2 98% در هوای اتاق"),
-        ("اشباع اکسیژن 94 درصد", "SpO2 94 درصد"),
+        ("اشباع اکسیژن 94 درصد", "SpO2 94%"), // form notation after the label (2026-12-22)
         ("قند خون 110 mg/dl", "قند خون 110 mg/dL"),
         ("نرمال سالین 500 ml", "normal saline 500 mL"),
         ("آسپرین 80 میلی‌گرم روزانه", "aspirin 80 میلی‌گرم روزانه"),

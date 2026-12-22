@@ -286,14 +286,18 @@ fn transcribe(path: &str, json: bool) -> ExitCode {
     //    text pipeline when enabled (config [processing]).
     let logical = transcript.committed_text();
     let printed = if config.processing.enabled {
-        use sones::processing::{NormalizeOptions, Pipeline};
+        use sones::processing::{NormalizeOptions, Pipeline, TermStyle};
+        // Same pipeline settings as the desktop app (src/app/composition.rs),
+        // so benchmarks measure the text users get (term_style, fillers).
         let pipeline = match Pipeline::new(
             NormalizeOptions {
                 digits: config.processing.digit_style(),
             },
             config.processing.enable_context_dependent_terms,
         ) {
-            Ok(pipeline) => pipeline,
+            Ok(pipeline) => pipeline
+                .with_remove_fillers(config.processing.remove_fillers)
+                .with_term_style(TermStyle::from_config(&config.processing.term_style)),
             Err(err) => {
                 eprintln!("fatal: {err}");
                 return ExitCode::FAILURE;

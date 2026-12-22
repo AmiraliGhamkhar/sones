@@ -91,6 +91,12 @@ ASCII (`120`, not `۱۲۰`).
       «متن‌های بازیابی»; the next sentence goes to the window you clicked.
 - [ ] Windows 11 only: the new Notepad (tabs) receives the text too (its
       editor is `RichEditD2DPT`); note your Windows version and build.
+- [ ] Windows 11 only: no character is repeated or replaced. Say «یک دو
+      سه، امتحان می‌کنم، می‌تونی خوب بنویسی یا نه؟»: the words arrive as
+      spoken, not «کککک», «مممممم», «؟؟؟؟» (fixed by
+      `injection.paced_classes`, 2026-12-22). If it still happens, raise
+      `paced_delay_ms` (e.g. 30) and note which value fixes it; with
+      `paced_delay_ms = 0` the old behavior returns, for comparison.
 
 ## 2. Microsoft Word (or WordPad)
 

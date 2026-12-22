@@ -280,8 +280,9 @@ fn shipped_table_loads_with_context_opt_in_without_errors() {
     let loaded = engine.load(&builtin_rule_tables().unwrap()).unwrap();
     // 854 before the Step 1 audit (docs/rule-audit-2026-12.md): 14 removed,
     // 1 added; v0.3.1: 2 bare «زیرجلدی» / «زیر جلدی» → SC rules removed
-    // (context stage), 4 frequency rules and the «پی او تو» / «جوراب واریس» keep rules added.
-    assert_eq!(engine.total_rule_count(), 845);
+    // (context stage), 4 frequency rules and the «پی او تو» / «جوراب واریس» keep rules added;
+    // 2026-12-22: «درد قفسه سینه» → `chest pain` added.
+    assert_eq!(engine.total_rule_count(), 846);
     assert_eq!(loaded.skipped_dangerous, 3);
     // Every applied rule passes the fidelity check (no rule is refused).
     assert!(
@@ -289,5 +290,5 @@ fn shipped_table_loads_with_context_opt_in_without_errors() {
         "{:?}",
         loaded.fidelity_rejected
     );
-    assert_eq!(engine.rule_count(), 845 - 3);
+    assert_eq!(engine.rule_count(), 846 - 3);
 }

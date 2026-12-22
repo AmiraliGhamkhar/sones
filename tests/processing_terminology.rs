@@ -407,8 +407,9 @@ fn shipped_rule_census_has_no_non_normalized_parsed_entries() {
     // 22-rule Phase 5 nursing domain set (854), minus the 14 rules removed
     // and plus the one rule added by the Step 1 audit
     // (docs/rule-audit-2026-12.md); v0.3.1: minus 2 bare SC rules, plus 4
-    // frequency rules and 2 keep rules.
-    assert_eq!(rules.len(), 845);
+    // frequency rules and 2 keep rules; 2026-12-22: plus «درد قفسه سینه» →
+    // `chest pain`.
+    assert_eq!(rules.len(), 846);
     assert!(
         rules
             .iter()

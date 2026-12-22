@@ -8,7 +8,7 @@
 //! errors are recognition errors only.
 
 use sones::processing::fidelity::signature;
-use sones::processing::{NormalizeOptions, Pipeline};
+use sones::processing::{NormalizeOptions, Pipeline, TermStyle};
 
 const SENTENCES: &str = include_str!("../benchmarks/nursing-reports/sentences.toml");
 const SOURCE: &str = include_str!("../benchmarks/nursing-reports/source.md");
@@ -71,4 +71,27 @@ fn perfect_speech_types_the_reference_and_keeps_numbers_and_negations() {
         assert_eq!(a.negations, b.negations, "{id}: negations changed");
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
+fn bilingual_style_keeps_every_number_and_negation() {
+    // The desktop app's default term style (`processing.term_style =
+    // "bilingual"`), which `--transcribe` also uses since 2026-12-22.
+    let table: toml::Table = toml::from_str(SENTENCES).unwrap();
+    let p = Pipeline::new(NormalizeOptions::default(), false)
+        .unwrap()
+        .with_term_style(TermStyle::Bilingual);
+    for item in table["s"].as_array().unwrap() {
+        let id = item["id"].as_str().unwrap();
+        let out = p.process(item["text"].as_str().unwrap());
+        let (a, b) = (signature(&out.normalized), signature(&out.text));
+        assert_eq!(a.numbers, b.numbers, "{id}: numbers/units changed");
+        assert_eq!(a.negations, b.negations, "{id}: negations changed");
+        let typed = item["typed"].as_str().unwrap();
+        for n in item["numbers"].as_array().unwrap() {
+            let n = n.as_str().unwrap();
+            assert!(out.text.contains(n), "{id}: {n} missing in {}", out.text);
+            assert!(typed.contains(n), "{id}: {n} missing in the reference");
+        }
+    }
 }
