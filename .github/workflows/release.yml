@@ -1,7 +1,9 @@
 # Release: on a version tag (v*), build the Windows x64 app, package it
 # (setup exe installer + portable zip) with its models, license, third-party notices and the complete
 # corresponding source (GPL-3.0-or-later), and publish a DRAFT GitHub
-# release for a human to review and publish.
+# release for a human to review and publish. While the release approval gate
+# (packaging/build_windows.py --check-only) is blocked, the draft is a
+# pre-release marked NOT approved for distribution.
 name: Release
 
 on:
@@ -28,6 +30,33 @@ jobs:
         with:
           toolchain: "1.97.0"
           components: rustfmt, clippy
+
+      # Release approval gate (packaging/build_windows.py --check-only):
+      # licensing, product and installer-tool approvals, reviewed notices,
+      # dependency inventory and asset manifest. While any gate is open the
+      # build still runs, but the draft is forced to a pre-release and its
+      # notes say it is NOT approved for distribution, with the reason.
+      - name: Release approval gate
+        id: gate
+        shell: pwsh
+        run: |
+          $out = python packaging/build_windows.py --check-only 2>&1 | Out-String
+          $code = $LASTEXITCODE
+          Write-Output $out
+          if ($code -eq 0) {
+            "approved=true" | Out-File -Append -Encoding utf8 $env:GITHUB_OUTPUT
+            "### Release approval gate: passed" | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          } elseif ($code -eq 2) {
+            $reason = (($out -split "`n") | Where-Object { $_ -match 'RELEASE BLOCKED' } | Select-Object -First 1).Trim()
+            if (-not $reason) { $reason = "RELEASE BLOCKED" }
+            "approved=false" | Out-File -Append -Encoding utf8 $env:GITHUB_OUTPUT
+            "reason=$reason" | Out-File -Append -Encoding utf8 $env:GITHUB_OUTPUT
+            Write-Output "::warning::$reason - the draft will be a pre-release marked NOT approved for distribution"
+            "### Release approval gate: BLOCKED`n`n$reason`n`nThe draft release is forced to pre-release and marked not approved for distribution." | Out-File -Append -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+          } else {
+            throw "approval gate check crashed (exit $code)"
+          }
+          exit 0
 
       - name: Check the tag matches Cargo.toml
         shell: pwsh
@@ -117,8 +146,15 @@ jobs:
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          GATE_APPROVED: ${{ steps.gate.outputs.approved }}
+          GATE_REASON: ${{ steps.gate.outputs.reason }}
         run: |
           $tag = "${{ github.ref_name }}"
-          gh release create $tag --draft --title "Sones $tag" `
-            --notes "Draft build. Review before publishing. Clinical accuracy on real clinician speech is not yet measured." `
+          $notes = "Draft build. Review before publishing. Clinical accuracy on real clinician speech is not yet measured."
+          $flags = @("--draft")
+          if ($env:GATE_APPROVED -ne "true") {
+            $notes = "NOT APPROVED FOR DISTRIBUTION: the release approval gates are open ($env:GATE_REASON; see packaging/release-approval.toml). Test build only.`n`n" + $notes
+            $flags += "--prerelease"
+          }
+          gh release create $tag @flags --title "Sones $tag" --notes $notes `
             "sones-setup-$($tag.TrimStart('v'))-x64.exe" "sones-$tag-windows-x64.zip" "sones-$tag-source.zip" SHA256SUMS.txt

@@ -240,9 +240,10 @@ unchanged by biasing and by the text pipeline
 (`docs/benchmark-v0.3.1-nursing-reports.md`). Real clinician speech is still
 unmeasured; published as a pre-release. The release approval gates in
 `packaging/release-approval.toml` (licensing, product, installer tool) are
-still `blocked` and `packaging/THIRD-PARTY-NOTICES.txt` is a placeholder; the
-pre-release workflow (`.github/workflows/release.yml`) does not run the
-`packaging/build_windows.py` gate. Per-finding status of the production
+still `blocked` and `packaging/THIRD-PARTY-NOTICES.txt` is a placeholder. The
+release workflow (`.github/workflows/release.yml`) runs the
+`packaging/build_windows.py --check-only` gate; while it is blocked, every
+draft release is a pre-release marked not approved for distribution. Per-finding status of the production
 audit: `docs/phase12-final-production-audit.md`.
 
 **v0.3.0 — pre-release (2026-12-20).** Adds the reviewed medical
