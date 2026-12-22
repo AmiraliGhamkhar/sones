@@ -234,6 +234,15 @@ true` is a safe way to get glosses for everyday words such as فشار خون,
 
 ## Status
 
+**v0.3.2 — pre-release (2026-12-22).** Fixes from the owner's admission-report
+test: Windows 11 Notepad no longer gets repeated characters
+(`injection.paced_classes`, to be confirmed on Windows), «درد قفسه سینه» →
+`chest pain`, vital signs in the form notation (`T 36.7`, `SpO2 97%`,
+`PR 88/min`, `BP 140/85 mmHg`), and `--transcribe` uses the app's term style.
+The release workflow now runs the release approval gate: while it is
+blocked, the release is a pre-release marked not approved for distribution.
+Measured in `docs/benchmark-2026-12-22-admission-report.md`.
+
 **v0.3.1 — pre-release (2026-12-21).** Safety fixes to the medical lexicon
 and decoder biasing found in the v0.3.0 verification («پی او تو» is no longer
 typed `SpO2`; unit words are never biased and the guard protects a spoken

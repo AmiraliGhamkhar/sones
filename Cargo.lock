@@ -116,7 +116,7 @@ dependencies = [
 
 [[package]]
 name = "sones"
-version = "0.3.1"
+version = "0.3.2"
 dependencies = [
  "aho-corasick",
  "cpal",
