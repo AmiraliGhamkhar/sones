@@ -1,5 +1,43 @@
 # Phase 12 — Final Production Audit and Release Readiness
 
+> **Status update (2026-12-22, v0.3.1 at `84b1f8b`).** This audit was written
+> on 2026-12-11 against a workspace without a Rust toolchain. It is kept
+> unchanged below as a historical record. Since then several findings were
+> fixed in code and the Rust/Windows checks it could not run now run in
+> Windows CI (`.github/workflows/ci.yml`: `cargo fmt --check`,
+> `cargo check`/`clippy -D warnings` with all features, `cargo test` including
+> desktop `SendInput` tests with `SONES_REQUIRE_INPUT_DESKTOP=1`, and the
+> release build). Current state of each finding:
+>
+> | Finding | Status now | Evidence |
+> |---|---|---|
+> | C-01 executable does not start the production UI | **Resolved** (M2, `920d02b`) | `src/main.rs` `run_interactive` → `app::desktop::run` → `build_windows_core` + `ApplicationService::spawn` + native `ui::overlay::Overlay` |
+> | C-02 legal redistribution gate | **Partly resolved, still open** | Root `LICENSE` (GPL-3.0-or-later) and `license = "GPL-3.0-or-later"` in `Cargo.toml` added (`6827c74`). Still open: `packaging/release-approval.toml` all three gates `blocked`; `packaging/THIRD-PARTY-NOTICES.txt` is a placeholder; every entry of `packaging/dependency-license-manifest.json` is `pending_legal_review`; `third_party/dasp_sample` has no license text file; model rights/attribution not reviewed |
+> | C-03 SPSC queue aliasing | **Repaired; covered by CI tests** | `src/audio/queue.rs` per-slot `UnsafeCell<f32>`; no Miri/sanitizer run |
+> | H-01 partial `SendInput` | **Repaired** (no clipboard retry after a short send) | `src/injection/injector.rs` `partial_send`; `tests/injection_core.rs` |
+> | H-02 focus check / `SendInput` not atomic | **Open (inherent to Win32)**, mitigated | Per-sentence window binding, revalidation before every chunk, `GetLastInputInfo` checks (`src/injection/binding.rs`, `focus.rs`) |
+> | H-03 plaintext recovery in roaming `%APPDATA%` | **Resolved** (M3, `f0f242b`) | DPAPI current-user sealing in `src/injection/protect.rs`; store in `%LOCALAPPDATA%\Sones\recovery.bin` (`config::local_data_dir`) |
+> | H-04 stream pause failure hidden | **Resolved** (M3) | `src/audio/cpal_host.rs` `stop` returns `AudioError::DeviceError` on a pause failure unless the device already reported an error |
+> | H-05 no clinical / speech accuracy evidence | **Partly addressed, still open** | Synthetic TTS benchmarks only (latest: `docs/benchmark-v0.3.1-nursing-reports.md`); real-speech protocol (`docs/real-speech-protocol.md`) not yet run |
+> | H-06 licence/activation verification | **Open** | Phase 9 is design only (`docs/phase9-licensing-security-design.md`) |
+> | M-01 non-atomic recovery replace | **Resolved** | `src/injection/recovery_store.rs` writes a temp file then `std::fs::rename` (replace-existing) |
+> | M-02 unbounded clipboard snapshot | **Resolved** | `src/injection/clipboard.rs` `MAX_SNAPSHOT_BYTES` = 16 MiB |
+> | M-03 generic UI message claims text was kept | **Open** | `src/ui/floating.rs` `error_message_fa` fallback still says «متن ثبت‌شده حفظ شده است» for any unclassified error |
+> | M-04 SBOM / dependency pruning | **Open** | Mechanical inventory only |
+> | L-01 `PipelineSpec::max_frames` unused | **Open** | `src/audio/pipeline.rs` chunks on `block_frames` only |
+> | L-02 `--transcribe` prints transcript | **Unchanged (by design)** | |
+>
+> **Release process note.** Pre-releases v0.2.0-rc.1 … v0.3.1 are published
+> by `.github/workflows/release.yml`, which packages with
+> `packaging/stage_package.ps1` and `packaging/build_installer.ps1`. The
+> approval gate in `packaging/build_windows.py` (which refuses while
+> `release-approval.toml` is `blocked`) is **not** part of that workflow, so
+> published pre-releases have not passed the licensing/product/installer
+> approval gates. The overall decision below therefore still stands for a
+> production (non-pre-release) distribution: **NO-GO** until C-02, H-05 and
+> the Windows installer tests (`packaging/WINDOWS-TEST-REPORT.md`, all
+> "Not run") are closed.
+
 **Audit outcome: NO-GO.** This is a source/workspace audit, not production acceptance. No Rust compiler, Rust formatter, Clippy, Windows host, installed models, or installer artifact is available here. No clinical-accuracy or Windows-safety claim is made. Findings below distinguish directly observed source facts, a focused source repair, and unverified behavior.
 
 Audit scope: current worktree on `arena/c49c5b90-sones`, including the prior Phase 6–11 changes. Existing workspace changes were preserved. No production feature was added. Two focused code repairs were made: the SPSC queue's aliasing-unsafe storage access, and suppression of automatic clipboard retry after a partial `SendInput` result. Neither repair could be compiled or exercised in Rust in this environment.

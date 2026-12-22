@@ -238,7 +238,12 @@ report forms. On synthetic TTS speech: end-to-end WER 13.8 % → 11.1 % with
 biasing, medical-term recall 170/258 → 215/258, numbers and negations 100 %
 unchanged by biasing and by the text pipeline
 (`docs/benchmark-v0.3.1-nursing-reports.md`). Real clinician speech is still
-unmeasured; published as a pre-release.
+unmeasured; published as a pre-release. The release approval gates in
+`packaging/release-approval.toml` (licensing, product, installer tool) are
+still `blocked` and `packaging/THIRD-PARTY-NOTICES.txt` is a placeholder; the
+pre-release workflow (`.github/workflows/release.yml`) does not run the
+`packaging/build_windows.py` gate. Per-finding status of the production
+audit: `docs/phase12-final-production-audit.md`.
 
 **v0.3.0 — pre-release (2026-12-20).** Adds the reviewed medical
 dictionary (`data/medical_lexicon.toml`, 313 entries from the owner's
@@ -319,9 +324,9 @@ UTF-16 units. Clipboard fallback is sequence-checked, refuses formats without
 preservable data, restores from a snapshot when still safe, and reports
 restore failures; undelivered text enters an explicit recovery buffer and is
 never auto-replayed. Run `sones --injection-lab` on Windows to exercise the
-path with synthetic text. The new composition core wires injection to
-finalized live-session text, but the executable has not yet switched to that
-core and there is no production GUI renderer. `SendInput` still targets the current input destination;
+path with synthetic text. The composition core wires injection to
+finalized live-session text, and since M2 the default executable runs it
+behind the native overlay (`src/app/desktop.rs`). `SendInput` still targets the current input destination;
 Win32 cannot make the focus check and input submission atomic, so the code
 revalidates immediately before sending and refuses observed focus changes.
 
@@ -338,17 +343,19 @@ current Windows user in `%LOCALAPPDATA%\Sones\recovery.bin` (plaintext
 files from earlier builds are migrated and scrubbed), and is never
 automatically replayed. Review, explicit clipboard copy (which
 replaces clipboard contents), and clear operations are available in the core.
-The Windows singleton uses a per-session named mutex. **This does not yet
-complete the product integration:** the executable's default startup and
-floating UI renderer are not connected to this service, and neither Windows
-runtime behavior nor end-to-end acceptance has been verified in this
-workspace.
+The Windows singleton uses a per-session named mutex. Since M2 the
+executable's default startup (`sones.exe` with no arguments on a Windows
+`cpal` build) runs this service behind the native floating button
+(`src/app/desktop.rs`, `src/ui/overlay.rs`), and Windows CI runs the
+end-to-end hotkey → dictation → typed-text tests (`tests/e2e_windows.rs`).
+Installer acceptance on clean Windows machines
+(`packaging/WINDOWS-TEST-REPORT.md`) has not been run yet.
 
 ## Layout
 
 | Path | Purpose |
 |---|---|
-| `src/app` | legacy startup plus the new application composition/service, graceful shutdown and singleton guard |
+| `src/app` | desktop entry (`desktop.rs`: overlay + hotkey + service), application composition/service, streaming delivery, graceful shutdown and singleton guard; legacy headless startup in `mod.rs` |
 | `src/audio` | capture subsystem: devices, format conversion, mono downmix, resampler, bounded queue, session lifecycle (`--features cpal` for the real host) |
 | `src/asr` | TinyASR integration: model assets + validation, one `AsrModels` per process, streaming session per dictation, transcript assembly |
 | `src/dictation` | **Phase 4** session controller: explicit state machine, ASR worker thread, endpointing policies, bounded transcript, deterministic test fixtures |
@@ -358,7 +365,7 @@ workspace.
 | `data/style_lint.toml` | Rule-table style lint configuration (`tests/style_lint.rs`, runs in CI) |
 | `data/rule_audit_lint.toml` | Rule-audit lint configuration (`tests/rule_audit_lint.rs`, runs in CI): duplicates, conflicts, short targets from everyday words |
 | `src/windows` | Win32 entry glue (console control handler) |
-| `src/ui` | thread-safe floating UI contract and nonblocking snapshot/action mailbox; renderer remains to be integrated |
+| `src/ui` | native Win32 round button (`overlay.rs`, layered per-pixel-alpha `render.rs`, per-monitor DPI `dpi.rs`), caret bubble (`caret.rs`), global hotkey, and the thread-safe snapshot/action mailbox (`floating.rs`) |
 | `src/license` | third-party license inventory (`sones --licenses`) |
 | `src/config` | TOML config schema, loading, validation |
 | `src/diagnostics` | structured logging (tracing), build info |

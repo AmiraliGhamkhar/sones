@@ -5,6 +5,19 @@ the format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Documentation
+- `docs/phase12-final-production-audit.md`: status table at the top giving
+  the current state of every finding (C-01, H-03, H-04, M-01, M-02 resolved;
+  C-02, H-02, H-05, H-06, M-03, M-04, L-01 open) with evidence, and a note
+  that the pre-release workflow does not run the release approval gate.
+  The original 2026-12-11 audit text is kept unchanged.
+- `docs/phase10-test-and-benchmark-report.md`: marked as partly superseded,
+  pointing to the synthetic benchmarks and the phase 12 status table.
+- README: the Phase 6 / Phase 8 paragraphs and the `src/app` / `src/ui`
+  layout rows no longer say the executable is not connected to the
+  production core and overlay; the v0.3.1 status names the open release
+  gates.
+
 ## [0.3.1] — 2026-12-21
 
 Pre-release. Medical lexicon and decoder-biasing safety fixes from the v0.3.0

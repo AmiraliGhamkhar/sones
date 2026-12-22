@@ -1,5 +1,18 @@
 # Phase 10 — system test and benchmark report
 
+> **Superseded in part (2026-12-22).** This report describes the workspace
+> of 2026-12-11, which had no Rust toolchain, no models and no Persian audio.
+> Since then: Rust tests, Clippy and the release build run in Windows CI;
+> the desktop app is connected (`src/app/desktop.rs`); recovery text is
+> DPAPI-sealed. Synthetic Persian speech benchmarks now exist —
+> `docs/benchmark-fa-medical-synthetic.md`, `docs/benchmark-asr-config.md`,
+> `docs/benchmark-v0.3.0-lexicon-biasing.md` and the primary set
+> `docs/benchmark-v0.3.1-nursing-reports.md` (end-to-end WER 11.1 %, term
+> recall 215/258, number accuracy 99/126 with biasing; TTS voices only).
+> Still true: no real clinician speech has been measured, Phase 9
+> activation is not implemented, and no clinical accuracy claim is made.
+> Current per-finding status: `docs/phase12-final-production-audit.md`.
+
 **Status: audit/harness prepared; system acceptance not run.** Report date: 2026-12-11 (UTC). This report deliberately separates source inventory and harness checks from Rust/Windows test results.
 
 ## A. Test report
