@@ -535,7 +535,8 @@ mod tests {
             .text;
         assert!(out.contains("آسپرین (aspirin)"), "{out:?}");
         assert!(out.contains("فشار خون (BP)"), "{out:?}");
-        assert!(out.contains("120 روی 80"), "{out:?}");
+        // after the BP label the ratio takes the form notation (context stage)
+        assert!(out.contains("(BP) 120/80"), "{out:?}");
         // Replace style (default) is unchanged.
         let replace = Pipeline::new(NormalizeOptions::default(), false).unwrap();
         let out = replace.process("بیمار آسپرین مصرف می کند").text;

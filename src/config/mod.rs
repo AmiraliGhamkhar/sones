@@ -389,6 +389,14 @@ pub struct InjectionConfig {
     /// also reports `IsPassword`; listing a class here skips the editable
     /// check for it (password, deny-list and elevation checks still apply).
     pub extra_target_classes: Vec<String>,
+    /// Window classes (case-insensitive) that receive text one character
+    /// at a time with `paced_delay_ms` between characters. Default: the
+    /// Windows 11 Notepad editor (`RichEditD2DPT`), which typed the last
+    /// character of a fast batch for every key («مممممم» for «می‌کنم»).
+    pub paced_classes: Vec<String>,
+    /// Pause between characters for `paced_classes` (ms, 0..=200;
+    /// 0 = no pacing).
+    pub paced_delay_ms: u64,
 }
 
 impl InjectionConfig {
@@ -567,6 +575,8 @@ impl Default for InjectionConfig {
             stream_correction: "replace".into(),
             stream_max_backspace: 60,
             extra_target_classes: Vec::new(),
+            paced_classes: vec!["RichEditD2DPT".into()],
+            paced_delay_ms: 10,
         }
     }
 }
@@ -822,6 +832,23 @@ impl Config {
                 "class names must be non-empty and at most 255 characters",
             ));
         }
+        if self
+            .injection
+            .paced_classes
+            .iter()
+            .any(|c| c.trim().is_empty() || c.len() > 255)
+        {
+            return Err(invalid(
+                "injection.paced_classes",
+                "class names must be non-empty and at most 255 characters",
+            ));
+        }
+        if self.injection.paced_delay_ms > 200 {
+            return Err(invalid(
+                "injection.paced_delay_ms",
+                "must be between 0 and 200",
+            ));
+        }
         match self.processing.term_style.as_str() {
             "bilingual" | "replace" => {}
             other => {
@@ -962,6 +989,22 @@ mod tests {
         assert_eq!(cfg.asr.para, PathBuf::from("models/tinypar.tpar"));
         assert_eq!(cfg.session.silence_fallback_ms, 1200);
         cfg.validate().expect("defaults are valid");
+    }
+
+    #[test]
+    fn paced_classes_default_to_the_windows_11_notepad_editor() {
+        let cfg = Config::default();
+        assert_eq!(
+            cfg.injection.paced_classes,
+            vec!["RichEditD2DPT".to_string()]
+        );
+        assert_eq!(cfg.injection.paced_delay_ms, 10);
+        let cfg = Config::from_toml_str("[injection]\npaced_delay_ms = 0\n").unwrap();
+        assert_eq!(cfg.injection.paced_delay_ms, 0);
+        let cfg = Config::from_toml_str("[injection]\npaced_delay_ms = 201\n").unwrap();
+        assert!(cfg.validate().is_err());
+        let cfg = Config::from_toml_str("[injection]\npaced_classes = [\" \"]\n").unwrap();
+        assert!(cfg.validate().is_err());
     }
 
     #[test]

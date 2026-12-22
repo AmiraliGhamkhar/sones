@@ -97,6 +97,26 @@ pub struct InjectorConfig {
     /// Which applications may receive text (`injection.allow_apps` /
     /// `injection.deny_apps`).
     pub policy: TargetPolicy,
+    /// Window classes (case-insensitive) that receive text one character
+    /// per `SendInput` call, with [`InjectorConfig::paced_delay_ms`] between
+    /// characters (`injection.paced_classes`). For editors that read a
+    /// batch of `VK_PACKET` key events late and then type the batch's last
+    /// character for every key (seen in the Windows 11 Notepad editor,
+    /// `RichEditD2DPT`: «می‌کنم» arrived as «مممممم»).
+    pub paced_classes: Vec<String>,
+    /// Pause between characters for a paced class (ms; 0 = no pacing).
+    pub paced_delay_ms: u64,
+}
+
+impl InjectorConfig {
+    /// Whether text for `target` is sent one character at a time.
+    pub fn is_paced(&self, target: &FocusTarget) -> bool {
+        self.paced_delay_ms > 0
+            && self
+                .paced_classes
+                .iter()
+                .any(|c| c.eq_ignore_ascii_case(&target.focus_class))
+    }
 }
 
 impl Default for InjectorConfig {
@@ -106,6 +126,8 @@ impl Default for InjectorConfig {
             clipboard_fallback: true,
             extra_target_classes: Vec::new(),
             policy: TargetPolicy::default(),
+            paced_classes: Vec::new(),
+            paced_delay_ms: 0,
         }
     }
 }
@@ -218,6 +240,12 @@ pub trait InjectionPlatform {
 
     /// Monotonic milliseconds for report/recovery timestamps.
     fn now_ms(&mut self) -> u64;
+
+    /// Wait `ms` milliseconds between paced characters
+    /// ([`InjectorConfig::paced_classes`]). Test doubles may record instead.
+    fn pause_ms(&mut self, ms: u64) {
+        std::thread::sleep(std::time::Duration::from_millis(ms));
+    }
 
     /// True when real user input (a mouse click or a key press, not Sones'
     /// own synthesized keystrokes) happened after `since_ms` (the
@@ -536,24 +564,38 @@ impl<P: InjectionPlatform> Injector<P> {
     /// between "focus checked" and "keys delivered" from the whole text to
     /// one short chunk, and stops typing as soon as focus moves.
     ///
+    /// A paced target ([`InjectorConfig::is_paced`]) gets one `char` per
+    /// `SendInput` call with a pause in between; it is still revalidated at
+    /// least every [`SEND_CHUNK_EVENTS`] events.
+    ///
     /// Returns the number of complete UTF-16 units delivered.
     fn send_chunked(
         &mut self,
         target: &FocusTarget,
         planned: &[UnicodeEvent],
     ) -> Result<usize, ChunkStop> {
+        let paced = self.config.is_paced(target);
+        let max = if paced { 1 } else { SEND_CHUNK_EVENTS };
         let mut delivered = 0usize;
         let mut start = 0usize;
+        let mut since_check = 0usize;
         while start < planned.len() {
-            let end = chunk_end(planned, start, SEND_CHUNK_EVENTS);
+            let end = chunk_end(planned, start, max);
             if start > 0 {
-                if let Err(reason) = self.revalidate_now(target) {
-                    return Err(ChunkStop::FocusMoved {
-                        units: delivered,
-                        reason,
-                    });
+                if paced {
+                    self.platform.pause_ms(self.config.paced_delay_ms);
+                }
+                if !paced || since_check + (end - start) > SEND_CHUNK_EVENTS {
+                    if let Err(reason) = self.revalidate_now(target) {
+                        return Err(ChunkStop::FocusMoved {
+                            units: delivered,
+                            reason,
+                        });
+                    }
+                    since_check = 0;
                 }
             }
+            since_check += end - start;
             let chunk = &planned[start..end];
             let want = planned_units(chunk);
             match self.platform.send_unicode(chunk) {

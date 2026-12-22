@@ -149,6 +149,8 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
                 clipboard_fallback: config.injection.clipboard_fallback,
                 policy: config.injection.target_policy(),
                 extra_target_classes: config.injection.extra_target_classes.clone(),
+                paced_classes: config.injection.paced_classes.clone(),
+                paced_delay_ms: config.injection.paced_delay_ms,
             },
         );
         let mut core = Self {

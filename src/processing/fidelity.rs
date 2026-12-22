@@ -202,6 +202,13 @@ pub fn signature(text: &str) -> Signature {
                 j += 1;
                 continue;
             }
+            // A spoken ratio «140 روی 85» is the same value as `140/85`
+            // (blood pressure written in the form notation, context stage).
+            if let Some(next) = ratio_word_end(&chars, j) {
+                value.push('/');
+                j = next;
+                continue;
+            }
             break;
         }
         // Unit: right after the number, or after spaces / one ZWNJ.
@@ -221,6 +228,16 @@ pub fn signature(text: &str) -> Signature {
         identifiers,
         negations: count_negation_cues(text),
     }
+}
+
+/// When `chars[j..]` is « روی » followed by a digit, the index of that digit.
+fn ratio_word_end(chars: &[(usize, char)], j: usize) -> Option<usize> {
+    const RATIO: [char; 5] = [' ', 'ر', 'و', 'ی', ' '];
+    let end = j + RATIO.len();
+    (end < chars.len()
+        && chars[j..end].iter().map(|&(_, c)| c).eq(RATIO)
+        && digit_value(chars[end].1).is_some())
+    .then_some(end)
 }
 
 /// Compares `before` (what was dictated) with `after` (what a stage wrote).

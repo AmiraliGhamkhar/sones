@@ -200,7 +200,7 @@ TYPED = [
     ("اشباع اکسیژن", "SpO2"), ("مقیاس مورس", "Morse Fall Scale"), ("مقیاس برادن", "Braden scale"),
     ("معیار برادن", "Braden scale"), ("زخم فشاری", "pressure injury"), ("زخم بستر", "pressure injury"),
     ("اتاق عمل", "OR"), ("نیمه‌نشسته", "semi-sitting"), ("تهوع و استفراغ", "N&V"), ("پانسمان", "dressing"),
-    ("اندام تحتانی", "lower limb"), ("ضدانعقاد", "anticoagulant"), ("قفسه سینه", "chest"),
+    ("اندام تحتانی", "lower limb"), ("ضدانعقاد", "anticoagulant"), ("درد قفسه سینه", "chest pain"), ("قفسه سینه", "chest"),
     ("عفونت", "infection"), ("دیابت", "diabetes"), ("تیروئید", "thyroid"), ("نرمال سالین", "normal saline"),
     ("قند خون ناشتا", "FBS"), ("هپارین", "heparin"),
 ]
@@ -212,6 +212,15 @@ def typed(said: str) -> str:
         s = re.sub(rf"(?<!\w){re.escape(k)}(?!\w)", v, s)
     s = s.translate(FA_DIGITS)
     s = re.sub(r"(\d+) ممیز (\d+)", r"\1.\2", s)
+    # vital signs in the form notation (owner, 2026-12-22; src/processing/context.rs)
+    s = re.sub(r"(?<!\w)تی(،?) (\d+(?:\.\d+)?)(?![\d.])",
+               lambda m: (f"T{m[1]} {m[2]}" if 30 <= float(m[2]) <= 45 else m[0]), s)
+    s = re.sub(r"SpO2(،?) (\d+(?:\.\d+)?) درصد", r"SpO2\1 \2%", s)
+    s = re.sub(r"\b(PR|RR|HR)(،?) (\d+(?:\.\d+)?) (?:بار )?در دقیقه", r"\1\2 \3/min", s)
+    s = re.sub(r"BP(،?) (\d+(?:\.\d+)?) روی (\d+(?:\.\d+)?)", r"BP\1 \2/\3", s)
+    s = re.sub(r"(?<![\d./])(\d+(?:\.\d+)?) روی (\d+(?:\.\d+)?) (?=(?:میلی‌متر|میلی متر|میلیمتر) جیوه)",
+               r"\1/\2 ", s)
+    s = re.sub(r"(\d) (?:میلی‌متر|میلی متر|میلیمتر) جیوه", r"\1 mmHg", s)
     return s
 
 

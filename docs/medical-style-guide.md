@@ -138,6 +138,26 @@ BP: 120/80 mmHg, HR: 88 bpm, RR: 18/min, T: 37.2 °C, SpO2: 98%
 - Blood pressure is systolic/diastolic with no spaces around `/`.
 - Digits are ASCII (D4). Values are never rounded or reformatted.
 
+**Dictated vital signs (owner, 2026-12-22; `src/processing/context.rs`).**
+After a label the terminology stage wrote, the spoken connectors take the
+notation of the nursing forms; the numbers are never touched:
+
+| Dictated | Typed |
+|---|---|
+| «تی ۳۶ ممیز ۷» (30–45 only) | `T 36.7` |
+| «اس پی او تو ۹۷ درصد» | `SpO2 97%` |
+| «پی آر ۸۸ در دقیقه», «آر آر ۲۲ بار در دقیقه» (also `HR`) | `PR 88/min`, `RR 22/min` |
+| «بی پی ۱۴۰ روی ۸۵» | `BP 140/85` |
+| «۸۵ میلی‌متر جیوه», «۱۴۰ روی ۹۰ میلی‌متر جیوه» (no label needed) | `85 mmHg`, `140/90 mmHg` |
+| «درد قفسه سینه» | `chest pain` (bilingual: «درد قفسه سینه (chest pain)») |
+
+Not rewritten: a bare «درجه» (an angle or a grade as well; the guard keeps
+it apart from `°C` — «درجه سانتی‌گراد» is `°C` as before), «تی» before a
+number outside 30–45 (e.g. «تی ۴»), number words («نود درصد»), «درصد» or
+«در دقیقه» without a label, and «۲۰ گیج» (a `G` after a number would read as
+grams to the guard). The fidelity guard counts «a روی b» and `a/b` as the
+same value.
+
 *Guidance:* the formatter fixes the unit spacing and case inside such a line; it does not reorder, relabel or insert labels.
 
 ## 7. What the lint checks

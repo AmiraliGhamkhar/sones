@@ -550,6 +550,12 @@ def run_one(binary: Path, project_root: Path, sample: dict[str, Any], timeout: i
                     config.write(f"{key} = {settings[f'bias_{key}']}\n")
         if not settings.get("processing", True):
             config.write("\n[processing]\nenabled = false\n")
+        else:
+            # `--transcribe` uses the app's term_style (default bilingual since
+            # 2026-12-22); the `typed` references are written in replace style,
+            # so WER is scored in replace style unless --term-style says otherwise.
+            config.write("\n[processing]\nterm_style = "
+                         + json.dumps(settings.get("term_style", "replace")) + "\n")
         config_path = Path(config.name)
     env = os.environ.copy()
     env["SONES_CONFIG"] = str(config_path)
@@ -790,6 +796,9 @@ def main() -> int:
                         help="[asr.biasing] enabled (default: the shipped config)")
     for key in ("weight", "completion", "max_boost", "max_blank_prob", "min_token_logp"):
         parser.add_argument(f"--bias-{key.replace('_', '-')}", type=float, default=None)
+    parser.add_argument("--term-style", choices=("replace", "bilingual"), default="replace",
+                        help="[processing] term_style; the typed references are replace style, so "
+                             "bilingual runs are for number/negation fidelity, not WER")
     parser.add_argument("--no-processing", action="store_true",
                         help="score raw recognizer output (text pipeline disabled)")
     parser.add_argument("--include-text", action="store_true",
@@ -813,6 +822,7 @@ def main() -> int:
         "bias_min_token_logp": args.bias_min_token_logp,
         "low_cpu": args.low_cpu, "decode_rtf": args.decode_rtf,
         "processing": not args.no_processing, "include_text": args.include_text,
+        "term_style": args.term_style,
         "json": False,
     }
     root = args.project_root.resolve()

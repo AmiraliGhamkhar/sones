@@ -5,6 +5,35 @@ the format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed (owner's admission-report test, 2026-12-22)
+- **Windows 11 Notepad typed repeated characters** («مممممم» for «می‌کنم»,
+  «کککک», «؟؟؟؟») while the same dictation was correct in Chrome. Most
+  likely cause: that editor (`RichEditD2DPT`) reads a fast batch of
+  `VK_PACKET` key events late and types the batch's last character for
+  every key. New `[injection] paced_classes = ["RichEditD2DPT"]` and
+  `paced_delay_ms = 10`: those controls get one character per `SendInput`
+  call with a pause in between (still revalidated at least every 64
+  events). Unit-tested with the mock platform; not yet verified on Windows
+  (`docs/manual-test-checklist.md`).
+- «درد قفسه سینه» is typed `chest pain` (was «درد chest»: the rule
+  «قفسه سینه» → `chest` won). New rule in `data/corrections.toml` (846).
+- Vital signs take the form notation after their label
+  (`src/processing/context.rs`, `docs/medical-style-guide.md` §6):
+  `T 36.7`, `SpO2 97%`, `PR 88/min` (`RR`, `HR`), `BP 140/85`, and
+  «میلی‌متر جیوه» after a number → `mmHg`. Numbers are untouched; the
+  fidelity guard now reads «a روی b» and `a/b` as the same value, and
+  «در دقیقه» right after a number is the unit `/min`. A bare «درجه», number
+  words and «۲۰ گیج» stay as dictated.
+- `sones --transcribe` uses the app's `processing.term_style` and
+  `remove_fillers` (it always wrote replace style before), so it shows what
+  the desktop app types. `scripts/benchmark_asr.py` gains `--term-style`
+  (default `replace`, the style of the `typed` references).
+  `tests/nursing_benchmark.rs` also checks every number and negation in
+  bilingual style.
+- Benchmark references (`benchmarks/nursing-reports/sentences.toml`,
+  `scripts/build_nursing_benchmark.py`) and the style regression corpus
+  follow the new notation.
+
 ### Release process
 - `.github/workflows/release.yml` runs the release approval gate
   (`packaging/build_windows.py --check-only`) before building. While a gate

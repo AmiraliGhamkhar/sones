@@ -85,6 +85,15 @@ are refused. `extra_target_classes` (default empty) lists extra classes to
 treat like a classic edit control; use it only for a specific EMR control
 that needs it.
 
+### Editors that need one character at a time (`injection.paced_classes`)
+
+The Windows 11 Notepad editor (`RichEditD2DPT`) typed the last character of
+a fast key batch for every key («مممممم» for «می‌کنم»). Classes in
+`paced_classes` (default `["RichEditD2DPT"]`) get one character per
+`SendInput` call with `paced_delay_ms` (default 10, 0 = off) in between;
+other fields are typed as before. Add a class here if another editor repeats
+characters.
+
 ### English term beside the Persian (`processing.term_style`)
 
 `term_style = "bilingual"` (default) keeps the dictated Persian words and
@@ -404,7 +413,8 @@ from that revision.
 
 `sones --transcribe <file.wav>` loads the local models once and
 transcribes a local WAV recording through a streaming session (offline;
-transcript on stdout, text-free measurements on stderr).
+transcript on stdout, text-free measurements on stderr). The text goes through the same medical pipeline settings as the
+desktop app (`processing.term_style`, `remove_fillers`).
 
 **Languages:** the codes come from the model file itself — `Models::langs()`
 of `en-fa.tzf` reports exactly **`en` and `fa`** (verified, not inferred

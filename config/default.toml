@@ -264,6 +264,13 @@ deny_apps = [
 # here skips that editable check (password, deny-list and elevation checks
 # still apply). Leave empty unless a specific EMR control needs it.
 extra_target_classes = []
+# Window classes that receive text one character at a time, with
+# paced_delay_ms (0..200; 0 = off) between characters. The Windows 11 Notepad
+# editor (RichEditD2DPT) typed the last character of a fast key batch for
+# every key («مممممم» for «می‌کنم»); pacing gives it each character
+# separately. Add a class here if another editor repeats characters.
+paced_classes = ["RichEditD2DPT"]
+paced_delay_ms = 10
 
 [ui]
 # Show the floating overlay.

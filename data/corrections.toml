@@ -5921,6 +5921,15 @@ dangerous = false
 numeric_in_source = false
 
 [[rules]]
+from = "درد قفسه سینه"
+to = "chest pain"
+category = "specialty_terminology"
+confidence = "high"
+requires_context = false
+dangerous = false
+numeric_in_source = false
+
+[[rules]]
 from = "قفسه سینه"
 to = "chest"
 category = "specialty_terminology"

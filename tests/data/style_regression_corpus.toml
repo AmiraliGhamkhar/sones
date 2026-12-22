@@ -21,13 +21,15 @@
 id = "card_bp_01"
 domain = "cardiology"
 input = "فشار خون بیمار 140 روی 90 میلی\u200Cمتر جیوه است"
-expected = "فشار خون بیمار 140 روی 90 میلی\u200Cمتر جیوه است"
+expected = "فشار خون بیمار 140/90 mmHg است"
+# «روی» between two numbers is written `/` (form notation, 2026-12-22)
+output_numbers = ["140/90"]
 
 [[cases]]
 id = "card_hr_02"
 domain = "cardiology"
 input = "ضربان قلب 110 بار در دقیقه و نامنظم است"
-expected = "HR 110 بار در دقیقه و نامنظم است"
+expected = "HR 110/min و نامنظم است"
 
 [[cases]]
 id = "card_ecg_03"
@@ -52,7 +54,7 @@ expected = "CHF با EF 35 درصد"
 id = "card_trop_06"
 domain = "cardiology"
 input = "تروپونین منفی است و درد قفسه سینه ندارد"
-expected = "troponin منفی است و درد chest ندارد"
+expected = "troponin منفی است و chest pain ندارد"
 negations = ["ندارد", "منفی"]
 
 # Phase 6 fix: the repeated letter name in "سی سی یو" is no longer collapsed by cleanup.
@@ -160,13 +162,13 @@ negations = ["ندارد"]
 id = "resp_spo2_01"
 domain = "respiratory"
 input = "اشباع اکسیژن 94 درصد در هوای اتاق است"
-expected = "SpO2 94 درصد در هوای اتاق است"
+expected = "SpO2 94% در هوای اتاق است"
 
 [[cases]]
 id = "resp_rr_02"
 domain = "respiratory"
 input = "تعداد تنفس 22 بار در دقیقه است"
-expected = "RR 22 بار در دقیقه است"
+expected = "RR 22/min است"
 
 [[cases]]
 id = "resp_copd_03"
