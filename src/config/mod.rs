@@ -372,6 +372,10 @@ pub struct InjectionConfig {
     /// `mode = "streaming"`: how long (ms) a word of the open sentence must
     /// stay unchanged in the recognizer's hypothesis before it is typed.
     pub stream_stable_ms: u64,
+    /// `target = "follow_focus"`: how long (ms) a sentence waits for a
+    /// valid text field before it is kept as untyped text (recovery store)
+    /// and the user is told; 0 = wait until Stop.
+    pub pending_hold_ms: u64,
     /// `mode = "streaming"`: what happens when a sentence's final text no
     /// longer continues what was typed while speaking: "replace" (erase,
     /// with Backspace, only the diverged tail of the text Sones itself
@@ -572,6 +576,7 @@ impl Default for InjectionConfig {
                 .map(|a| a.to_string())
                 .collect(),
             stream_stable_ms: 600,
+            pending_hold_ms: 3000,
             stream_correction: "replace".into(),
             stream_max_backspace: 60,
             extra_target_classes: Vec::new(),
@@ -799,6 +804,12 @@ impl Config {
                     &format!("must be streaming|live|on_stop, got \"{other}\""),
                 ));
             }
+        }
+        if self.injection.pending_hold_ms > 60_000 {
+            return Err(invalid(
+                "injection.pending_hold_ms",
+                "must be between 0 and 60000",
+            ));
         }
         if !(100..=10_000).contains(&self.injection.stream_stable_ms) {
             return Err(invalid(
@@ -1082,6 +1093,12 @@ mod tests {
         assert!(cfg.injection.live() && cfg.injection.streaming());
         let cfg = Config::from_toml_str("[injection]\nmode = \"live\"\n").unwrap();
         assert!(cfg.injection.live() && !cfg.injection.streaming());
+        assert_eq!(Config::default().injection.pending_hold_ms, 3000);
+        let err = Config::from_toml_str("[injection]\npending_hold_ms = 60001\n")
+            .unwrap()
+            .validate()
+            .expect_err("pending_hold_ms above a minute");
+        assert!(err.to_string().contains("pending_hold_ms"), "{err}");
         let err = Config::from_toml_str("[injection]\nstream_stable_ms = 5\n")
             .unwrap()
             .validate()

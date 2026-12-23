@@ -31,18 +31,22 @@ device.
 3. Click into the document where the text should go, press
    `Ctrl+Alt+Space` (or click the round button — it never takes the
    cursor away from your field), speak, then press it again. Right-click
-   the button for its menu (microphone, recovery texts, high contrast,
-   settings file, quit).
+   the button for its menu (microphone, untyped text when there is any,
+   high contrast, settings file, quit).
    Each finished sentence is typed into the text field that has focus
    while you are still speaking — click another field mid-dictation and
    the next sentence goes there; Stop types only the last, still-open
    sentence.
 4. Password fields, Sones' own windows and non-text controls never receive
-   text: a sentence that has no valid field waits («… جمله منتظر یک فیلد
-   متنی است» in the bubble next to the cursor) and is typed as soon as you
-   click a text field. Whatever still waits at Stop, or could not be typed,
-   is kept under «متن‌های بازیابی» (right-click menu; the button shows the
-   count), where it can be shown, copied or cleared.
+   text: a sentence that has no valid field waits a few seconds («… جمله
+   منتظر یک فیلد متنی است» in the bubble next to the cursor) and is typed
+   as soon as you click a text field. If no text field gets focus within
+   `injection.pending_hold_ms` (3 s), or the text could not be typed, it is
+   **not** typed anywhere else: it is kept as untyped text (encrypted,
+   local), the bubble says so, and dictation goes on. The right-click menu
+   then shows «کپی متن تایپ‌نشده (n)» (copy, then Ctrl+V in your field),
+   «نمایش متن تایپ‌نشده» and «پاک کردن متن تایپ‌نشده…»; the button shows
+   the count.
 
 ### The round button (rc.4)
 
@@ -51,14 +55,14 @@ always on top and never activated, so the caret stays in your field:
 
 - **Left click**: start / stop (same as the hotkey). **Drag**: move it.
 - **Right click** (or the menu key / Shift+F10 when it has keyboard focus):
-  Persian menu — microphone, «متن‌های بازیابی» (show in the bubble, copy
-  all, clear all in two steps), high contrast, open the settings file,
-  quit. Space/Enter toggle when the button has keyboard focus.
+  Persian menu — start/stop, the untyped-text entries (only when there is
+  untyped text: copy, show in the bubble, clear in two steps), microphone,
+  high contrast, open the settings file, quit. Space/Enter toggle when the button has keyboard focus.
 - **Colors**: gray microphone = ready; red with a ring that follows the
   input level = listening (the ring turns amber when the input is too
   quiet or clipping); blue dots = starting/finishing; orange = an error, a
-  microphone problem or texts waiting in recovery, with a count badge.
-- Live words, Persian error messages and the recovery texts you ask to
+  microphone problem or untyped text waiting, with a count badge.
+- Live words, Persian notices and the untyped text you ask to
   see appear in the small bubble next to the text cursor (display only).
 - The window's accessible name says the role and current state for screen
   readers.
@@ -187,8 +191,10 @@ are rewritten everywhere.
   pending queue shown in the overlay and typed, in order, once the user
   clicks a valid field (seen on two consecutive focus checks ≈250 ms
   apart). The first text typed into a field that has not received text
-  this dictation has no leading space. Anything still pending at Stop goes
-  to the recovery list. A mechanism failure (SendInput/clipboard) still
+  this dictation has no leading space. Sentences still held after
+  `injection.pending_hold_ms` (default 3000 ms; 0 = until Stop), or at Stop,
+  go to the recovery list (shown as untyped text, with a notice) and are
+  never typed elsewhere. A mechanism failure (SendInput/clipboard) still
   stops live typing for the rest of the dictation; a focus refusal does
   not.
 - `target = "locked"`: the previous rule. Only the field focused at Start

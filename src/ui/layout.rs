@@ -330,67 +330,68 @@ pub fn menu(snapshot: &UiSnapshot, local: LocalState, settings_path_exists: bool
             idle,
         ));
     }
+    // Untyped text (the recovery store): no submenu, only the entries that
+    // apply, shown while there is text (or its review is open).
     let count = snapshot.recovery_count;
     let has_recovery = count > 0;
-    let mut recovery = Vec::new();
+    let mut untyped = Vec::new();
+    if has_recovery {
+        untyped.push(item(
+            ID_COPY,
+            &format!("کپی متن تایپ‌نشده ({})", persian_digits(&count.to_string())),
+            MenuCommand::CopyRecovery,
+            false,
+            true,
+        ));
+    }
     if snapshot.inspect_recovery {
-        recovery.push(item(
+        untyped.push(item(
             ID_CLOSE_REVIEW,
-            "بستن نمایش متن‌ها",
+            "بستن نمایش متن تایپ‌نشده",
             MenuCommand::CloseRecoveryReview,
             false,
             true,
         ));
-    } else {
-        recovery.push(item(
+    } else if has_recovery {
+        untyped.push(item(
             ID_REVIEW,
-            "نمایش متن‌ها",
+            "نمایش متن تایپ‌نشده",
             MenuCommand::ReviewRecovery,
             false,
-            has_recovery,
+            true,
         ));
     }
-    recovery.push(item(
-        ID_COPY,
-        "کپی همه در کلیپ‌بورد",
-        MenuCommand::CopyRecovery,
-        false,
-        has_recovery,
-    ));
-    recovery.push(MenuNode::Separator);
-    if local.clear_armed {
-        recovery.push(item(
-            ID_CONFIRM_CLEAR,
-            "تأیید: پاک کردن همهٔ متن‌ها",
-            MenuCommand::ConfirmClear,
-            false,
-            has_recovery,
-        ));
-    } else {
-        recovery.push(item(
-            ID_ARM_CLEAR,
-            "پاک کردن همه…",
-            MenuCommand::ArmClear,
-            false,
-            has_recovery,
-        ));
+    if has_recovery {
+        untyped.push(if local.clear_armed {
+            item(
+                ID_CONFIRM_CLEAR,
+                "تأیید: پاک کردن متن تایپ‌نشده",
+                MenuCommand::ConfirmClear,
+                false,
+                true,
+            )
+        } else {
+            item(
+                ID_ARM_CLEAR,
+                "پاک کردن متن تایپ‌نشده…",
+                MenuCommand::ArmClear,
+                false,
+                true,
+            )
+        });
     }
-    let recovery_label = if has_recovery {
-        format!("متن‌های بازیابی ({})", persian_digits(&count.to_string()))
-    } else {
-        "متن‌های بازیابی".to_string()
-    };
-    vec![
+    let mut nodes = vec![
         item(ID_TOGGLE, toggle, MenuCommand::Toggle, false, true),
         MenuNode::Separator,
+    ];
+    if !untyped.is_empty() {
+        nodes.extend(untyped);
+        nodes.push(MenuNode::Separator);
+    }
+    nodes.extend([
         MenuNode::Submenu {
             label: "میکروفون".into(),
             items: microphones,
-            enabled: true,
-        },
-        MenuNode::Submenu {
-            label: recovery_label,
-            items: recovery,
             enabled: true,
         },
         item(
@@ -409,7 +410,8 @@ pub fn menu(snapshot: &UiSnapshot, local: LocalState, settings_path_exists: bool
         ),
         MenuNode::Separator,
         item(ID_QUIT, "خروج", MenuCommand::Quit, false, true),
-    ]
+    ]);
+    nodes
 }
 
 /// The command of the enabled menu entry with Win32 id `id`.
@@ -493,7 +495,7 @@ pub enum BubbleContent {
 pub fn bubble_content(snapshot: &UiSnapshot, fresh_error: bool) -> BubbleContent {
     if snapshot.inspect_recovery {
         let text = if snapshot.recovery_text.is_empty() {
-            "متنی برای بازیابی نیست.".to_string()
+            "متن تایپ‌نشده‌ای نیست.".to_string()
         } else {
             snapshot.recovery_text.clone()
         };
@@ -685,7 +687,10 @@ mod tests {
             Some(MenuCommand::Microphone("default".into()))
         );
         // The current microphone is checked.
-        let MenuNode::Submenu { items, .. } = &m[2] else {
+        let Some(MenuNode::Submenu { items, .. }) = m
+            .iter()
+            .find(|node| matches!(node, MenuNode::Submenu { label, .. } if label == "میکروفون"))
+        else {
             panic!("microphone submenu");
         };
         assert!(matches!(&items[1], MenuNode::Item { checked: true, .. }));
@@ -756,6 +761,56 @@ mod tests {
         all.dedup();
         assert_eq!(all.len(), count);
         assert!(!all.contains(&0), "0 means 'no selection' to Win32");
+    }
+
+    #[test]
+    fn untyped_text_entries_are_top_level_and_only_shown_when_needed() {
+        let mut snap = UiSnapshot::default();
+        let labels = |m: &[MenuNode]| -> Vec<String> {
+            m.iter()
+                .filter_map(|node| match node {
+                    MenuNode::Item { label, .. } => Some(label.clone()),
+                    MenuNode::Submenu { label, .. } => Some(label.clone()),
+                    MenuNode::Separator => None,
+                })
+                .collect()
+        };
+        // Nothing waiting: no untyped-text entry and no recovery submenu.
+        let m = menu(&snap, LocalState::default(), true);
+        assert!(
+            !labels(&m)
+                .iter()
+                .any(|l| l.contains("تایپ‌نشده") || l.contains("بازیابی")),
+            "{:?}",
+            labels(&m)
+        );
+        assert_eq!(command_for(&m, ID_COPY), None);
+        assert_eq!(command_for(&m, ID_REVIEW), None);
+        assert_eq!(command_for(&m, ID_ARM_CLEAR), None);
+        // Text waiting: copy (with the count), show and clear, right after
+        // Start/Stop, outside any submenu.
+        snap.recovery_count = 2;
+        let m = menu(&snap, LocalState::default(), true);
+        let MenuNode::Item { label, command, .. } = &m[2] else {
+            panic!("copy entry right after Start/Stop");
+        };
+        assert_eq!(command, &MenuCommand::CopyRecovery);
+        assert!(
+            label.contains("کپی متن تایپ‌نشده") && label.contains('۲'),
+            "{label}"
+        );
+        assert_eq!(
+            m.iter()
+                .filter(|node| matches!(node, MenuNode::Submenu { .. }))
+                .count(),
+            1,
+            "only the microphone submenu"
+        );
+        assert_eq!(
+            command_for(&m, ID_REVIEW),
+            Some(MenuCommand::ReviewRecovery)
+        );
+        assert_eq!(command_for(&m, ID_ARM_CLEAR), Some(MenuCommand::ArmClear));
     }
 
     #[test]

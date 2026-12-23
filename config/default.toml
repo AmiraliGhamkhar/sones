@@ -214,13 +214,19 @@ stream_max_backspace = 60
 #                    mid-dictation sends the next sentence there. Password
 #                    fields, read-only/disabled controls, non-text controls
 #                    and Sones' own overlay are never typed into: the
-#                    sentence waits in a pending queue (shown in the
-#                    overlay) and is delivered, in order, once a valid text
-#                    field has focus. Anything still pending at Stop goes
-#                    to the recovery buffer.
+#                    sentence waits briefly (pending_hold_ms, shown next to
+#                    the cursor) and is delivered, in order, once a valid
+#                    text field has focus. After pending_hold_ms, or at
+#                    Stop, it is NOT typed anywhere else: it is kept as
+#                    "untyped text" (encrypted, local) and a notice says so;
+#                    the button's menu copies it to the clipboard.
 #   "locked"       - only the field focused at Start; after a focus change
 #                    every later sentence goes to recovery.
 target = "follow_focus"
+# follow_focus: how long (ms) a sentence waits for a valid text field before
+# it is kept as untyped text and a notice is shown (0 = wait until Stop;
+# 0..60000). Keeps dictation from looking stuck while no field has focus.
+pending_hold_ms = 3000
 # Text injection strategy for committed transcripts (Phase 6):
 #   "auto"       - Unicode SendInput first, controlled clipboard fallback
 #   "sendinput"  - Unicode SendInput only (failures go to the recovery buffer)

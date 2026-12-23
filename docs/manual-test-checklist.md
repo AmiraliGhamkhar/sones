@@ -13,7 +13,7 @@ microphone, and your judgement of the text.
 **How targets work since Step 2 (window binding).** Each sentence is bound
 to the window and field that had focus when you *started* saying it. If you
 switch windows or fields while saying a sentence, that sentence is **not**
-typed into the new place: it is held under «متن‌های بازیابی» and the overlay
+typed into the new place: it is held under untyped text («کپی متن تایپ‌نشده» in the menu) and the overlay
 says the target changed. The *next* sentence goes to the field you clicked
 (or reached with Alt+Tab / a key). A window that grabs focus on its own (a
 pop-up, a notification) never receives text. Password fields, terminals,
@@ -30,14 +30,14 @@ erases just that tail of *its own* text and types the final sentence
 (`stream_correction = "replace"`), unless you typed or clicked meanwhile —
 then it appends instead and erases nothing. If you switch windows
 mid-sentence, typing stops and the rest of that sentence goes to
-«متن‌های بازیابی». A small bubble next to the cursor shows the words still
+untyped text («کپی متن تایپ‌نشده» in the menu). A small bubble next to the cursor shows the words still
 being recognized and any error message; it only displays text.
 
 **The round button (rc.4).** The overlay is one round button: left click =
-start/stop, drag = move, right click = menu (microphone, recovery texts,
+start/stop, drag = move, right click = menu (untyped text when there is any, microphone,
 high contrast, settings file, quit). Purple-to-blue = ready, red with a
 level ring = listening, deep indigo dots = working, orange with a number =
-error or texts waiting in recovery.
+error or untyped text waiting.
 
 Tick each box, and write down anything odd (what you said, what was typed,
 which app). **Never dictate real patient information while testing** — use
@@ -91,7 +91,7 @@ ASCII (`120`, not `۱۲۰`).
       never types anything and never takes focus.
 - [ ] Switch to another window in the middle of a sentence (click it): the
       rest of that sentence is **not** typed there; it is under
-      «متن‌های بازیابی»; the next sentence goes to the window you clicked.
+      untyped text («کپی متن تایپ‌نشده» in the menu); the next sentence goes to the window you clicked.
 - [ ] Windows 11 only: the new Notepad (tabs) receives the text too (its
       editor is `RichEditD2DPT`); note your Windows version and build.
 - [ ] Windows 11 only: no character is repeated or replaced. Say «یک دو
@@ -112,7 +112,7 @@ ASCII (`120`, not `۱۲۰`).
       control as the CI test; check it instead.
 - [ ] Word is reached through UI Automation (its document is not a classic
       edit control). If nothing is typed and the sentence lands in
-      «متن‌های بازیابی», note the Word version (File → Account) and the
+      untyped text («کپی متن تایپ‌نشده» in the menu), note the Word version (File → Account) and the
       overlay message — that is the case to report.
 - [ ] Click into a Word **read-only** document (Protected View, or
       Review → Restrict Editing): nothing is typed.
@@ -127,7 +127,7 @@ every box in **Chrome and in Edge** (and Firefox if you use it).
       body). Dictate sentences 1 and 4: text arrives, in order, once.
 - [ ] The **first** dictation right after opening the browser: text still
       arrives (the browser builds its accessibility tree on first contact;
-      if the first sentence lands in «متن‌های بازیابی» instead, report it).
+      if the first sentence lands in untyped text («کپی متن تایپ‌نشده» in the menu) instead, report it).
 - [ ] A single-line `<input type="text">` (e.g. a search box): sentence 2
       arrives.
 - [ ] Two fields on the **same page**: dictate sentence 1 into field 1,
@@ -170,7 +170,7 @@ settings dialog, a web form).
       while still speaking, click into a Chrome text field; finish the
       sentence. Sentence 4 is typed **nowhere** (neither Chrome nor
       Notepad); the overlay reports the target changed and the sentence is
-      under «متن‌های بازیابی». Say sentence 5: it goes to Chrome.
+      under untyped text («کپی متن تایپ‌نشده» in the menu). Say sentence 5: it goes to Chrome.
 - [ ] Same mid-sentence switch from Word to Edge, and from a browser field
       to another field on the same page.
 - [ ] A window that takes focus by itself (e.g. a reminder or chat pop-up
@@ -181,7 +181,7 @@ settings dialog, a web form).
 - [ ] Optional — `injection.target = "locked"` in
       `%APPDATA%\Sones\config.toml`, restart sones: after you click another
       field, later sentences are **not** typed anywhere; they go to
-      «متن‌های بازیابی».
+      untyped text («کپی متن تایپ‌نشده» in the menu).
 
 ## 6. Password fields
 
@@ -193,9 +193,9 @@ settings dialog, a web form).
       WinForms/WPF login dialog of your EMR test environment).
 - [ ] Mid-sentence: start a sentence in a normal field, click the password
       field while still speaking, finish: nothing in either field; the
-      sentence is in «متن‌های بازیابی».
+      sentence is in untyped text («کپی متن تایپ‌نشده» in the menu).
 - [ ] The overlay shows the sentence waiting; click a normal field and it is
-      typed there — or press Stop first and find it under «متن‌های بازیابی».
+      typed there — or press Stop first and find it under untyped text («کپی متن تایپ‌نشده» in the menu).
 
 ## 7. Stop behaviour
 
@@ -204,9 +204,15 @@ settings dialog, a web form).
 - [ ] Press Stop twice quickly: nothing extra is typed.
 - [ ] Press Start/Stop rapidly several times: no crash, no duplicated text.
 - [ ] Close the target window during dictation, then Stop: the text is not
-      typed elsewhere; it is under «متن‌های بازیابی».
-- [ ] «متن‌های بازیابی»: the text can be copied and cleared; it is never
-      typed automatically.
+      typed elsewhere; it is under untyped text («کپی متن تایپ‌نشده» in the menu).
+- [ ] Untyped text: the menu shows «کپی متن تایپ‌نشده (n)»; it copies
+      (the bubble says «… کپی شد»), Ctrl+V pastes it; «پاک کردن متن
+      تایپ‌نشده…» needs a second, confirming choice; it is never typed
+      automatically.
+- [ ] Start dictation with the cursor on the desktop (no text field) and
+      say a sentence: after about 3 s the bubble says the text was not
+      typed and was kept; dictation does not look stuck; click into
+      Notepad and say the next sentence: it is typed there.
 
 ## 8. Profiles and speed (`[asr] profile`)
 
@@ -228,8 +234,8 @@ restart sones after each change, dictate sentences 1–6.
 - [ ] Right-click menu: every entry is Persian and readable; the
       microphone list shows your devices with the current one checked;
       after choosing an entry the cursor is back in your field.
-- [ ] «متن‌های بازیابی» → «نمایش متن‌ها» shows them in the bubble; «کپی همه»
-      copies; «پاک کردن همه…» needs a second, confirming choice.
+- [ ] With untyped text: «نمایش متن تایپ‌نشده» shows it in the bubble;
+      «کپی متن تایپ‌نشده» copies. Without any: these entries are absent.
 - [ ] High contrast (menu or `ui.high_contrast = true`): button readable.
 - [ ] Display scaling 100 % / 125 % / 150 % / 200 %: the button edge is
       smooth (no jagged steps, no blur), the microphone is centered, nothing

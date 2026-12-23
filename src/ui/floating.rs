@@ -232,6 +232,17 @@ pub fn pending_message_fa(count: usize) -> String {
     )
 }
 
+/// Persian notice: sentences found no valid text field in time and were
+/// kept as untyped text (encrypted, local) instead of being typed anywhere.
+pub fn untyped_text_message_fa() -> &'static str {
+    "متن تایپ نشد چون فیلد متنی فعالی نبود. متن نگه داشته شد: از منوی دکمه «کپی متن تایپ‌نشده» را بزنید و در فیلد مقصد Ctrl+V بزنید."
+}
+
+/// Persian notice after the untyped text was copied to the clipboard.
+pub fn copied_message_fa() -> &'static str {
+    "متن تایپ‌نشده کپی شد؛ در فیلد مقصد Ctrl+V بزنید."
+}
+
 /// Short Persian warning for an input-level problem (overlay header).
 pub fn level_warning_fa(warning: LevelWarning) -> &'static str {
     match warning {
@@ -250,7 +261,7 @@ pub fn error_message_fa(detail: &str) -> &'static str {
     {
         "دسترسی به میکروفون قطع شد. دستگاه را بررسی کنید و دوباره تلاش کنید."
     } else if normalized.contains("target window changed") {
-        "پنجره یا فیلد هدف عوض شد؛ جمله تایپ نشد و در بخش بازیابی نگه داشته شد."
+        "پنجره یا فیلد هدف عوض شد؛ جمله تایپ نشد و نگه داشته شد: از منوی دکمه «کپی متن تایپ‌نشده» را بزنید."
     } else if normalized.contains("model")
         || normalized.contains("engine")
         || normalized.contains("recognition")

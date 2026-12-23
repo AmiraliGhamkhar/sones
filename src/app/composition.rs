@@ -30,7 +30,9 @@ use crate::injection::{
 use super::live::{LiveDelivery, compose_segment};
 use super::stream::{AppendPlan, Correction, StreamState, StreamedSentence, plan_append};
 use crate::processing::{NormalizeOptions, Pipeline, TermStyle};
-use crate::ui::floating::{UiAction, UiMailbox, UiSnapshot, error_message_fa};
+use crate::ui::floating::{
+    UiAction, UiMailbox, UiSnapshot, copied_message_fa, error_message_fa, untyped_text_message_fa,
+};
 
 /// Minimum spacing between focus probes while sentences are pending
 /// (`follow_focus`, no new sentence). Two consecutive probes must resolve
@@ -95,6 +97,9 @@ pub struct ApplicationCore<H: CaptureHost, P: InjectionPlatform> {
     /// follow_focus: when the pending queue was last probed and which
     /// valid field (foreground, focus) that probe resolved.
     pending_probe: Option<(Instant, Option<(WindowId, WindowId)>)>,
+    /// follow_focus: when the pending queue was first seen non-empty; after
+    /// `injection.pending_hold_ms` the held sentences become untyped text.
+    pending_since: Option<Instant>,
     /// DC removal + high-pass applied to captured audio before ASR.
     front_end: FrontEnd,
     /// Input level for the overlay meter and quiet/clipping warnings.
@@ -180,6 +185,7 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
             bind_mark_ms: 0,
             sentence: None,
             pending_probe: None,
+            pending_since: None,
             front_end: FrontEnd::new(front_end_config),
             level: LevelMonitor::default(),
             stream: StreamState::new(),
@@ -247,6 +253,7 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
             self.pending.clear();
             self.delivered_to.clear();
             self.pending_probe = None;
+            self.pending_since = None;
             self.sentence = None;
             self.front_end.reset();
             self.level.reset();
@@ -802,9 +809,32 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
 
     /// follow_focus, no new sentence: re-probe focus at a bounded rate and
     /// type the pending sentences once the same valid field was seen on two
-    /// consecutive probes.
+    /// consecutive probes. Sentences that waited longer than
+    /// `injection.pending_hold_ms` are typed into a bound field that is
+    /// focused now, or else kept as untyped text (never typed elsewhere)
+    /// with a notice, so dictation never looks stuck.
     fn retry_pending(&mut self) -> Result<(), Error> {
         let now = Instant::now();
+        let since = *self.pending_since.get_or_insert(now);
+        let hold = self.config.injection.pending_hold_ms;
+        if hold > 0 && now.duration_since(since) >= Duration::from_millis(hold) {
+            match self.resolve_binding() {
+                BindingDecision::Keep(target) | BindingDecision::Rebind(target) => {
+                    self.deliver_pending_to(&target);
+                }
+                BindingDecision::Unbound(reason) => {
+                    tracing::warn!(
+                        pending = self.pending.len(),
+                        reason = %reason,
+                        hold_ms = hold,
+                        "no valid text field in time; sentences kept as untyped text"
+                    );
+                    self.park_pending(reason, None);
+                    self.last_error_fa = Some(untyped_text_message_fa().into());
+                }
+            }
+            return self.persist_recovery();
+        }
         if let Some((at, _)) = self.pending_probe {
             if now.duration_since(at) < PENDING_PROBE_INTERVAL {
                 return Ok(());
@@ -977,6 +1007,7 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
         }
         self.pending.clear();
         self.pending_probe = None;
+        self.pending_since = None;
         let report = self.injector.commit(target, &text);
         if report.fully_delivered() {
             self.bind_mark_ms = self.injector.now_ms();
@@ -1030,6 +1061,7 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
         self.live.note_parked(parked);
         self.pending.clear();
         self.pending_probe = None;
+        self.pending_since = None;
         if self.last_error_fa.is_none() {
             self.last_error_fa = Some(error_message_fa("injection failure").into());
         }
@@ -1235,7 +1267,10 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
         let text = entries.join("\n");
         self.injector
             .copy_text_to_clipboard(&text)
-            .map_err(|err| Error::Platform(format!("recovery clipboard copy failed: {err}")))
+            .map_err(|err| Error::Platform(format!("recovery clipboard copy failed: {err}")))?;
+        // Tell the user it worked (shown next to the cursor).
+        self.last_error_fa = Some(copied_message_fa().into());
+        Ok(())
     }
 
     /// Explicit clear action removes both local recovery text and memory.
