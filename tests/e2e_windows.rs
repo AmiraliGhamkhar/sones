@@ -496,7 +496,10 @@ fn live_sentence_reaches_standard_edit_processed_and_once() {
     .with_term_style(TermStyle::from_config(&config.processing.term_style))
     .process(spoken)
     .text;
-    assert!(expected.contains("(HR) 96"), "pipeline: {expected:?}");
+    // Default term style "replace": the English term alone, in the vital-sign
+    // notation of the nursing form.
+    assert!(expected.contains("HR 96"), "pipeline: {expected:?}");
+    assert!(!expected.contains("(HR)"), "pipeline: {expected:?}");
     assert!(expected.contains("120/80 mmHg"), "pipeline: {expected:?}");
 
     let run = Running::spawn("e2e-edit", config, spoken, None);
