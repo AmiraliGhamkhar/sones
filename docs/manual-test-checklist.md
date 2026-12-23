@@ -23,8 +23,8 @@ administrator are always refused (`[injection] deny_apps`, see
 
 **Streaming, caret bubble and bilingual terms (rc.3/rc.4).** By default
 (`injection.mode = "streaming"`) words appear while you speak, already
-processed: a term appears with its English gloss («آسپرین (aspirin)») once
-the next word is known; numbers, doses and negations appear only once the
+processed: a term appears as its English term («آسپرین» → `aspirin`; with
+`term_style = "bilingual"`, «آسپرین (aspirin)») once the next word is known; numbers, doses and negations appear only once the
 sentence is final. If the recognizer changes a word it already typed, Sones
 erases just that tail of *its own* text and types the final sentence
 (`stream_correction = "replace"`), unless you typed or clicked meanwhile —
@@ -81,8 +81,10 @@ ASCII (`120`, not `۱۲۰`).
 - [ ] Sentence 8: the filler «اِ» and the repeated «بیمار» are gone; «ندارد» is kept.
 - [ ] Streaming: words appear before you finish the sentence; no character
       is ever deleted by sones (watch the end of the line while speaking).
-- [ ] Bilingual terms: sentence 3 reads `آسپرین (aspirin) 80 میلی‌گرم …` —
-      the dose is written once, digits ASCII.
+- [ ] Terms (default `term_style = "replace"`): sentence 3 reads
+      `aspirin 80 میلی‌گرم …` — no Persian word in parentheses, the dose is
+      written once, digits ASCII. With `term_style = "bilingual"` in
+      `%APPDATA%\Sones\config.toml` it reads `آسپرین (aspirin) 80 میلی‌گرم …`.
 - [ ] Caret bubble: the not-yet-final words show in a small bubble next to
       the text cursor; clicking through it reaches Notepad; the bubble
       never types anything and never takes focus.

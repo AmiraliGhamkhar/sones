@@ -1124,10 +1124,27 @@ fn streaming_core(
     )
 }
 
-#[test]
-fn streaming_types_processed_text_before_the_sentence_is_final_and_only_appends() {
-    let focus = make_current(10, 11, "Edit", true, true, 0);
-    let script = ScriptedEngine::builder()
+/// `streaming_core` with the opt-in bilingual term style
+/// (`processing.term_style = "bilingual"`; the default is "replace").
+fn streaming_core_bilingual(
+    focus: CurrentFocus,
+    script: sones::dictation::EngineFactory,
+) -> (ApplicationCore<MockHost, FakeInjection>, Handles) {
+    build_core_full(
+        focus,
+        MockFailures::default(),
+        "streaming",
+        script,
+        |config| {
+            config.processing.enabled = true;
+            config.processing.term_style = "bilingual".into();
+            config.injection.stream_stable_ms = 100;
+        },
+    )
+}
+
+fn aspirin_while_open_script() -> sones::dictation::EngineFactory {
+    ScriptedEngine::builder()
         .on_frames(
             1600,
             vec![AsrEvent::Partial {
@@ -1141,11 +1158,31 @@ fn streaming_types_processed_text_before_the_sentence_is_final_and_only_appends(
             word("مصرف", 0.6, 0.9),
             word("کرد.", 0.9, 1.1),
         ])])
-        .build_factory(&["fa"]);
-    let (mut app, h) = streaming_core(focus, script);
+        .build_factory(&["fa"])
+}
+
+#[test]
+fn streaming_types_processed_text_before_the_sentence_is_final_and_only_appends() {
+    // Default term style ("replace"): the English term alone.
+    let focus = make_current(10, 11, "Edit", true, true, 0);
+    let (mut app, h) = streaming_core(focus, aspirin_while_open_script());
     app.start().unwrap();
-    // The bilingual term reaches the field while the sentence is open; the
-    // newest word waits (it may still be part of a term or a number).
+    // The term reaches the field while the sentence is open; the newest
+    // word waits (it may still be part of a term or a number).
+    pump_until(&mut app, |_| field(&h).contains("aspirin"));
+    assert_eq!(field(&h), "بیمار aspirin");
+    app.stop().unwrap();
+    // The commit only appends the rest.
+    assert_eq!(field(&h), "بیمار aspirin مصرف کرد.");
+    assert!(app.review_recovery().unwrap().is_empty());
+    let _ = std::fs::remove_dir_all(h.dir);
+}
+
+#[test]
+fn streaming_bilingual_types_the_gloss_before_the_sentence_is_final() {
+    let focus = make_current(10, 11, "Edit", true, true, 0);
+    let (mut app, h) = streaming_core_bilingual(focus, aspirin_while_open_script());
+    app.start().unwrap();
     pump_until(&mut app, |_| field(&h).contains("(aspirin)"));
     assert_eq!(field(&h), "بیمار آسپرین (aspirin)");
     app.stop().unwrap();
@@ -1287,7 +1324,7 @@ fn streaming_bilingual_term_next_to_a_dose_keeps_digits_and_units() {
             word("روزانه.", 1.0, 1.2),
         ])])
         .build_factory(&["fa"]);
-    let (mut app, h) = streaming_core(focus, script);
+    let (mut app, h) = streaming_core_bilingual(focus, script);
     app.start().unwrap();
     pump_until(&mut app, |_| field(&h).contains("(aspirin)"));
     app.stop().unwrap();

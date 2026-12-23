@@ -551,9 +551,9 @@ def run_one(binary: Path, project_root: Path, sample: dict[str, Any], timeout: i
         if not settings.get("processing", True):
             config.write("\n[processing]\nenabled = false\n")
         else:
-            # `--transcribe` uses the app's term_style (default bilingual since
-            # 2026-12-22); the `typed` references are written in replace style,
-            # so WER is scored in replace style unless --term-style says otherwise.
+            # `--transcribe` uses the app's term_style (default replace since
+            # v0.3.3); the `typed` references are written in replace style. The
+            # style is written explicitly so a user config cannot change it.
             config.write("\n[processing]\nterm_style = "
                          + json.dumps(settings.get("term_style", "replace")) + "\n")
         config_path = Path(config.name)

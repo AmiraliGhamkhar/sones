@@ -5,6 +5,14 @@ the format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed
+- **Medical terms are written in English only by default**:
+  `processing.term_style` now defaults to `"replace"` («آسپرین» →
+  `aspirin`, «نوار قلب» → `ECG`) instead of `"bilingual"`
+  («آسپرین (aspirin)»). A user `config.toml` that sets `term_style` keeps
+  its value; `"bilingual"` is still available. Numbers, doses, units and
+  negations are unchanged (same fidelity tests in both styles).
+
 ## [0.3.2] — 2026-12-22
 
 Pre-release. Not approved for distribution: the release approval gate

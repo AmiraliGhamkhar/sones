@@ -320,10 +320,10 @@ pub struct ProcessingConfig {
     /// adjacent exact word repeats (default: on). Never touches a number,
     /// dose, unit or negation, or a word next to one.
     pub remove_fillers: bool,
-    /// How a terminology rule writes its term: "bilingual" keeps the
-    /// dictated Persian words and adds the English term after them in
-    /// parentheses («فشار خون (BP)»); "replace" writes only the English
-    /// term (previous behavior). ASR-misrecognition fixes always replace.
+    /// How a terminology rule writes its term: "replace" (default since
+    /// v0.3.3) writes only the English term; "bilingual" keeps the dictated
+    /// Persian words and adds the English term after them in parentheses
+    /// («فشار خون (BP)»). ASR-misrecognition fixes always replace.
     pub term_style: String,
 }
 
@@ -538,7 +538,7 @@ impl Default for ProcessingConfig {
             digits: "ascii".into(),
             enable_context_dependent_terms: false,
             remove_fillers: true,
-            term_style: "bilingual".into(),
+            term_style: "replace".into(),
         }
     }
 }
@@ -1092,7 +1092,7 @@ mod tests {
             .validate()
             .unwrap_err();
         assert!(err.to_string().contains("term_style"), "{err}");
-        assert_eq!(Config::default().processing.term_style, "bilingual");
+        assert_eq!(Config::default().processing.term_style, "replace");
         // Browsers are reached through UI Automation (with IsPassword), not
         // through class names that skip the editable check.
         assert!(Config::default().injection.extra_target_classes.is_empty());
