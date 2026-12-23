@@ -75,8 +75,8 @@ fn perfect_speech_types_the_reference_and_keeps_numbers_and_negations() {
 
 #[test]
 fn bilingual_style_keeps_every_number_and_negation() {
-    // The desktop app's default term style (`processing.term_style =
-    // "bilingual"`), which `--transcribe` also uses since 2026-12-22.
+    // The opt-in term style (`processing.term_style = "bilingual"`; the
+    // default is "replace" since v0.3.3), which `--transcribe` follows.
     let table: toml::Table = toml::from_str(SENTENCES).unwrap();
     let p = Pipeline::new(NormalizeOptions::default(), false)
         .unwrap()

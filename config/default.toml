@@ -152,14 +152,17 @@ enable_context_dependent_terms = false
 # reduplication («کم کم», «قطره قطره») are kept.
 remove_fillers = true
 # How a terminology rule writes its scientific term:
+#   "replace"   - (default since v0.3.3) write only the English term:
+#                 «آسپرین» -> «aspirin», «نوار قلب» -> «ECG».
 #   "bilingual" - keep the dictated Persian words and add the English term
 #                 after them in parentheses: «فشار خون (BP)»,
-#                 «آسپرین (aspirin)». Nothing the clinician said is removed.
-#   "replace"   - write only the English term (previous behavior).
+#                 «آسپرین (aspirin)». Nothing the clinician said is removed,
+#                 so a wrong term match stays visible next to the Persian.
 # ASR-misrecognition fixes (data/asr_corrections.toml) always replace.
-# In bilingual mode enable_context_dependent_terms is safe to turn on for
-# more glosses (فشار خون, قند خون, نبض, …): the Persian word always stays.
-term_style = "bilingual"
+# Keep enable_context_dependent_terms = false with "replace": it would
+# rewrite everyday words (فشار خون, قند خون, نبض) everywhere. In bilingual
+# mode it is safe: the Persian word always stays.
+term_style = "replace"
 
 [injection]
 # When dictated text is typed into the target captured at Start:

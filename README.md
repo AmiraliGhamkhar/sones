@@ -96,15 +96,19 @@ characters.
 
 ### English term beside the Persian (`processing.term_style`)
 
-`term_style = "bilingual"` (default) keeps the dictated Persian words and
-adds the English term after them: `فشار خون (BP)`, `آسپرین (aspirin)`.
-`"replace"` writes only the English term (previous behavior). A term whose
+`term_style = "replace"` (default since v0.3.3) writes only the English
+term: `آسپرین` → `aspirin`, `نوار قلب` → `ECG`. `"bilingual"` keeps the
+dictated Persian words and adds the English term after them:
+`فشار خون (BP)`, `آسپرین (aspirin)`; a wrong term match then stays visible
+next to the Persian. A user `config.toml` that sets `term_style` keeps its
+value. A term whose
 source or target carries a number, dose unit or negation (e.g. `دکستروز 5
 درصد در آب` → `D5W`) is always written once, in replace style, so the
 fidelity guard never sees a dose or negation twice. Because the
 Persian always stays in bilingual mode, `enable_context_dependent_terms =
 true` is a safe way to get glosses for everyday words such as فشار خون,
-قند خون or نبض.
+قند خون or نبض; with `"replace"` keep it `false`, or those everyday words
+are rewritten everywhere.
 
 ### Live injection (`injection.mode`)
 
@@ -116,7 +120,7 @@ true` is a safe way to get glosses for everyday words such as فشار خون,
   typed is already processed by the medical pipeline (numbers, units, terms,
   fidelity guard): only the part the pipeline writes the same way with and
   without the words that follow, cut at a word boundary, so a term still
-  being spoken waits (e.g. `آسپرین (aspirin)` appears as soon as the next
+  being spoken waits (e.g. `aspirin` appears as soon as the next
   word is known). **Numbers, doses, units and negations are never typed
   while the sentence is open**: streaming pauses before the first word with
   a digit or a negation cue and that part is typed when the sentence is
