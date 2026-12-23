@@ -5,6 +5,12 @@ the format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.3.3] — 2026-12-23
+
+Pre-release. Not approved for distribution: the release approval gate
+(`packaging/release-approval.toml`) is still blocked on licensing, product,
+installer tool and notices. Not yet verified on a real Windows desktop.
+
 ### Changed
 - **Medical terms are written in English only by default**:
   `processing.term_style` now defaults to `"replace"` («آسپرین» →
