@@ -245,6 +245,14 @@ are rewritten everywhere.
 
 ## Status
 
+**v0.3.3 — pre-release (2026-12-23).** Medical terms are written in English
+only by default (`term_style = "replace"`); `sones.exe` opens no console
+window (new `sones-cli.exe` for the command line, log file in
+`%LOCALAPPDATA%\Sones\logs`, start-up errors in a message box); sentences
+with no text field no longer wait until Stop: after 3 s they are kept as
+untyped text with a notice and a «کپی متن تایپ‌نشده» menu entry. Not yet
+verified on a real Windows desktop.
+
 **v0.3.2 — pre-release (2026-12-22).** Fixes from the owner's admission-report
 test: Windows 11 Notepad no longer gets repeated characters
 (`injection.paced_classes`, to be confirmed on Windows), «درد قفسه سینه» →
