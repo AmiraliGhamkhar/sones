@@ -12,6 +12,19 @@ the format follows [Keep a Changelog](https://keepachangelog.com/).
   («آسپرین (aspirin)»). A user `config.toml` that sets `term_style` keeps
   its value; `"bilingual"` is still available. Numbers, doses, units and
   negations are unchanged (same fidelity tests in both styles).
+- **Dictation no longer looks stuck when no text field has focus.**
+  `follow_focus` held sentences until Stop; now they wait
+  `injection.pending_hold_ms` (default 3000 ms; 0 = until Stop). A text
+  field focused in time still gets them, in order; otherwise they are
+  **not typed anywhere else**: they are kept as untyped text (same
+  DPAPI-encrypted local store), the bubble next to the cursor says so,
+  and the next sentences are typed normally.
+- **Simpler menu for untyped text.** The «متن‌های بازیابی» submenu is gone.
+  Only when there is untyped text, the right-click menu shows, right after
+  Start/Stop: «کپی متن تایپ‌نشده (n)», «نمایش متن تایپ‌نشده» and «پاک کردن
+  متن تایپ‌نشده…» (two steps). Copying confirms in the bubble («… کپی شد؛
+  در فیلد مقصد Ctrl+V بزنید»). Notices name the copy entry instead of
+  «بخش بازیابی».
 - **No console (CMD) window when Sones starts.** `sones.exe` release builds
   use the Windows GUI subsystem. Its log goes to
   `%LOCALAPPDATA%\Sones\logs\sones.log` (moved to `sones.log.1` above

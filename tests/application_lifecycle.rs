@@ -808,6 +808,72 @@ fn follow_focus_holds_sentences_in_the_overlay_and_flushes_them_to_recovery_at_s
 }
 
 #[test]
+fn follow_focus_keeps_sentences_as_untyped_text_after_the_hold_time() {
+    // No valid text field for longer than `injection.pending_hold_ms`: the
+    // held sentences are not typed anywhere; they become untyped text
+    // (recovery store) and the notice says how to copy them.
+    let button = make_current(10, 14, "Button", true, true, 0);
+    let (mut app, h) = build_core_full(
+        button,
+        MockFailures::default(),
+        "live",
+        two_sentence_script(),
+        |config| {
+            config.injection.target = "follow_focus".into();
+            config.injection.pending_hold_ms = 100;
+        },
+    );
+    app.start().unwrap();
+    pump_until(&mut app, |app| {
+        !app.review_recovery().unwrap().is_empty() && app.ui_snapshot().pending_segments == 0
+    });
+    assert!(sent_to(&h).is_empty(), "nothing may be typed");
+    let snapshot = app.ui_snapshot();
+    assert_eq!(
+        snapshot.error_fa.as_deref(),
+        Some(sones::ui::floating::untyped_text_message_fa())
+    );
+    assert!(snapshot.recovery_count >= 1);
+    app.stop().unwrap();
+    assert!(sent_to(&h).is_empty(), "Stop types nothing either");
+    assert_eq!(
+        app.review_recovery().unwrap().join(" "),
+        "First sentence. Second one."
+    );
+    let _ = std::fs::remove_dir_all(&h.dir);
+}
+
+#[test]
+fn follow_focus_with_hold_zero_waits_until_stop() {
+    let button = make_current(10, 14, "Button", true, true, 0);
+    let (mut app, h) = build_core_full(
+        button,
+        MockFailures::default(),
+        "live",
+        two_sentence_script(),
+        |config| {
+            config.injection.target = "follow_focus".into();
+            config.injection.pending_hold_ms = 0;
+        },
+    );
+    app.start().unwrap();
+    pump_until(&mut app, |app| app.ui_snapshot().pending_segments >= 1);
+    std::thread::sleep(Duration::from_millis(150));
+    for _ in 0..10 {
+        app.pump_audio().unwrap();
+        app.pump_live().unwrap();
+    }
+    assert!(app.review_recovery().unwrap().is_empty(), "still held");
+    app.stop().unwrap();
+    assert!(sent_to(&h).is_empty());
+    assert_eq!(
+        app.review_recovery().unwrap().join(" "),
+        "First sentence. Second one."
+    );
+    let _ = std::fs::remove_dir_all(&h.dir);
+}
+
+#[test]
 fn follow_focus_delivers_held_sentences_once_a_text_field_is_focused() {
     let password = make_current(10, 13, "Edit", true, true, ES_PASSWORD);
     let (mut app, h) = follow_core(password, "follow_focus");
