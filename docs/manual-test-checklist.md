@@ -47,9 +47,10 @@ the sentences in §0.
 
 - [ ] Unzip `sones-windows-x64` (CI artifact or release zip) into a folder,
       e.g. `C:\sones`. `sones.exe` sits next to the `models` folder.
-- [ ] Run `sones.exe --version` in a terminal: it prints `0.3.2`.
-- [ ] Run `sones.exe --devices`: your microphone is listed.
-- [ ] Start `sones.exe` (double-click). A round microphone button appears
+- [ ] Run `sones-cli.exe --version` in a terminal: it prints `0.3.2`.
+- [ ] Run `sones-cli.exe --devices`: your microphone is listed.
+- [ ] Start `sones.exe` (double-click): **no console (CMD) window opens**,
+      and `%LOCALAPPDATA%\Sones\logs\sones.log` is created. A round microphone button appears
       at the top-left; Windows does not ask for network access.
 
 Test sentences (invented; read them naturally, numbers as words):
@@ -310,5 +311,7 @@ Invented sentences only; compare with what you said, word by word.
 
 For each failed box: the section number, the app, what you said, what was
 typed (copy-paste), and the `profile` in use. Logs: run
-`sones.exe` from a terminal with `[log] level = "debug"` to capture them
+`sones-cli.exe` (no arguments) from a terminal with `[log] level = "debug"`
+to see them live, or send `%LOCALAPPDATA%\Sones\logs\sones.log` from a
+`sones.exe` run
 (logs are designed to hold no dictated text; check before sharing them).

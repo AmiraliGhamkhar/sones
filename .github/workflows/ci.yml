@@ -178,14 +178,35 @@ jobs:
         run: cargo test --release --all-features --offline --test asr_bias
 
       - name: Smoke-run the binary
+        shell: pwsh
         run: |
-          target\release\sones.exe --version
-          target\release\sones.exe --licenses
-          target\release\sones.exe --devices
-          target\release\sones.exe eval splits
+          $ErrorActionPreference = 'Stop'
+          # sones.exe is a windowed app (no console window); sones-cli.exe is
+          # the console executable with the same options.
+          function Get-Subsystem([string]$path) {
+            $bytes = [System.IO.File]::ReadAllBytes($path)
+            $pe = [BitConverter]::ToInt32($bytes, 0x3C)
+            return [BitConverter]::ToUInt16($bytes, $pe + 0x5C)
+          }
+          $gui = Get-Subsystem target\release\sones.exe
+          $console = Get-Subsystem target\release\sones-cli.exe
+          "subsystem: sones.exe $gui (2 = GUI), sones-cli.exe $console (3 = console)"
+          if ($gui -ne 2) { throw "sones.exe must use the Windows GUI subsystem, got $gui" }
+          if ($console -ne 3) { throw "sones-cli.exe must use the console subsystem, got $console" }
+          target\release\sones-cli.exe --version
+          if ($LASTEXITCODE -ne 0) { throw "--version exited $LASTEXITCODE" }
+          target\release\sones-cli.exe --licenses | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "--licenses exited $LASTEXITCODE" }
+          target\release\sones-cli.exe --devices
+          target\release\sones-cli.exe eval splits
           if ($LASTEXITCODE -ne 0) { throw "eval splits exited $LASTEXITCODE" }
-          target\release\sones.exe eval sheet --speaker S01 --out sheet-S01.html
+          target\release\sones-cli.exe eval sheet --speaker S01 --out sheet-S01.html
           if ($LASTEXITCODE -ne 0) { throw "eval sheet exited $LASTEXITCODE" }
+          # The windowed exe still answers a command-line option when its
+          # output is redirected (handles are inherited).
+          $p = Start-Process -FilePath target\release\sones.exe -ArgumentList '--version' -NoNewWindow -Wait -PassThru -RedirectStandardOutput gui-version.txt
+          if ($p.ExitCode -ne 0) { throw "sones.exe --version exited $($p.ExitCode)" }
+          if (-not (Select-String -Path gui-version.txt -Pattern '^sones ' -Quiet)) { throw "sones.exe --version printed nothing" }
 
       # Acceptance: the real Windows build loads the bundled models and
       # transcribes a local recording with no network access. The product
@@ -200,7 +221,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           "### ASR smoke (Windows x64, offline)" | Out-File -Append $env:GITHUB_STEP_SUMMARY
           # 1. Product default lane (Persian): must transcribe offline.
-          target\release\sones.exe --transcribe tests\data\jfk.wav 1> transcript-fa.txt 2> stats-fa.txt
+          target\release\sones-cli.exe --transcribe tests\data\jfk.wav 1> transcript-fa.txt 2> stats-fa.txt
           if ($LASTEXITCODE -ne 0) { throw "default-lane transcribe exited $LASTEXITCODE" }
           "default lane, transcript bytes: $((Get-Item transcript-fa.txt).Length)" | Out-File -Append $env:GITHUB_STEP_SUMMARY
           if (-not (Select-String -Path transcript-fa.txt -Pattern '\S' -Quiet)) { throw "default-lane transcript is empty" }
@@ -208,7 +229,7 @@ jobs:
           # 2. English lane against the English reference recording.
           @('[app]', 'language = "en"') | Set-Content smoke.toml
           $env:SONES_CONFIG = "smoke.toml"
-          target\release\sones.exe --transcribe tests\data\jfk.wav 1> transcript.txt 2> stats.txt
+          target\release\sones-cli.exe --transcribe tests\data\jfk.wav 1> transcript.txt 2> stats.txt
           "en lane, transcript bytes: $((Get-Item transcript.txt).Length)" | Out-File -Append $env:GITHUB_STEP_SUMMARY
           Get-Content transcript.txt | Out-File -Append $env:GITHUB_STEP_SUMMARY
           Get-Content stats.txt | Out-File -Append $env:GITHUB_STEP_SUMMARY
@@ -225,11 +246,12 @@ jobs:
           $ErrorActionPreference = 'Stop'
           New-Item -ItemType Directory -Force sones-windows-x64 | Out-Null
           Copy-Item target\release\sones.exe sones-windows-x64\
+          Copy-Item target\release\sones-cli.exe sones-windows-x64\
           Copy-Item config\default.toml sones-windows-x64\config.example.toml
           Copy-Item -Recurse models sones-windows-x64\models
           if (Test-Path LICENSE) { Copy-Item LICENSE sones-windows-x64\ }
           if (Test-Path THIRD_PARTY_NOTICES.md) { Copy-Item THIRD_PARTY_NOTICES.md sones-windows-x64\ }
-          target\release\sones.exe --licenses | Out-File -Encoding utf8 sones-windows-x64\LICENSES.txt
+          target\release\sones-cli.exe --licenses | Out-File -Encoding utf8 sones-windows-x64\LICENSES.txt
 
       - name: Upload test build
         uses: actions/upload-artifact@v4

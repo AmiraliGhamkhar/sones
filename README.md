@@ -25,8 +25,9 @@ device.
 
 1. Download the `sones-windows-x64` build (CI artifact or release zip) and
    unzip it anywhere; keep `sones.exe` next to the `models` folder.
-2. Run `sones.exe`. A round microphone button appears at the top-left;
-   drag it to move it (the position is remembered and kept on screen).
+2. Run `sones.exe` (no console window opens). A round microphone button
+   appears at the top-left; drag it to move it (the position is remembered
+   and kept on screen). If it cannot start, a message box says why.
 3. Click into the document where the text should go, press
    `Ctrl+Alt+Space` (or click the round button — it never takes the
    cursor away from your field), speak, then press it again. Right-click
@@ -401,13 +402,22 @@ Installer acceptance on clean Windows machines
 
 ```bash
 rustup toolchain install 1.97.0   # rust-toolchain.toml pins it
-cargo build --release             # Windows x64 binary: target/release/sones.exe
+cargo build --release             # Windows x64: target/release/sones.exe + sones-cli.exe
 cargo build --release --features cpal   # + real microphone capture (CPAL/WASAPI)
 cargo test
 cargo test --all-features
 cargo fmt --all --check
 cargo clippy --all-targets --all-features --offline -- -D warnings
 ```
+
+Two executables share one code path (`src/cli.rs`): `sones.exe` is the
+desktop app and, in release builds, uses the Windows GUI subsystem (no
+console window); its log goes to `%LOCALAPPDATA%\Sones\logs\sones.log`
+(moved to `sones.log.1` above 2 MB; no dictated text) and a fatal start-up
+error is shown in a message box. `sones-cli.exe` is a console executable
+with the same options, for scripts, tests and benchmarks; without arguments
+it runs the desktop app with its log on the console. The command-line
+examples below use `sones`; on Windows run them with `sones-cli.exe`.
 
 `sones --licenses` prints the third-party inventory; `--version` prints build
 info; `--devices` lists microphone input devices (requires the `cpal`

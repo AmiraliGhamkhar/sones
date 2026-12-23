@@ -16,9 +16,9 @@ the final text). Long runs resume from `--cache` (JSON lines) and stop after
 number, unit or negation between two runs (biasing off vs on).
 
     python3 scripts/benchmark_asr.py benchmarks/nursing-reports/manifest.toml \
-        --binary target/release/sones --biasing off --cache off.jsonl --out off.json
+        --binary target/release/sones-cli --biasing off --cache off.jsonl --out off.json
     python3 scripts/benchmark_asr.py benchmarks/nursing-reports/manifest.toml \
-        --binary target/release/sones --biasing on --cache on.jsonl --out on.json
+        --binary target/release/sones-cli --biasing on --cache on.jsonl --out on.json
     python3 scripts/benchmark_asr.py --compare off.jsonl on.jsonl
 """
 from __future__ import annotations
@@ -784,7 +784,7 @@ def main() -> int:
                         help="stop after this many seconds (exit 3; rerun with the same --cache to continue)")
     parser.add_argument("--no-json", action="store_true",
                         help="binary without `--transcribe --json` (v0.3.0 and older): no recognizer text, no fidelity")
-    parser.add_argument("--binary", type=Path, default=Path("target/release/sones"))
+    parser.add_argument("--binary", type=Path, default=Path("target/release/sones-cli"))
     parser.add_argument("--project-root", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--out", type=Path, default=Path("benchmark-report.json"))
     parser.add_argument("--timeout", type=int, default=900)

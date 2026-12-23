@@ -11,11 +11,12 @@ $ErrorActionPreference = 'Stop'
 if (Test-Path $OutDir) { Remove-Item -Recurse -Force $OutDir }
 New-Item -ItemType Directory -Force $OutDir | Out-Null
 Copy-Item target\release\sones.exe $OutDir\
+Copy-Item target\release\sones-cli.exe $OutDir\
 Copy-Item -Recurse models $OutDir\models
 Copy-Item LICENSE $OutDir\LICENSE.txt
 Copy-Item config\default.toml $OutDir\config.example.toml
-target\release\sones.exe --licenses | Out-File -Encoding utf8 $OutDir\THIRD_PARTY_NOTICES.txt
-if ($LASTEXITCODE -ne 0) { throw "sones.exe --licenses failed" }
+target\release\sones-cli.exe --licenses | Out-File -Encoding utf8 $OutDir\THIRD_PARTY_NOTICES.txt
+if ($LASTEXITCODE -ne 0) { throw "sones-cli.exe --licenses failed" }
 @(
   "Sones $Tag - complete corresponding source (GPL-3.0-or-later):",
   "https://github.com/$Repository/tree/$Tag",

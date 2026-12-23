@@ -18,6 +18,12 @@ path = "src/lib.rs"
 name = "sones"
 path = "src/main.rs"
 
+# Console executable with the same command-line options (tests, benchmarks,
+# diagnostics); `sones.exe` itself opens no console window in release builds.
+[[bin]]
+name = "sones-cli"
+path = "src/cli_main.rs"
+
 # ---------------------------------------------------------------------------
 # Dependencies — every one is pinned to an exact version and justified here.
 # Sources are vendored under third_party/ (crates.io is not reachable in the

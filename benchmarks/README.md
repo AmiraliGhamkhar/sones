@@ -4,7 +4,7 @@ The benchmark harness is `scripts/benchmark_asr.py`. It runs the built release b
 
 ```sh
 python3 scripts/benchmark_asr.py benchmarks/manifest.example.toml \
-  --binary target/release/sones \
+  --binary target/release/sones-cli \
   --threads 2 --beam 4 --low-cpu \
   --out benchmark-report.json
 ```

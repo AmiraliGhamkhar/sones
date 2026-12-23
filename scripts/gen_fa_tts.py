@@ -12,7 +12,7 @@ regenerate it locally:
     pip install edge-tts
     python3 scripts/gen_fa_tts.py
     python3 scripts/benchmark_asr.py benchmarks/fa_medical_synthetic/manifest.toml \\
-        --binary target/release/sones --out fa-synthetic-report.json
+        --binary target/release/sones-cli --out fa-synthetic-report.json
 
 Requires network access for synthesis only; recognition stays offline.
 """

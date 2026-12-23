@@ -24,7 +24,7 @@ $p = Start-Process -FilePath $Installer -Wait -PassThru -ArgumentList @(
   '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER', "/DIR=`"$dir`"", "/LOG=`"$log`"")
 if ($p.ExitCode -ne 0) { if (Test-Path $log) { Get-Content $log | Select-Object -Last 40 }; throw "installer exited $($p.ExitCode)" }
 
-foreach ($f in @('sones.exe', 'unins000.exe', 'LICENSE.txt', 'THIRD_PARTY_NOTICES.txt', 'SOURCE.txt',
+foreach ($f in @('sones.exe', 'sones-cli.exe', 'unins000.exe', 'LICENSE.txt', 'THIRD_PARTY_NOTICES.txt', 'SOURCE.txt',
                  'config.example.toml', 'models\en-fa.tzf', 'models\silero_vad.onnx', 'models\tinypar.tpar')) {
   if (-not (Test-Path -LiteralPath (Join-Path $dir $f))) { throw "installed file missing: $f" }
 }
@@ -38,11 +38,13 @@ Write-Output "Installed: $($reg.DisplayName) $($reg.DisplayVersion) -> $dir"
 #    (the working directory the Start Menu shortcut uses).
 Push-Location $dir
 try {
-  & (Join-Path $dir 'sones.exe') --version
-  if ($LASTEXITCODE -ne 0) { throw "installed sones.exe --version exited $LASTEXITCODE" }
-  $transcript = & (Join-Path $dir 'sones.exe') --transcribe $wavPath 2>$null | Out-String
-  if ($LASTEXITCODE -ne 0) { throw "installed sones.exe --transcribe exited $LASTEXITCODE" }
-  if ($transcript -notmatch '\S') { throw "installed sones.exe produced an empty transcript" }
+  # sones.exe is a windowed app (no console); the command line goes
+  # through sones-cli.exe, which PowerShell waits for.
+  & (Join-Path $dir 'sones-cli.exe') --version
+  if ($LASTEXITCODE -ne 0) { throw "installed sones-cli.exe --version exited $LASTEXITCODE" }
+  $transcript = & (Join-Path $dir 'sones-cli.exe') --transcribe $wavPath 2>$null | Out-String
+  if ($LASTEXITCODE -ne 0) { throw "installed sones-cli.exe --transcribe exited $LASTEXITCODE" }
+  if ($transcript -notmatch '\S') { throw "installed sones-cli.exe produced an empty transcript" }
   Write-Output "Installed app transcript bytes: $($transcript.Length)"
 } finally { Pop-Location }
 

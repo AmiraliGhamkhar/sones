@@ -99,8 +99,8 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          target\release\sones.exe --version
-          target\release\sones.exe --transcribe tests\data\jfk.wav | Out-Null
+          target\release\sones-cli.exe --version
+          target\release\sones-cli.exe --transcribe tests\data\jfk.wav | Out-Null
           if ($LASTEXITCODE -ne 0) { throw "transcribe failed" }
 
       - name: Package (portable zip + source)

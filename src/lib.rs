@@ -7,7 +7,9 @@
 //! - [`asr`] — speech-recognition engine boundary (TinyASR adapter + null engine).
 //! - [`session`] — dictation session state machine and event routing.
 //! - [`processing`] — deterministic text pipeline (normalize → terminology → …).
-//! - [`windows`] — native Windows entry glue (console control handling).
+//! - [`cli`] — command-line front end of `sones.exe` and `sones-cli.exe`.
+//! - [`windows`] — native Windows entry glue (console control handling,
+//!   parent console, fatal-error message box).
 //! - [`ui`] — UI boundary (overlay/control window in Phase 2+).
 //! - [`license`] — third-party license inventory and distribution notices.
 //! - [`config`] — TOML configuration loading and validation.
@@ -20,6 +22,7 @@
 pub mod app;
 pub mod asr;
 pub mod audio;
+pub mod cli;
 pub mod config;
 pub mod diagnostics;
 pub mod dictation;

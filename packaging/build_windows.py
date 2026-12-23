@@ -121,7 +121,7 @@ def load_and_check() -> list[tuple[str, Path, str]]:
         for part in posix.parts:
             if part.endswith((" ", ".")) or any(char in invalid_windows for char in part) or part.split(".")[0].upper() in device_names:
                 raise GateError(f"asset path contains a Windows-invalid component: {rel!r}")
-        reserved = {"sones.exe", "assets-manifest.json", "THIRD-PARTY-NOTICES.txt", "dependency-license-manifest.json", "licenses"}
+        reserved = {"sones.exe", "sones-cli.exe", "assets-manifest.json", "THIRD-PARTY-NOTICES.txt", "dependency-license-manifest.json", "licenses"}
         if posix.parts[0].casefold() in {name.casefold() for name in reserved}:
             raise GateError(f"asset path collides with reserved package content: {rel!r}")
         if rel.casefold() in {path.casefold() for path in seen}:
@@ -170,10 +170,11 @@ def run_build(entries: list[tuple[str, Path, str]]) -> None:
             raise GateError(f"ISCC version {version_result.stdout.strip()!r} does not match approved {expected_is_version!r}")
 
         subprocess.run(["cargo", "build", "--offline", "--locked", "--release", "--target", TARGET, "--features", "cpal"], cwd=ROOT, check=True)
-        exe = ROOT / "target" / TARGET / "release" / "sones.exe"
-        if not exe.is_file():
-            raise GateError(f"expected release executable missing: {exe}")
-        shutil.copy2(exe, stage / "sones.exe")
+        for name in ("sones.exe", "sones-cli.exe"):
+            exe = ROOT / "target" / TARGET / "release" / name
+            if not exe.is_file():
+                raise GateError(f"expected release executable missing: {exe}")
+            shutil.copy2(exe, stage / name)
         for rel, path, digest in entries:
             # Keep the manifest's relative paths intact: the app's defaults
             # resolve model assets as ./models/... from its install directory.
