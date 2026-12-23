@@ -28,7 +28,7 @@ function Find-Iscc {
 }
 
 $stage = (Resolve-Path -LiteralPath $StageDir).Path
-foreach ($required in @('sones.exe', 'LICENSE.txt', 'models\en-fa.tzf', 'models\silero_vad.onnx')) {
+foreach ($required in @('sones.exe', 'sones-cli.exe', 'LICENSE.txt', 'models\en-fa.tzf', 'models\silero_vad.onnx')) {
   if (-not (Test-Path -LiteralPath (Join-Path $stage $required))) { throw "staged package is missing $required" }
 }
 

@@ -8,7 +8,7 @@ sample: id, text, row{decode_ms, audio_s}); the older run_eval.py lines
 (id, text, audio_s, decode_ms at top level) are read as well.
 
     python3 scripts/benchmark_asr.py benchmarks/fa_nursing_synthetic/manifest.toml \\
-        --binary target/release/sones --biasing on --cache on.jsonl --out on.json
+        --binary target/release/sones-cli --biasing on --cache on.jsonl --out on.json
     python3 scripts/score_synthetic.py benchmarks/fa_nursing_synthetic/manifest.toml off.jsonl on.jsonl
 
 Splits: `dev` / `test` from the sample categories, `anti` for plain_* samples (no

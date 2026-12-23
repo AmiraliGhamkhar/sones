@@ -5,7 +5,7 @@
 At the owner's direction (2026-12-14) the release candidate ships an
 **unsigned** Inno Setup installer next to the portable zip:
 
-- `stage_package.ps1` stages the package folder (sones.exe, `models/`,
+- `stage_package.ps1` stages the package folder (sones.exe, sones-cli.exe, `models/`,
   `LICENSE.txt`, `THIRD_PARTY_NOTICES.txt`, `SOURCE.txt`,
   `config.example.toml`, `README-fa.txt`) — the zip's content and the
   installer's payload.
@@ -14,7 +14,7 @@ At the owner's direction (2026-12-14) the release candidate ships an
   `sones-setup-<version>-x64.exe`.
 - `smoke_installer.ps1` installs it silently (`/VERYSILENT /CURRENTUSER`),
   checks files, Start Menu shortcut and uninstall registration, runs the
-  installed `sones.exe` offline, then uninstalls silently and checks cleanup.
+  installed `sones-cli.exe` offline, then uninstalls silently and checks cleanup.
 
 CI runs all three on every push/PR (artifact `sones-setup-windows-x64`);
 `release.yml` runs them on a `v*` tag and attaches the installer, the zip,

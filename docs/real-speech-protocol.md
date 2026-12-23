@@ -7,7 +7,8 @@ This protocol measures the app on **real clinician and nurse voices**
 without ever handling patient data. Until it has been run and reported,
 sones must be described as *not clinically validated*.
 
-The tooling is built into `sones.exe`:
+The tooling is built into `sones-cli.exe` (the console executable next to
+`sones.exe`; the commands below call it `sones`):
 
 | Command | What it does |
 |---|---|
@@ -65,12 +66,12 @@ voice or a sentence with anything used for tuning. CI pins the split
 ## 3. Before the first session (once)
 
 1. **Install** the release build (installer from the GitHub release; the
-   default per-user install puts `sones.exe` and `models\` in
+   default per-user install puts `sones.exe`, `sones-cli.exe` and `models\` in
    `%LOCALAPPDATA%\Programs\Sones\`). Open **Windows Terminal / PowerShell**
    (Windows Terminal shows Persian text best) and make the command short:
 
    ```powershell
-   Set-Alias sones "$env:LOCALAPPDATA\Programs\Sones\sones.exe"
+   Set-Alias sones "$env:LOCALAPPDATA\Programs\Sones\sones-cli.exe"
    sones --version
    sones eval splits
    ```

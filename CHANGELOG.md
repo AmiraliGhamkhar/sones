@@ -12,6 +12,19 @@ the format follows [Keep a Changelog](https://keepachangelog.com/).
   («آسپرین (aspirin)»). A user `config.toml` that sets `term_style` keeps
   its value; `"bilingual"` is still available. Numbers, doses, units and
   negations are unchanged (same fidelity tests in both styles).
+- **No console (CMD) window when Sones starts.** `sones.exe` release builds
+  use the Windows GUI subsystem. Its log goes to
+  `%LOCALAPPDATA%\Sones\logs\sones.log` (moved to `sones.log.1` above
+  2 MB; no dictated text), and a fatal start-up error (bad config, missing
+  model, …) is shown in a Persian message box instead of vanishing.
+- New console executable **`sones-cli.exe`** with the same options
+  (`--version`, `--transcribe`, `--devices`, `--licenses`, `eval`, …) for
+  scripts, tests and benchmarks; without arguments it runs the desktop app
+  with its log on the console. `sones.exe` still accepts the options (it
+  attaches to the parent console), but a shell does not wait for a windowed
+  executable, so scripts use `sones-cli.exe`. The zip and the installer
+  ship both; CI, the release workflow and the installer smoke test use
+  `sones-cli.exe` and check that `sones.exe` is a GUI-subsystem executable.
 
 ## [0.3.2] — 2026-12-22
 

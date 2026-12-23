@@ -22,6 +22,25 @@ pub fn is_windows() -> bool {
 
 static SHUTDOWN: OnceLock<ShutdownHandle> = OnceLock::new();
 
+/// `sones.exe` started with a command-line option: attach to the console
+/// of the process that started it (a terminal), so `--version`, `--help`
+/// and the other options print there. No-op when there is none, when the
+/// output is redirected already, and off Windows.
+pub fn attach_parent_console() {
+    #[cfg(windows)]
+    win32::attach_parent_console();
+}
+
+/// Show a fatal start-up error in a message box (right-to-left Persian
+/// text). `sones.exe` has no console, so without it a start-up failure
+/// would be silent. Off Windows the caller's stderr message is enough.
+pub fn show_fatal_error(message: &str) {
+    #[cfg(windows)]
+    win32::message_box_error(message);
+    #[cfg(not(windows))]
+    let _ = message;
+}
+
 /// Install OS-level graceful-shutdown handling (Ctrl+C, Ctrl+Break, console
 /// close on Windows; SIGINT/SIGTERM on Unix). Safe to call once at startup;
 /// later calls keep the first handle and succeed.
@@ -89,6 +108,55 @@ mod win32 {
             }
             _ => 0,
         }
+    }
+
+    const ATTACH_PARENT_PROCESS: Dword = u32::MAX;
+    const MB_ICONERROR: u32 = 0x0000_0010;
+    const MB_RIGHT: u32 = 0x0008_0000;
+    const MB_RTLREADING: u32 = 0x0010_0000;
+    const MB_SETFOREGROUND: u32 = 0x0001_0000;
+
+    const STD_OUTPUT_HANDLE: Dword = -11i32 as Dword;
+
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn AttachConsole(process_id: Dword) -> Bool;
+        fn GetStdHandle(std_handle: Dword) -> *mut core::ffi::c_void;
+    }
+
+    #[link(name = "user32")]
+    unsafe extern "system" {
+        fn MessageBoxW(
+            hwnd: *mut core::ffi::c_void,
+            text: *const u16,
+            caption: *const u16,
+            kind: u32,
+        ) -> i32;
+    }
+
+    pub(super) fn attach_parent_console() {
+        // Output redirected to a file or pipe: the inherited handles work
+        // already; leave them alone.
+        let out = unsafe { GetStdHandle(STD_OUTPUT_HANDLE) };
+        if !out.is_null() && out as isize != -1 {
+            return;
+        }
+        // Fails harmlessly when there is no parent console; std reads the
+        // standard handles on every write.
+        let _ = unsafe { AttachConsole(ATTACH_PARENT_PROCESS) };
+    }
+
+    pub(super) fn message_box_error(message: &str) {
+        let text: Vec<u16> = message.encode_utf16().chain(Some(0)).collect();
+        let caption: Vec<u16> = "Sones".encode_utf16().chain(Some(0)).collect();
+        let _ = unsafe {
+            MessageBoxW(
+                core::ptr::null_mut(),
+                text.as_ptr(),
+                caption.as_ptr(),
+                MB_ICONERROR | MB_RIGHT | MB_RTLREADING | MB_SETFOREGROUND,
+            )
+        };
     }
 
     pub(super) fn install_ctrl_handler() -> Result<(), crate::Error> {
