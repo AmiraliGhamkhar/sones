@@ -22,6 +22,12 @@ the format follows [Keep a Changelog](https://keepachangelog.com/).
   آپاندکتومی, Bed Side Up, IV-Line, ویزیت. Evidence:
   `data/eval/reports/eval-dev-*.md`; regression cases in
   `tests/real_speech_test1.rs`.
+- **Clinical review notice** (`processing.review_warnings`,
+  `review_negations`, both on by default): the caret bubble asks for a
+  review when a finished sentence has an implausible vital sign («SpO2 7%»),
+  a lost temperature number («T3 سانتی‌گراد»), a garbled blood pressure
+  («بی P-3 روی 85»), «CVC» among lab tests, or a negation. Text is never
+  changed; the log records only the flag kinds.
 - «سایز ۲۰ جی/چی» → `20G` (catheter gauge, 14–26 only, after «سایز»).
 
 ### Changed
