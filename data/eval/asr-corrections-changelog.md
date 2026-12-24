@@ -58,3 +58,14 @@ never valid evidence.
   set. Re-check every rule against the first real dev run; remove a rule
   that never fires on real dev speech or that fires wrongly.
 - dev report: none (baseline)
+
+### 2026-12-24 — real-speech corrections from test1 (first Windows session)
+- fingerprint: `381de515dd225ba3`
+- change: 61 safe_lexical rules (medium confidence) for recognizer spellings
+  of آنژین ناپایدار, آنژیوکت, ISBAR, SpO2, میوکارد, تورگور پوستی, مخاط دهان,
+  نوروواسکولار, مردمک‌ها, تیروئید, OOB, فلبیت, سرم, عارضه دارویی, علائم حیاتی,
+  پرشدگی مویرگی, ترشحات, آپاندکتومی, Bed Side Up, IV-Line, ویزیت, with variants.
+- dev-set evidence: test1, 1 speaker, Windows 11 + Word, 2026-12-24; each
+  source appeared in the typed text for the dictated term. Manual comparison,
+  no audio kept (see the report); regression cases in tests/real_speech_test1.rs.
+- dev report: eval-dev-1798124767.md

@@ -26,6 +26,9 @@
 //!   number here; a bare «درجه» stays as dictated (it may be an angle or a
 //!   grade, and the guard treats it as a different unit from `°C`).
 //!
+//! * **Catheter gauge** (owner, 2026-12-24): «سایز ۲۰ جی» (also heard
+//!   «چی») → `20G`, only for a whole number 14–26 right after «سایز».
+//!
 //! The stage runs after terminology and before the formatter, on committed
 //! sentences only. It never changes a digit, a unit (the fidelity guard
 //! treats «سی سی» and `mL` as the same unit) or a negation, and it is
@@ -216,6 +219,9 @@ fn apply_line(line: &str) -> String {
     mmhg(out).join(" ")
 }
 
+/// The letter G as dictated after a catheter size («جی», heard «چی»).
+const GAUGE_LETTERS: &[&str] = &["جی", "چی", "g"];
+
 /// Vital-sign labels the terminology stage writes, lowercased.
 const PER_MINUTE_LABELS: &[&str] = &["pr", "rr", "hr"];
 
@@ -270,6 +276,18 @@ fn vital_labels(words: Vec<String>) -> Vec<String> {
                 i = k + 2;
                 continue;
             }
+        }
+        // «سایز ۲۰ جی» → `20G` (IV catheter gauge, owner 2026-12-24): only
+        // a whole number 14–26 after «سایز» and before the letter name.
+        if label == "سایز"
+            && n + 1 < w.len()
+            && is_bare_digits(w[n])
+            && w[n].parse::<u32>().is_ok_and(|g| (14..=26).contains(&g))
+            && GAUGE_LETTERS.contains(&core(w[n + 1]).as_str())
+        {
+            out.push(with_trailing(&format!("{}G", w[n]), w[n + 1]));
+            i = n + 2;
+            continue;
         }
         if label == "bp"
             && n + 2 < w.len()
