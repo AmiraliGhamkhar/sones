@@ -325,6 +325,12 @@ pub struct ProcessingConfig {
     /// Persian words and adds the English term after them in parentheses
     /// («فشار خون (BP)»). ASR-misrecognition fixes always replace.
     pub term_style: String,
+    /// Show a review notice in the bubble when a finished sentence has an
+    /// implausible vital sign, a lost temperature number, a garbled blood
+    /// pressure or a suspicious abbreviation. Text is never changed.
+    pub review_warnings: bool,
+    /// With `review_warnings`: also notice every negation («ندارد», «نشد»).
+    pub review_negations: bool,
 }
 
 impl ProcessingConfig {
@@ -543,6 +549,8 @@ impl Default for ProcessingConfig {
             enable_context_dependent_terms: false,
             remove_fillers: true,
             term_style: "replace".into(),
+            review_warnings: true,
+            review_negations: true,
         }
     }
 }

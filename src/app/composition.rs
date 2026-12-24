@@ -29,7 +29,7 @@ use crate::injection::{
 
 use super::live::{LiveDelivery, compose_segment};
 use super::stream::{AppendPlan, Correction, StreamState, StreamedSentence, plan_append};
-use crate::processing::{NormalizeOptions, Pipeline, TermStyle};
+use crate::processing::{NormalizeOptions, Pipeline, TermStyle, review};
 use crate::ui::floating::{
     UiAction, UiMailbox, UiSnapshot, copied_message_fa, diverged_message_fa, error_message_fa,
     untyped_text_message_fa,
@@ -421,6 +421,21 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
         Ok(outcome)
     }
 
+    /// Clinical review notice for a finished sentence (text never changed;
+    /// only the flag kinds are logged, never the words).
+    fn review_sentence(&mut self, text: &str) {
+        let processing = &self.config.processing;
+        if !processing.enabled || !processing.review_warnings {
+            return;
+        }
+        let flags = review::review_flags(text, processing.review_negations);
+        if let Some(notice) = review::notice_fa(&flags) {
+            let kinds: Vec<&str> = flags.iter().map(review::ReviewFlag::kind).collect();
+            tracing::info!(flags = ?kinds, "sentence flagged for clinical review");
+            self.last_error_fa = Some(notice);
+        }
+    }
+
     /// On-stop mode: post-process the whole committed transcript and make
     /// one guarded injection into the target captured at Start.
     fn stop_deliver_once(&mut self) -> StopOutcome {
@@ -431,6 +446,7 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
         } else {
             committed
         };
+        self.review_sentence(&final_text);
 
         let delivery = if final_text.is_empty() {
             None
@@ -1113,6 +1129,7 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
             return Ok(0);
         };
         self.live.record(&segment);
+        self.review_sentence(&segment);
 
         if self.config.injection.streaming() && self.finish_streamed(&segment) {
             if self.follows_focus() {
