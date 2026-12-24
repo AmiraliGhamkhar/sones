@@ -5,6 +5,22 @@ the format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed
+- **No more duplicated sentences** (first real Windows test, Word): in
+  streaming mode, when the words typed while speaking changed at the end and
+  could not be erased safely (tail over `stream_max_backspace`, or any
+  keyboard/mouse input), the final words were appended after the wrong ones,
+  so the field held both versions. Now nothing more is typed: the final
+  sentence is kept as untyped text and a notice asks for a review.
+
+### Changed
+- `injection.mode` default `"streaming"` → `"live"`: each sentence is typed
+  once, when final, with no Backspace corrections. Streaming stays opt-in;
+  a `config.toml` that sets `mode` keeps its value.
+- `injection.stream_stable_ms` default 600 → 1200 ms (fewer corrections).
+- Log lines for streamed corrections include the streamed and final lengths
+  (no transcript text).
+
 ## [0.3.3] — 2026-12-23
 
 Pre-release. Not approved for distribution: the release approval gate

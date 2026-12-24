@@ -1470,7 +1470,7 @@ fn streaming_divergence_erases_only_its_own_tail_and_types_the_final_sentence() 
 }
 
 #[test]
-fn streaming_divergence_after_user_input_appends_and_never_erases() {
+fn streaming_divergence_after_user_input_never_erases_and_never_duplicates() {
     let focus = make_current(10, 11, "Edit", true, true, 0);
     let (mut app, h) = correction_core(focus, diverging_script(), |_| {});
     app.start().unwrap();
@@ -1484,10 +1484,14 @@ fn streaming_divergence_after_user_input_appends_and_never_erases() {
         "erased after user input: {:?}",
         erased(&h)
     );
-    // Nothing is erased; the final words after the common prefix follow.
-    assert_eq!(field(&h), "alpha bravoX brave charlie.");
-    assert!(app.review_recovery().unwrap().is_empty());
-    assert!(app.ui_snapshot().error_fa.is_none());
+    // Nothing is erased and nothing more is typed (no duplicate words);
+    // the final sentence is kept as untyped text with a review notice.
+    assert_eq!(field(&h), "alpha bravoX");
+    assert_eq!(
+        app.review_recovery().unwrap(),
+        vec!["alpha brave charlie.".to_string()]
+    );
+    assert!(app.ui_snapshot().error_fa.is_some());
     let _ = std::fs::remove_dir_all(h.dir);
 }
 
@@ -1538,7 +1542,7 @@ fn streaming_divergence_in_a_field_that_became_a_password_field_erases_nothing()
 }
 
 #[test]
-fn streaming_divergence_longer_than_the_cap_appends() {
+fn streaming_divergence_longer_than_the_cap_types_nothing_more() {
     let focus = make_current(10, 11, "Edit", true, true, 0);
     let (mut app, h) = correction_core(focus, diverging_script(), |config| {
         config.injection.stream_max_backspace = 4;
@@ -1547,8 +1551,12 @@ fn streaming_divergence_longer_than_the_cap_appends() {
     pump_until(&mut app, |_| field(&h).contains("bravo"));
     app.stop().unwrap();
     assert!(erased(&h).is_empty(), "{:?}", erased(&h));
-    assert_eq!(field(&h), "alpha bravo brave charlie.");
-    assert!(app.review_recovery().unwrap().is_empty());
+    assert_eq!(field(&h), "alpha bravo");
+    assert_eq!(
+        app.review_recovery().unwrap(),
+        vec!["alpha brave charlie.".to_string()]
+    );
+    assert!(app.ui_snapshot().error_fa.is_some());
     let _ = std::fs::remove_dir_all(h.dir);
 }
 
@@ -1562,8 +1570,11 @@ fn streaming_append_mode_never_erases() {
     pump_until(&mut app, |_| field(&h).contains("bravo"));
     app.stop().unwrap();
     assert!(erased(&h).is_empty(), "{:?}", erased(&h));
-    assert_eq!(field(&h), "alpha bravo brave charlie.");
-    assert!(app.review_recovery().unwrap().is_empty());
+    assert_eq!(field(&h), "alpha bravo");
+    assert_eq!(
+        app.review_recovery().unwrap(),
+        vec!["alpha brave charlie.".to_string()]
+    );
     let _ = std::fs::remove_dir_all(h.dir);
 }
 
