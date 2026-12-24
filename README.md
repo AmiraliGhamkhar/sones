@@ -115,6 +115,17 @@ true` is a safe way to get glosses for everyday words such as فشار خون,
 قند خون or نبض; with `"replace"` keep it `false`, or those everyday words
 are rewritten everywhere.
 
+### Clinical review notice (`processing.review_warnings`)
+
+Since v0.3.4 the caret bubble shows «بازبینی کنید: …» when a finished
+sentence has an implausible vital sign («SpO2 7%», «T 50», «PR 8/min»), a
+temperature whose number was lost («T3 سانتی‌گراد»), a garbled blood
+pressure («بی P-3 روی 85», «BP 85/140») or «CVC» among lab tests (probably
+CBC). With `review_negations = true` (default) every negation («ندارد»,
+«نداشت», «نشد», «نیست») is noticed too, because the recognizer can turn
+«دارد» into «ندارد». **The text is never changed**; the log records only
+the kind of flag, never the words.
+
 ### Live injection (`injection.mode`)
 
 - `mode = "live"` (default since v0.3.4): each sentence is typed exactly

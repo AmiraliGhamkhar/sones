@@ -1620,3 +1620,29 @@ fn streaming_numbers_and_negations_are_never_typed_early_so_never_erased() {
     assert_eq!(erased(&h), vec![(11, 4)]);
     let _ = std::fs::remove_dir_all(h.dir);
 }
+
+#[test]
+fn implausible_vital_sign_shows_a_review_notice_and_types_the_text_unchanged() {
+    let focus = make_current(10, 11, "Edit", true, true, 0);
+    let script = ScriptedEngine::builder()
+        .finish_with(vec![AsrEvent::Committed(vec![
+            word("SpO2", 0.0, 0.3),
+            word("7", 0.3, 0.6),
+            word("درصد.", 0.6, 0.9),
+        ])])
+        .build_factory(&["fa"]);
+    let (mut app, sent, _focus, dir, _fail) =
+        build_core_cfg(focus, MockFailures::default(), "live", script, |config| {
+            config.processing.enabled = true
+        });
+    app.start().unwrap();
+    app.stop().unwrap();
+    // The number is typed exactly as recognized; only a notice is shown.
+    assert!(typed(&sent).contains('7'), "{}", typed(&sent));
+    let notice = app.ui_snapshot().error_fa.expect("review notice");
+    assert!(
+        notice.contains("SpO2") && notice.contains("بازبینی"),
+        "{notice}"
+    );
+    let _ = std::fs::remove_dir_all(dir);
+}

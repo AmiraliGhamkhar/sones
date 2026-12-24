@@ -67,6 +67,7 @@ pub mod lexicon;
 pub mod negation;
 pub mod normalize;
 pub mod numbers;
+pub mod review;
 /// Spoken decimals («۳۸ ممیز پنج دهم») joined into written ones (38.5).
 pub mod spoken_numbers;
 pub mod terminology;

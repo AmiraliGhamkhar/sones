@@ -163,6 +163,15 @@ remove_fillers = true
 # rewrite everyday words (فشار خون, قند خون, نبض) everywhere. In bilingual
 # mode it is safe: the Persian word always stays.
 term_style = "replace"
+# Review notice in the caret bubble (since v0.3.4). Text is NEVER changed:
+# the notice only asks you to re-check a finished sentence when it has an
+# implausible vital sign («SpO2 7%», «T 50»), a temperature whose number was
+# lost («T3 سانتی‌گراد»), a garbled blood pressure («بی P-3 روی 85») or
+# «CVC» among lab tests (probably CBC).
+review_warnings = true
+# Also notice every negation («ندارد», «نداشت», «نشد», «نیست»): the
+# recognizer can turn «دارد» into «ندارد». Set false if it is too frequent.
+review_negations = true
 
 [injection]
 # When dictated text is typed into the target captured at Start:
