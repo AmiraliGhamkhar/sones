@@ -108,3 +108,439 @@ to = "پنی\u200Cسیلین"
 category = "safe_lexical"
 confidence = "high"
 evidence = "allergy_21_f, allergy_21_m"
+
+# Real-speech corrections (2026-12-24): first real Windows session,
+# one speaker reading the test1 script in Word (see
+# data/eval/asr-corrections-changelog.md and data/eval/reports/eval-dev-1798124767.md).
+# Each source is not a Persian word or phrase a nurse would write; variants
+# cover the spellings the recognizer and the speaker's accent produce.
+
+[[rules]]
+from = "آن ژن ناپایدار"
+to = "آنژین ناپایدار"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "آن ژین ناپایدار"
+to = "آنژین ناپایدار"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "آنژن ناپایدار"
+to = "آنژین ناپایدار"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+
+[[rules]]
+from = "آن ژوکت"
+to = "آنژیوکت"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "آنژوکت"
+to = "آنژیوکت"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "آن جاکت"
+to = "آنژیوکت"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "آنجاکت"
+to = "آنژیوکت"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "آنژیو کت"
+to = "آنژیوکت"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "آن ژیوکت"
+to = "آنژیوکت"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "آیسبار"
+to = "آیزبار"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+
+[[rules]]
+from = "آیس بار"
+to = "آیزبار"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "ایسبار"
+to = "آیزبار"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "ایس بار"
+to = "آیزبار"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "آیزبر"
+to = "آیزبار"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "اسپیوتو"
+to = "اس پی او تو"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "اسپیوتون"
+to = "اس پی او تو"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "سپیوتو"
+to = "اس پی او تو"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "اس پیوتو"
+to = "اس پی او تو"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "اسپی او تو"
+to = "اس پی او تو"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "اس بی او تو"
+to = "اس پی او تو"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "میوکارت"
+to = "میوکارد"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "ترور پوستی"
+to = "تورگور پوستی"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "تورور پوستی"
+to = "تورگور پوستی"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "تورگر پوستی"
+to = "تورگور پوستی"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "تورگو پوستی"
+to = "تورگور پوستی"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "مخاطب دهان"
+to = "مخاط دهان"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "نوروبسکولار"
+to = "نوروواسکولار"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "نورو واسکولار"
+to = "نوروواسکولار"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "نوروبیسکولار"
+to = "نوروواسکولار"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "مردم اکها"
+to = "مردمک\u200Cها"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+
+[[rules]]
+from = "مردمکها"
+to = "مردمک\u200Cها"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "مردم اک ها"
+to = "مردمک\u200Cها"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "هیروید"
+to = "تیروئید"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "تیروید"
+to = "تیروئید"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "بیمار او بی با کمک"
+to = "بیمار او او بی با کمک"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "بیمار OB با کمک"
+to = "بیمار او او بی با کمک"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "فلپیت"
+to = "فلبیت"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "فلیبیت"
+to = "فلبیت"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "سروم در جریان"
+to = "سرم در جریان"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "حارظه دارویی"
+to = "عارضه دارویی"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "عارظه دارویی"
+to = "عارضه دارویی"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "علام حیاتی"
+to = "علائم حیاتی"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "پرسشی مویرگی"
+to = "پرشدگی مویرگی"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "پرشتگی مویرگی"
+to = "پرشدگی مویرگی"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "پر شدگی مویرگی"
+to = "پرشدگی مویرگی"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "تراشهات"
+to = "ترشحات"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "ترشهات"
+to = "ترشحات"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "آپندکتومی"
+to = "آپاندکتومی"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "اپاندکتومی"
+to = "آپاندکتومی"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "سانتوراد"
+to = "سانتی\u200Cگراد"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "سانتیگراد"
+to = "سانتی\u200Cگراد"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "سانتی گرد"
+to = "سانتی\u200Cگراد"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "بتساید آپ"
+to = "بد ساید آپ"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "بت ساید آپ"
+to = "بد ساید آپ"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "بدسایت آپ"
+to = "بد ساید آپ"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "آی وی لاینز"
+to = "آی وی لاین"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "IV لاینز"
+to = "آی وی لاین"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "IV لاین"
+to = "آی وی لاین"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "آیوی لاین"
+to = "آی وی لاین"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "نوبت ویز بعدی"
+to = "نوبت ویزیت بعدی"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"
+
+[[rules]]
+from = "ایسکمی میوکار"
+to = "ایسکمی میوکارد"
+category = "safe_lexical"
+confidence = "medium"
+evidence = "real_dev_test1_2026-12-24"

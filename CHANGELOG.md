@@ -13,6 +13,17 @@ the format follows [Keep a Changelog](https://keepachangelog.com/).
   so the field held both versions. Now nothing more is typed: the final
   sentence is kept as untyped text and a notice asks for a review.
 
+### Added
+- **Real-speech corrections** from the first Windows session (test1): 61
+  recognizer spellings with their variants are restored before terminology —
+  آنژین ناپایدار, آنژیوکت, ISBAR, SpO2 («اسپیوتو», «سپیوتو»…), میوکارد,
+  تورگور پوستی, مخاط دهان, نوروواسکولار, مردمک‌ها, تیروئید, OOB («بیمار او بی
+  با کمک»), فلبیت, سرم, عارضه دارویی, علائم حیاتی, پرشدگی مویرگی, ترشحات,
+  آپاندکتومی, Bed Side Up, IV-Line, ویزیت. Evidence:
+  `data/eval/reports/eval-dev-*.md`; regression cases in
+  `tests/real_speech_test1.rs`.
+- «سایز ۲۰ جی/چی» → `20G` (catheter gauge, 14–26 only, after «سایز»).
+
 ### Changed
 - `injection.mode` default `"streaming"` → `"live"`: each sentence is typed
   once, when final, with no Backspace corrections. Streaming stays opt-in;
