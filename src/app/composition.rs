@@ -31,7 +31,8 @@ use super::live::{LiveDelivery, compose_segment};
 use super::stream::{AppendPlan, Correction, StreamState, StreamedSentence, plan_append};
 use crate::processing::{NormalizeOptions, Pipeline, TermStyle};
 use crate::ui::floating::{
-    UiAction, UiMailbox, UiSnapshot, copied_message_fa, diverged_message_fa, error_message_fa, untyped_text_message_fa,
+    UiAction, UiMailbox, UiSnapshot, copied_message_fa, diverged_message_fa, error_message_fa,
+    untyped_text_message_fa,
 };
 
 /// Minimum spacing between focus probes while sentences are pending
