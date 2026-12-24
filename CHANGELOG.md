@@ -5,6 +5,12 @@ the format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.3.4] — 2026-12-24
+
+Pre-release. Not approved for distribution: the release approval gate
+(`packaging/release-approval.toml`) is still blocked on licensing. Built
+from the first real Windows test (Word); not yet re-tested on Windows.
+
 ### Fixed
 - **No more duplicated sentences** (first real Windows test, Word): in
   streaming mode, when the words typed while speaking changed at the end and

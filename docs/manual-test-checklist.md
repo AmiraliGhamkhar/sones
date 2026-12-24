@@ -1,4 +1,4 @@
-# Manual test checklist (Windows) — v0.3.3
+# Manual test checklist (Windows) — v0.3.4
 
 For testing the release candidate on a real Windows PC. Automated Windows CI
 already covers live typing into a standard EDIT and a RichEdit control,
@@ -49,7 +49,7 @@ the sentences in §0.
 
 - [ ] Unzip `sones-windows-x64` (CI artifact or release zip) into a folder,
       e.g. `C:\sones`. `sones.exe` sits next to the `models` folder.
-- [ ] Run `sones-cli.exe --version` in a terminal: it prints `0.3.3`.
+- [ ] Run `sones-cli.exe --version` in a terminal: it prints `0.3.4`.
 - [ ] Run `sones-cli.exe --devices`: your microphone is listed.
 - [ ] Start `sones.exe` (double-click): **no console (CMD) window opens**,
       and `%LOCALAPPDATA%\Sones\logs\sones.log` is created. A round microphone button appears
