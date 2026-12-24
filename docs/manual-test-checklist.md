@@ -21,14 +21,16 @@ password managers, remote-desktop/Citrix viewers and windows running as
 administrator are always refused (`[injection] deny_apps`, see
 `config.example.toml`).
 
-**Streaming, caret bubble and bilingual terms (rc.3/rc.4).** By default
-(`injection.mode = "streaming"`) words appear while you speak, already
+**Streaming, caret bubble and bilingual terms (rc.3/rc.4).** The default
+is now `injection.mode = "live"` (each sentence typed once, when final). With
+`injection.mode = "streaming"` (opt-in) words appear while you speak, already
 processed: a term appears as its English term («آسپرین» → `aspirin`; with
 `term_style = "bilingual"`, «آسپرین (aspirin)») once the next word is known; numbers, doses and negations appear only once the
 sentence is final. If the recognizer changes a word it already typed, Sones
 erases just that tail of *its own* text and types the final sentence
 (`stream_correction = "replace"`), unless you typed or clicked meanwhile —
-then it appends instead and erases nothing. If you switch windows
+then it types nothing more (never both versions), keeps the final sentence
+as untyped text and shows a review notice. If you switch windows
 mid-sentence, typing stops and the rest of that sentence goes to
 untyped text («کپی متن تایپ‌نشده» in the menu). A small bubble next to the cursor shows the words still
 being recognized and any error message; it only displays text.

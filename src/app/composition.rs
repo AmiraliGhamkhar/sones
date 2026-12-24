@@ -31,7 +31,7 @@ use super::live::{LiveDelivery, compose_segment};
 use super::stream::{AppendPlan, Correction, StreamState, StreamedSentence, plan_append};
 use crate::processing::{NormalizeOptions, Pipeline, TermStyle};
 use crate::ui::floating::{
-    UiAction, UiMailbox, UiSnapshot, copied_message_fa, error_message_fa, untyped_text_message_fa,
+    UiAction, UiMailbox, UiSnapshot, copied_message_fa, diverged_message_fa, error_message_fa, untyped_text_message_fa,
 };
 
 /// Minimum spacing between focus probes while sentences are pending
@@ -640,7 +640,10 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
     ///   control focused and valid, no user input since the sentence's
     ///   first chunk, tail within `stream_max_backspace`, no number or
     ///   negation in it, unambiguous Backspace count); otherwise nothing is
-    ///   erased and the final words after the common prefix are typed.
+    ///   erased and nothing more is typed: appending the final words after
+    ///   the wrong ones left both versions in the field (duplicated text in
+    ///   the first real Windows test), so the final sentence is kept as
+    ///   untyped text and the user is asked to review the last sentence.
     ///
     /// Recovery is only for real safety refusals: typing stopped (the bound
     /// target changed or delivery failed), the bound field is not focused
@@ -685,6 +688,8 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
                     tracing::info!(
                         erased = count,
                         typed = correction.replace_rest.chars().count(),
+                        streamed = done.typed.chars().count(),
+                        final_chars = segment.chars().count(),
                         "streamed sentence corrected: own diverged tail erased"
                     );
                     self.type_rest(&target, &correction.replace_rest);
@@ -693,9 +698,8 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
                     delivered_units: 0, ..
                 }) => {
                     // Nothing was erased (e.g. a modifier key is held):
-                    // the field is unchanged, so append instead.
-                    tracing::info!("streamed sentence: Backspace not sent; appending instead");
-                    self.type_rest(&target, &correction.append_rest);
+                    // appending would duplicate the changed words.
+                    self.hold_diverged(&correction, "Backspace not sent", &done, segment, &target);
                 }
                 Err(reason) => {
                     tracing::warn!(
@@ -705,16 +709,31 @@ impl<H: CaptureHost, P: InjectionPlatform> ApplicationCore<H, P> {
                     self.refuse_rest(&correction.full, reason, &target);
                 }
             },
-            Err(why) => {
-                tracing::info!(
-                    why,
-                    kept = correction.keep,
-                    "streamed text diverged; appending the final words without erasing"
-                );
-                self.type_rest(&target, &correction.append_rest);
-            }
+            Err(why) => self.hold_diverged(&correction, why, &done, segment, &target),
         }
         true
+    }
+
+    /// A streamed sentence whose typed words are wrong and cannot be
+    /// erased safely: type nothing more (never both versions), keep the
+    /// final sentence as untyped text and ask for a review.
+    fn hold_diverged(
+        &mut self,
+        correction: &Correction,
+        why: &'static str,
+        done: &StreamedSentence,
+        segment: &str,
+        target: &FocusTarget,
+    ) {
+        tracing::warn!(
+            why,
+            kept = correction.keep,
+            streamed = done.typed.chars().count(),
+            final_chars = segment.chars().count(),
+            "streamed text diverged and cannot be corrected safely; nothing appended, final sentence kept as untyped text"
+        );
+        self.park_text(&correction.full, RefuseReason::StreamedTextDiverged, target);
+        self.last_error_fa = Some(diverged_message_fa().into());
     }
 
     /// Backspaces needed to erase the diverged tail of a streamed sentence,

@@ -238,6 +238,12 @@ pub fn untyped_text_message_fa() -> &'static str {
     "متن تایپ نشد چون فیلد متنی فعالی نبود. متن نگه داشته شد: از منوی دکمه «کپی متن تایپ‌نشده» را بزنید و در فیلد مقصد Ctrl+V بزنید."
 }
 
+/// Persian notice when a sentence typed while speaking changed at the end
+/// and could not be corrected safely (nothing more was typed).
+pub fn diverged_message_fa() -> &'static str {
+    "جمله‌ی آخر هنگام صحبت تایپ شد ولی متن نهایی فرق داشت و اصلاح خودکار امن نبود؛ چیزی اضافه تایپ نشد. جمله را بازبینی کنید. متن نهایی نگه داشته شد: «کپی متن تایپ‌نشده»."
+}
+
 /// Persian notice after the untyped text was copied to the clipboard.
 pub fn copied_message_fa() -> &'static str {
     "متن تایپ‌نشده کپی شد؛ در فیلد مقصد Ctrl+V بزنید."

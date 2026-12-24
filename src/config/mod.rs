@@ -563,7 +563,7 @@ impl Default for UiConfig {
 impl Default for InjectionConfig {
     fn default() -> Self {
         Self {
-            mode: "streaming".into(),
+            mode: "live".into(),
             target: "follow_focus".into(),
             strategy: "auto".into(),
             clipboard_fallback: true,
@@ -575,7 +575,7 @@ impl Default for InjectionConfig {
                 .iter()
                 .map(|a| a.to_string())
                 .collect(),
-            stream_stable_ms: 600,
+            stream_stable_ms: 1200,
             pending_hold_ms: 3000,
             stream_correction: "replace".into(),
             stream_max_backspace: 60,
@@ -1087,9 +1087,12 @@ mod tests {
     }
 
     #[test]
-    fn injection_mode_defaults_to_streaming_and_is_validated() {
+    fn injection_mode_defaults_to_live_and_is_validated() {
         let cfg = Config::default();
-        assert_eq!(cfg.injection.mode, "streaming");
+        assert_eq!(cfg.injection.mode, "live");
+        assert!(cfg.injection.live() && !cfg.injection.streaming());
+        assert_eq!(cfg.injection.stream_stable_ms, 1200);
+        let cfg = Config::from_toml_str("[injection]\nmode = \"streaming\"\n").unwrap();
         assert!(cfg.injection.live() && cfg.injection.streaming());
         let cfg = Config::from_toml_str("[injection]\nmode = \"live\"\n").unwrap();
         assert!(cfg.injection.live() && !cfg.injection.streaming());

@@ -117,10 +117,12 @@ are rewritten everywhere.
 
 ### Live injection (`injection.mode`)
 
-- `mode = "streaming"` (default): text of the open sentence is typed into
+- `mode = "live"` (default since v0.3.4): each sentence is typed exactly
+  once, after it is final, with no Backspace corrections.
+- `mode = "streaming"` (opt-in): text of the open sentence is typed into
   the field **while you speak**. A word
   becomes ready once the recognizer has kept it unchanged for
-  `injection.stream_stable_ms` (default 600 ms; the newest word waits twice
+  `injection.stream_stable_ms` (default 1200 ms; the newest word waits twice
   as long, and a word continued by a joined sub-word waits for it). What is
   typed is already processed by the medical pipeline (numbers, units, terms,
   fidelity guard): only the part the pipeline writes the same way with and
