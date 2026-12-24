@@ -258,6 +258,12 @@ the kind of flag, never the words.
 
 ## Status
 
+**v0.3.4 — pre-release (2026-12-24).** From the first real Windows test:
+no more duplicated sentences (default `injection.mode = "live"`), a review
+notice for implausible vital signs, lost temperature numbers, garbled blood
+pressure, «CVC» among labs and negations (text never changed), 61
+real-speech recognizer corrections with variants, and «سایز ۲۰ جی» → `20G`.
+
 **v0.3.3 — pre-release (2026-12-23).** Medical terms are written in English
 only by default (`term_style = "replace"`); `sones.exe` opens no console
 window (new `sones-cli.exe` for the command line, log file in
