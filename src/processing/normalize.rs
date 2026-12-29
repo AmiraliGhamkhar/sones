@@ -76,6 +76,9 @@ pub fn normalize_with(text: &str, options: &NormalizeOptions) -> String {
 
     // 5b) Spoken decimals («۳۸ ممیز پنج دهم» -> 38.5); fails closed.
     out = crate::processing::spoken_numbers::join_spoken_decimals(&out, options.digits);
+    // 5c) Spoken integers, halves, «و … دهم» decimals («۵۰ و هشت» -> 58,
+    //     «۳۷ و نیم» -> 37.5, «شش واحد» -> 6 واحد); fails closed.
+    out = crate::processing::spoken_numbers::join_spoken_integers(&out, options.digits);
 
     // 6) Punctuation spacing (skipped around digit contexts).
     out = fix_punctuation_spacing(&out);

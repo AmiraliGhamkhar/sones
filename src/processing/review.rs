@@ -25,6 +25,9 @@ pub enum ReviewFlag {
     SuspiciousTerm(&'static str, &'static str),
     /// A negation word (`ندارد`, `نشد` …).
     Negation(String),
+    /// Two numbers side by side with the second one 30 (`1200 30`): the
+    /// recognizer often hears the unit «سی‌سی» (cc) as 30. Value of the first.
+    CcHeardAsThirty(String),
 }
 
 impl ReviewFlag {
@@ -36,6 +39,7 @@ impl ReviewFlag {
             ReviewFlag::BloodPressureGarbled => "blood_pressure_garbled",
             ReviewFlag::SuspiciousTerm(..) => "suspicious_term",
             ReviewFlag::Negation(_) => "negation",
+            ReviewFlag::CcHeardAsThirty(_) => "cc_heard_as_thirty",
         }
     }
 }
@@ -151,6 +155,10 @@ pub fn review_flags(text: &str, negations: bool) -> Vec<ReviewFlag> {
         if w == "cvc" && lower.iter().any(|x| x.starts_with("آزمایش")) {
             push(ReviewFlag::SuspiciousTerm("CVC", "CBC"), &mut flags);
         }
+        // «سرم 1200 30 در 24 ساعت»: «سی‌سی» heard as 30.
+        if next == "30" && !w.is_empty() && w.chars().all(|c| c.is_ascii_digit()) {
+            push(ReviewFlag::CcHeardAsThirty(words[i].clone()), &mut flags);
+        }
         if negations && is_negation(&words[i]) {
             push(ReviewFlag::Negation(words[i].clone()), &mut flags);
         }
@@ -173,6 +181,9 @@ pub fn notice_fa(flags: &[ReviewFlag]) -> Option<String> {
                 format!("«{heard}» در آزمایش‌ها؛ شاید {likely} بوده")
             }
             ReviewFlag::Negation(w) => format!("جمله نفی دارد («{w}»)"),
+            ReviewFlag::CcHeardAsThirty(v) => {
+                format!("«{v} 30»؛ شاید «{v} سی‌سی» بوده")
+            }
         })
         .collect();
     Some(format!(
@@ -232,6 +243,21 @@ mod tests {
         assert_eq!(kinds("RR 99/min", false), ["implausible_vital"]);
         assert_eq!(kinds("BP 85/140", false), ["blood_pressure_garbled"]);
         assert_eq!(kinds("SpO2 970%", false), ["implausible_vital"]);
+    }
+
+    #[test]
+    fn cc_heard_as_thirty_is_flagged() {
+        assert_eq!(
+            review_flags("سرم 1200 30 در 24 ساعت دریافت کرد.", false),
+            vec![ReviewFlag::CcHeardAsThirty("1200".into())]
+        );
+        assert_eq!(
+            kinds("برون‌ده ادراری 450 30 است", false),
+            ["cc_heard_as_thirty"]
+        );
+        assert!(review_flags("ساعت 10 و 30 دقیقه، 30 سی‌سی", false).is_empty());
+        let msg = notice_fa(&review_flags("450 30", false)).unwrap();
+        assert!(msg.contains("450 سی‌سی"), "{msg}");
     }
 
     #[test]

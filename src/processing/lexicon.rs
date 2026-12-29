@@ -320,7 +320,9 @@ pub fn contains_unit_word(text: &str) -> bool {
 
 /// True when `text` carries a number (digit or number word).
 pub fn has_number(text: &str) -> bool {
-    has_digit(text) || !number_words(text).is_empty()
+    // The key is normalized, which writes spoken numbers as digits
+    // («سی میلی گرم» -> «30 میلی گرم», v0.3.5).
+    has_digit(text) || has_digit(&key(text)) || !number_words(text).is_empty()
 }
 
 fn digit_runs(text: &str) -> Vec<String> {
@@ -604,7 +606,8 @@ mod tests {
         assert_eq!(
             spoken_units("بیست میلی گرم و 5 سی سی و واحد"),
             vec![
-                (Some("بیست".to_string()), "mg"),
+                // the key writes «بیست میلی گرم» as «20 میلی گرم» (v0.3.5)
+                (Some("20".to_string()), "mg"),
                 (Some("5".to_string()), "mL"),
                 (None, "units")
             ]
