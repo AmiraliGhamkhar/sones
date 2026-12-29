@@ -13,7 +13,7 @@
 > |---|---|---|
 > | C-01 executable does not start the production UI | **Resolved** (M2, `920d02b`) | `src/main.rs` `run_interactive` → `app::desktop::run` → `build_windows_core` + `ApplicationService::spawn` + native `ui::overlay::Overlay` |
 > | C-02 legal redistribution gate | **Partly resolved, still open** | Root `LICENSE` (GPL-3.0-or-later) and `license = "GPL-3.0-or-later"` in `Cargo.toml` added (`6827c74`). Still open: `packaging/release-approval.toml` all three gates `blocked`; `packaging/THIRD-PARTY-NOTICES.txt` is a placeholder; every entry of `packaging/dependency-license-manifest.json` is `pending_legal_review`; `third_party/dasp_sample` has no license text file; model rights/attribution not reviewed |
-> | C-03 SPSC queue aliasing | **Repaired; covered by CI tests** | `src/audio/queue.rs` per-slot `UnsafeCell<f32>`; no Miri/sanitizer run |
+> | C-03 SPSC queue aliasing | **Repaired; covered by CI tests** | `src/audio/queue.rs` per-slot `AtomicU32` (no `unsafe`, since 2026-12-29; earlier per-slot `UnsafeCell<f32>`) |
 > | H-01 partial `SendInput` | **Repaired** (no clipboard retry after a short send) | `src/injection/injector.rs` `partial_send`; `tests/injection_core.rs` |
 > | H-02 focus check / `SendInput` not atomic | **Open (inherent to Win32)**, mitigated | Per-sentence window binding, revalidation before every chunk, `GetLastInputInfo` checks (`src/injection/binding.rs`, `focus.rs`) |
 > | H-03 plaintext recovery in roaming `%APPDATA%` | **Resolved** (M3, `f0f242b`) | DPAPI current-user sealing in `src/injection/protect.rs`; store in `%LOCALAPPDATA%\Sones\recovery.bin` (`config::local_data_dir`) |
@@ -141,6 +141,10 @@ Audit scope: current worktree on `arena/c49c5b90-sones`, including the prior Pha
 ## C. Focused remediation performed
 
 1. **SPSC storage aliasing:** `src/audio/queue.rs` now allocates per-sample `UnsafeCell<f32>` cells and reads/writes individual cells rather than making whole-buffer shared/mutable references concurrently.
+   *Update 2026-12-29:* the slots are now `AtomicU32` (sample bits, relaxed
+   loads/stores ordered by the head/tail acquire/release pairs). The queue has
+   no `unsafe` and no `unsafe impl Sync`, so a misuse of its safe API (two
+   producers) can no longer cause undefined behaviour.
 2. **Partial input retry:** `src/injection/injector.rs` now avoids automatic clipboard fallback after a short `SendInput` insertion. `tests/injection_core.rs` has new/updated tests for partial BMP delivery and a short count inside a surrogate pair. These changes are not compiled or tested in Rust here.
 3. **Dead field:** removed the write-only `CpalStream.started` field and assignments from `src/audio/cpal_host.rs`.
 

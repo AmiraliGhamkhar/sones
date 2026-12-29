@@ -13,6 +13,10 @@ the format follows [Keep a Changelog](https://keepachangelog.com/).
   `&mut` to the same state (undefined behaviour; the menu command could act
   on a stale state). A re-entrant message that finds the state busy now gets
   default handling. Behaviour is otherwise unchanged.
+- Audio queue: sample slots are now atomics, so the queue has no `unsafe`
+  code and no `unsafe impl Sync`. Its safe API could previously cause a data
+  race (undefined behaviour) if two threads pushed at once; the app never
+  did, but nothing prevented it. Audio data and ordering are unchanged.
 
 ## [0.3.5] — 2026-12-29
 
