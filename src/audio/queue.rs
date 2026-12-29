@@ -4,6 +4,12 @@
 //! session/ASR side (consumer) pops them. The queue is a lock-free ring of
 //! `f32` frames with free-running `AtomicU64` head/tail counters:
 //!
+//! * **No `unsafe`**: each slot is an `AtomicU32` holding the sample's
+//!   bits (relaxed loads/stores compile to plain moves). The SPSC
+//!   discipline is what keeps the audio in order; breaking it (two
+//!   producers, say) can only lose or reorder samples, never cause
+//!   undefined behaviour, because no safe call can race a non-atomic cell.
+//!
 //! * **Bounded**: capacity is fixed at construction (rounded up to a power
 //!   of two). Depth can never exceed it — unbounded growth is impossible
 //!   by construction.
@@ -22,9 +28,8 @@
 //!   shutdown policy chooses between draining (consumer reads what is
 //!   left) and discarding.
 
-use std::cell::UnsafeCell;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering};
 
 use serde::{Deserialize, Serialize};
 
@@ -58,7 +63,8 @@ pub struct QueueStats {
 
 /// Lock-free SPSC ring of mono `f32` frames. See the module docs.
 pub struct AudioQueue {
-    buf: Box<[UnsafeCell<f32>]>,
+    /// Sample slots, each an `f32` stored as its bits.
+    buf: Box<[AtomicU32]>,
     /// Power-of-two capacity in frames.
     cap: usize,
     mask: u64,
@@ -74,15 +80,6 @@ pub struct AudioQueue {
     closed: AtomicBool,
 }
 
-// SAFETY: single-producer/single-consumer discipline. The producer only
-// advances `head` and writes slots in the free region; the consumer only
-// advances `tail` and reads published slots. The two never access the same
-// cell concurrently: accesses are ordered by acquire/release pairs on the
-// head/tail atomics. Each sample is independently wrapped in UnsafeCell;
-// all other fields are atomic or immutable. Moving the queue is safe because
-// no callback retains a pointer beyond its operation.
-unsafe impl Sync for AudioQueue {}
-
 impl AudioQueue {
     /// Create a queue holding at least `capacity_frames` frames (rounded
     /// up to a power of two).
@@ -91,7 +88,7 @@ impl AudioQueue {
         let cap = capacity_frames.next_power_of_two();
         Arc::new(Self {
             buf: (0..cap)
-                .map(|_| UnsafeCell::new(0.0f32))
+                .map(|_| AtomicU32::new(0.0f32.to_bits()))
                 .collect::<Vec<_>>()
                 .into_boxed_slice(),
             cap,
@@ -127,13 +124,12 @@ impl AudioQueue {
         let accepted = frames.len().min(free);
         let dropped = frames.len() - accepted;
 
-        // SAFETY: see the impl-level comment. Each slot has its own
-        // UnsafeCell, and the SPSC indices plus acquire/release hand-off
-        // guarantee the consumer cannot read these cells until head is
-        // published below.
+        // The consumer reads these slots only after the Release store on
+        // `head` below publishes them (it Acquire-loads `head`), so the
+        // relaxed slot stores are ordered before its loads.
         for (i, &s) in frames[..accepted].iter().enumerate() {
             let idx = (head.wrapping_add(i as u64) & self.mask) as usize;
-            unsafe { *self.buf[idx].get() = s };
+            self.buf[idx].store(s.to_bits(), Ordering::Relaxed);
         }
         self.head
             .store(head.wrapping_add(accepted as u64), Ordering::Release);
@@ -154,13 +150,12 @@ impl AudioQueue {
         let head = self.head.load(Ordering::Acquire);
         let avail = head.wrapping_sub(tail) as usize;
         let n = out.len().min(avail);
-        // SAFETY: the consumer owns reads in `[tail, tail+n)`, published
-        // by the producer's Release store on `head`. Each slot has its own
-        // UnsafeCell and the producer cannot reuse these cells until tail is
-        // published below.
+        // Slots in `[tail, tail+n)` were published by the producer's
+        // Release store on `head` (Acquire-loaded above); the producer
+        // reuses them only after the Release store on `tail` below.
         for (i, d) in out[..n].iter_mut().enumerate() {
             let idx = (tail.wrapping_add(i as u64) & self.mask) as usize;
-            *d = unsafe { *self.buf[idx].get() };
+            *d = f32::from_bits(self.buf[idx].load(Ordering::Relaxed));
         }
         self.tail
             .store(tail.wrapping_add(n as u64), Ordering::Release);
@@ -229,6 +224,24 @@ impl AudioQueue {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn queue_is_send_and_sync_without_unsafe() {
+        fn assert_send_sync<T: Send + Sync>() {}
+        assert_send_sync::<AudioQueue>();
+    }
+
+    #[test]
+    fn samples_round_trip_bit_exact() {
+        let q = AudioQueue::new(8);
+        let input = [0.0f32, -0.0, 1.0e-38, -1.0, f32::MAX, f32::MIN_POSITIVE];
+        assert_eq!(q.try_push(&input), 0);
+        let mut out = [9.0f32; 6];
+        assert_eq!(q.pop(&mut out), 6);
+        for (a, b) in input.iter().zip(&out) {
+            assert_eq!(a.to_bits(), b.to_bits());
+        }
+    }
 
     #[test]
     fn capacity_rounds_up_to_power_of_two() {
