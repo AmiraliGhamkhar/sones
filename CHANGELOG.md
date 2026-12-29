@@ -5,6 +5,13 @@ the format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.3.5] — 2026-12-29
+
+Pre-release. Not approved for distribution: the release approval gate
+(`packaging/release-approval.toml`) is still blocked on licensing. Checked
+with synthetic speech and the test suite only; not yet tested on Windows or
+measured on real speech.
+
 ### Added
 - **Spoken numbers written as digits** (normalize stage, exact conversion
   only, never a guess): «۵۰ و هشت ساله» → 58, «۹۰ و ۷ درصد» → 97, «۳۷ و نیم

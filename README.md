@@ -258,6 +258,12 @@ the kind of flag, never the words.
 
 ## Status
 
+**v0.3.5 — pre-release (2026-12-29).** Spoken numbers written as digits
+(«۵۰ و هشت» → 58, «۳۷ و نیم» → 37.5, «۱۱ و دو دهم» → 11.2, «شش واحد» → 6
+واحد; times and ambiguous shapes left as dictated), a review notice for
+«سی‌سی» heard as 30, and a larger lexicon: 43 ward drugs and about 90
+clinical/nursing terms with the spellings and pronunciations nurses use.
+
 **v0.3.4 — pre-release (2026-12-24).** From the first real Windows test:
 no more duplicated sentences (default `injection.mode = "live"`), a review
 notice for implausible vital signs, lost temperature numbers, garbled blood
