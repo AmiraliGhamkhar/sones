@@ -258,6 +258,13 @@ the kind of flag, never the words.
 
 ## Status
 
+**v0.3.6 — pre-release (2026-12-29).** Code-review fixes, no change to
+dictation output: the button's context menu and the caret bubble no longer
+alias their window state when Windows re-enters the window procedure, the
+audio queue has no `unsafe` code, every remaining `unsafe` block documents
+its invariant (enforced by clippy), and a cargo-deny policy covers
+dependency changes.
+
 **v0.3.5 — pre-release (2026-12-29).** Spoken numbers written as digits
 («۵۰ و هشت» → 58, «۳۷ و نیم» → 37.5, «۱۱ و دو دهم» → 11.2, «شش واحد» → 6
 واحد; times and ambiguous shapes left as dictated), a review notice for

@@ -5,6 +5,13 @@ the format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.3.6] — 2026-12-29
+
+Pre-release. Not approved for distribution: the release approval gate
+(`packaging/release-approval.toml`) is still blocked on licensing. Checked
+with the test suite and Windows CI only; not yet tried by hand on a Windows
+desktop. Dictation output is unchanged from 0.3.5.
+
 ### Changed
 - Every `unsafe` block in the library (Win32 calls in injection, UI,
   single-instance and console code) now carries a `// SAFETY:` comment with
