@@ -137,18 +137,21 @@ mod win32 {
     pub(super) fn attach_parent_console() {
         // Output redirected to a file or pipe: the inherited handles work
         // already; leave them alone.
+        // SAFETY: no pointers; any result (including null or invalid) is checked before use.
         let out = unsafe { GetStdHandle(STD_OUTPUT_HANDLE) };
         if !out.is_null() && out as isize != -1 {
             return;
         }
         // Fails harmlessly when there is no parent console; std reads the
         // standard handles on every write.
+        // SAFETY: no pointers; failure is harmless and ignored.
         let _ = unsafe { AttachConsole(ATTACH_PARENT_PROCESS) };
     }
 
     pub(super) fn message_box_error(message: &str) {
         let text: Vec<u16> = message.encode_utf16().chain(Some(0)).collect();
         let caption: Vec<u16> = "Sones".encode_utf16().chain(Some(0)).collect();
+        // SAFETY: text and caption are NUL-terminated UTF-16 buffers that outlive the call; no owner window.
         let _ = unsafe {
             MessageBoxW(
                 core::ptr::null_mut(),
@@ -160,6 +163,7 @@ mod win32 {
     }
 
     pub(super) fn install_ctrl_handler() -> Result<(), crate::Error> {
+        // SAFETY: `handler` is a plain `extern "system"` function that lives for the whole program.
         let ok = unsafe { SetConsoleCtrlHandler(Some(handler), 1) };
         if ok == 0 {
             return Err(crate::Error::Platform(

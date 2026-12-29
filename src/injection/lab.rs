@@ -113,6 +113,7 @@ fn register_class(
         lpszMenuName: pcwstr(&[0]),
         lpszClassName: pcwstr(&class_name),
     };
+    // SAFETY: the WNDCLASSW points at a NUL-terminated class name and a window procedure that live for the whole program.
     let atom = unsafe { RegisterClassW(&wclass) };
     if atom == 0 {
         return Err(format!("RegisterClassW({name}) failed"));
@@ -127,9 +128,11 @@ unsafe extern "system" fn lab_wnd_proc(
     lparam: LPARAM,
 ) -> LRESULT {
     if msg == WM_DESTROY {
+        // SAFETY: posts to this thread's queue; no preconditions.
         unsafe { PostQuitMessage(0) };
         return LRESULT(0);
     }
+    // SAFETY: default handling of a message for our own window, with the arguments we received.
     unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
 }
 
@@ -149,6 +152,7 @@ fn child(
 ) -> Result<HWND, String> {
     let class_w = wide(class);
     let title_w = wide(title);
+    // SAFETY: class and title are NUL-terminated UTF-16 buffers that outlive the call; the class was registered by this module; no create parameter is passed.
     unsafe {
         CreateWindowExW(
             ex_style,
@@ -170,12 +174,15 @@ fn child(
 
 fn set_text(hwnd: HWND, text: &str) {
     let buf = wide(text);
+    // SAFETY: `buf` is a NUL-terminated UTF-16 buffer that outlives the call.
     let _ = unsafe { SetWindowTextW(hwnd, pcwstr(&buf)) };
 }
 
 fn read_text(hwnd: HWND) -> String {
+    // SAFETY: a synchronous message to our own control; any pointer passed is a live local buffer of the size given.
     let len = unsafe { SendMessageW(hwnd, WM_GETTEXTLENGTH, None, None) }.0 as usize;
     let mut buf = vec![0u16; len + 1];
+    // SAFETY: a synchronous message to our own control; any pointer passed is a live local buffer of the size given.
     let n = unsafe {
         SendMessageW(
             hwnd,
@@ -189,8 +196,10 @@ fn read_text(hwnd: HWND) -> String {
 }
 
 fn append_status(hwnd: HWND, line: &str) {
+    // SAFETY: a synchronous message to our own control; any pointer passed is a live local buffer of the size given.
     let _ = unsafe { SendMessageW(hwnd, EM_SETSEL, Some(WPARAM(usize::MAX)), Some(LPARAM(-1))) };
     let buf = wide(line);
+    // SAFETY: a synchronous message to our own control; any pointer passed is a live local buffer of the size given.
     let _ = unsafe {
         SendMessageW(
             hwnd,
@@ -206,8 +215,11 @@ fn pump_messages(ms: u64) {
     let start = std::time::Instant::now();
     let mut msg = MSG::default();
     while start.elapsed().as_millis() < u128::from(ms) {
+        // SAFETY: `msg` is a live local MSG the call fills.
         while unsafe { PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE) }.as_bool() {
+            // SAFETY: `msg` is the MSG just filled by GetMessageW/PeekMessageW on this thread.
             let _ = unsafe { TranslateMessage(&msg) };
+            // SAFETY: `msg` is the MSG just filled by GetMessageW/PeekMessageW on this thread.
             unsafe { DispatchMessageW(&msg) };
         }
         std::thread::sleep(std::time::Duration::from_millis(5));
@@ -286,6 +298,7 @@ impl Lab {
     /// only then show the floating overlay (requirements 1, 3).
     fn on_capture(&mut self) {
         // Explicit user action: put focus into the synthetic target edit.
+        // SAFETY: plain call on a window this module created; nothing is borrowed.
         let _ = unsafe { SetFocus(Some(self.windows.target_edit)) };
         pump_messages(30);
         match self.injector.capture_target() {
@@ -297,6 +310,7 @@ impl Lab {
                 );
                 // Requirement 1/3: the overlay appears only after capture,
                 // shown exclusively via SetWindowPos(SWP_NOACTIVATE).
+                // SAFETY: plain call on a window this module created; nothing is borrowed.
                 unsafe {
                     let _ = SetWindowPos(
                         self.windows.tool,
@@ -337,6 +351,7 @@ impl Lab {
         };
         self.injector.set_strategy(strategy);
         // Explicit user action: the user asked to inject this field's text.
+        // SAFETY: plain call on a window this module created; nothing is borrowed.
         let _ = unsafe { SetFocus(Some(self.windows.target_edit)) };
         pump_messages(30);
         let report = self.injector.commit(&target, &text);
@@ -357,6 +372,7 @@ impl Lab {
         // Move focus to the *other* control, then attempt a commit WITHOUT
         // restoring focus: the safety property is demonstrated live — the
         // commit must refuse (FocusChanged) and park the text in recovery.
+        // SAFETY: plain call on a window this module created; nothing is borrowed.
         let _ = unsafe { SetFocus(Some(self.windows.status_edit)) };
         pump_messages(30);
         match &self.target {
@@ -378,6 +394,7 @@ impl Lab {
     }
 
     fn on_destroy_target(&mut self) {
+        // SAFETY: the window was created by this code on this thread and is destroyed once.
         if unsafe { DestroyWindow(self.windows.target_edit) }.is_ok() {
             // Demonstrate the destroyed-HWND refusal live.
             match &self.target {
@@ -465,6 +482,7 @@ impl Lab {
             }
         };
         // Explicit user action: replay into the tracked target only.
+        // SAFETY: plain call on a window this module created; nothing is borrowed.
         let _ = unsafe { SetFocus(Some(self.windows.target_edit)) };
         pump_messages(30);
         match self.injector.replay_recovered(id, &target) {
@@ -501,8 +519,10 @@ impl Lab {
 
 fn lab_main() -> Result<(), String> {
     let instance_raw =
+        // SAFETY: a null module name asks for this executable's own handle; nothing is borrowed.
         unsafe { GetModuleHandleW(None) }.map_err(|e| format!("GetModuleHandleW: {e}"))?;
     let instance = HINSTANCE(instance_raw.0);
+    // SAFETY: loads a predefined system cursor (no instance); nothing is borrowed.
     let cursor = unsafe {
         LoadCursorW(
             None,
@@ -520,6 +540,7 @@ fn lab_main() -> Result<(), String> {
     )?;
 
     let main_w = wide("sones injection lab — SYNTHETIC TEXT ONLY");
+    // SAFETY: class and title are NUL-terminated UTF-16 buffers that outlive the call; the class was registered by this module; no create parameter is passed.
     let main = unsafe {
         CreateWindowExW(
             WINDOW_EX_STYLE(0),
@@ -610,6 +631,7 @@ fn lab_main() -> Result<(), String> {
     // (requirement 5) — a WS_VISIBLE popup activates at creation even with
     // WS_EX_NOACTIVATE.
     let tool_w = wide("injection lab status (no-activate overlay)");
+    // SAFETY: class and title are NUL-terminated UTF-16 buffers that outlive the call; the class was registered by this module; no create parameter is passed.
     let tool = unsafe {
         CreateWindowExW(
             WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST,
@@ -655,10 +677,12 @@ fn lab_main() -> Result<(), String> {
         target: None,
     };
     lab.refresh_tool();
+    // SAFETY: timer on our own window, no callback; nothing is borrowed.
     let _ = unsafe { SetTimer(Some(main), TIMER_TOOL_REFRESH, 500, None) };
 
     let mut msg = MSG::default();
     loop {
+        // SAFETY: `msg` is a live local MSG the call fills; no other pointers.
         let got = unsafe { GetMessageW(&mut msg, None, 0, 0) };
         if !got.as_bool() {
             break;
@@ -671,7 +695,9 @@ fn lab_main() -> Result<(), String> {
             lab.refresh_tool();
             continue;
         }
+        // SAFETY: `msg` is the MSG just filled by GetMessageW/PeekMessageW on this thread.
         let _ = unsafe { TranslateMessage(&msg) };
+        // SAFETY: `msg` is the MSG just filled by GetMessageW/PeekMessageW on this thread.
         unsafe { DispatchMessageW(&msg) };
     }
     Ok(())

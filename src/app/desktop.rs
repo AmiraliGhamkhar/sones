@@ -72,10 +72,12 @@ pub fn run(mut config: Config) -> Result<(), Error> {
 
     let mut msg = MSG::default();
     loop {
+        // SAFETY: `msg` is a live local MSG the call fills; no other pointers.
         let got = unsafe { GetMessageW(&mut msg, None, 0, 0) };
         if got.0 <= 0 {
             break;
         }
+        // SAFETY: `msg` is the MSG just filled by GetMessageW/PeekMessageW on this thread.
         unsafe {
             let _ = TranslateMessage(&msg);
             DispatchMessageW(&msg);

@@ -25,9 +25,12 @@ impl SingleInstance {
             let name: Vec<u16> = "Local\\Sones.Dictation.Singleton\0"
                 .encode_utf16()
                 .collect();
+            // SAFETY: `name` is a NUL-terminated UTF-16 buffer that outlives the call; no security attributes.
             let handle = unsafe { CreateMutexW(None, false, PCWSTR(name.as_ptr())) }
                 .map_err(|err| std::io::Error::other(format!("CreateMutexW failed: {err}")))?;
+            // SAFETY: reads this thread's last-error value; no preconditions.
             if unsafe { GetLastError() } == ERROR_ALREADY_EXISTS {
+                // SAFETY: the handle was opened by this code, is owned here and closed exactly once.
                 let _ = unsafe { CloseHandle(handle) };
                 return Ok(None);
             }
@@ -57,6 +60,7 @@ impl SingleInstance {
 #[cfg(windows)]
 impl Drop for SingleInstance {
     fn drop(&mut self) {
+        // SAFETY: the handle was opened by this code, is owned here and closed exactly once.
         let _ = unsafe { windows::Win32::Foundation::CloseHandle(self.handle) };
     }
 }
