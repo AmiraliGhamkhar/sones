@@ -5,6 +5,15 @@ the format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Fixed
+- Button and caret bubble windows: their state is reached through a checked
+  `RefCell` instead of a raw `&mut`. Win32 re-enters the window procedure
+  (the context menu's modal loop dispatches timer and paint messages;
+  `SetWindowPos` and `ReleaseCapture` send messages), which made two live
+  `&mut` to the same state (undefined behaviour; the menu command could act
+  on a stale state). A re-entrant message that finds the state busy now gets
+  default handling. Behaviour is otherwise unchanged.
+
 ## [0.3.5] — 2026-12-29
 
 Pre-release. Not approved for distribution: the release approval gate

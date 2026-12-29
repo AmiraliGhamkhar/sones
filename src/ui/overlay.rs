@@ -37,6 +37,8 @@
 //! the [`UiMailbox`]; it never touches audio, ASR or injection. Decisions
 //! (geometry, hit test, menu, visuals) live in [`crate::ui::layout`].
 
+use std::cell::RefCell;
+use std::ptr::NonNull;
 use std::time::{Duration, Instant};
 
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, SIZE, WPARAM};
@@ -102,6 +104,14 @@ struct Press {
 
 /// Per-window state, owned by [`Overlay`] and reachable from the window
 /// procedure through `GWLP_USERDATA`.
+///
+/// It lives in a `RefCell` because Win32 re-enters the window procedure
+/// while other code runs on the same thread: `SetWindowPos` and
+/// `ReleaseCapture` send messages synchronously, and `TrackPopupMenu` runs a
+/// modal loop that dispatches `WM_TIMER`, paint and mouse messages. A plain
+/// `&mut State` taken in each call would then alias another live `&mut`
+/// (undefined behaviour); the `RefCell` turns that into a checked borrow, and
+/// a re-entrant message that finds the state busy goes to `DefWindowProcW`.
 struct State {
     mailbox: UiMailbox,
     snapshot: UiSnapshot,
@@ -216,7 +226,8 @@ impl Drop for Surface {
 /// thread that pumps messages.
 pub struct Overlay {
     hwnd: HWND,
-    state: Box<State>,
+    /// From `Box::into_raw`; freed in `Drop` after the window is gone.
+    state: NonNull<RefCell<State>>,
     hotkey_registered: bool,
 }
 
@@ -456,9 +467,12 @@ impl Overlay {
         }
         // A layered window shows nothing until its first bitmap.
         redraw(hwnd, &mut state);
-        let ptr: *mut State = &mut *state;
+        let state = NonNull::from(Box::leak(Box::new(RefCell::new(*state))));
+        // SAFETY: `hwnd` is the window just created on this thread; the
+        // pointer stays valid until `Drop` clears GWLP_USERDATA, destroys the
+        // window and only then frees the box.
         unsafe {
-            SetWindowLongPtrW(hwnd, GWLP_USERDATA, ptr as isize);
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, state.as_ptr() as isize);
             let _ = SetTimer(Some(hwnd), TIMER_REFRESH, REFRESH_MS, None);
         }
         Ok(Self {
@@ -468,6 +482,14 @@ impl Overlay {
         })
     }
 
+    /// The window state. Borrows are short and never held across a Win32
+    /// call that can re-enter the window procedure.
+    fn cell(&self) -> &RefCell<State> {
+        // SAFETY: `state` comes from `Box::leak` in `create` and is freed
+        // only in `Drop`, so it is valid for as long as `self`.
+        unsafe { self.state.as_ref() }
+    }
+
     /// Window handle (for tests and diagnostics).
     pub fn hwnd(&self) -> HWND {
         self.hwnd
@@ -475,7 +497,7 @@ impl Overlay {
 
     /// Button diameter in pixels (window width and height).
     pub fn size(&self) -> i32 {
-        self.state.size
+        self.cell().borrow().size
     }
 
     /// Show without activating.
@@ -525,37 +547,38 @@ impl Overlay {
 
     /// Pull the newest snapshot now (also done by the window's timer).
     pub fn refresh(&mut self) {
-        refresh(self.hwnd, &mut self.state);
+        refresh(self.hwnd, &mut self.cell().borrow_mut());
     }
 
     /// The last snapshot painted.
-    pub fn snapshot(&self) -> &UiSnapshot {
-        &self.state.snapshot
+    pub fn snapshot(&self) -> UiSnapshot {
+        self.cell().borrow().snapshot.clone()
     }
 
     /// Alpha (0–255) of the button bitmap on screen at client pixel
     /// `(x, y)`, or `None` before the first frame (tests: the corners
     /// must be transparent so clicks there reach the window below).
     pub fn frame_alpha(&self, x: i32, y: i32) -> Option<u8> {
-        self.state.frame.as_ref()?;
-        let n = self.state.size;
+        let state = self.cell().borrow();
+        state.frame.as_ref()?;
+        let n = state.size;
         if !(0..n).contains(&x) || !(0..n).contains(&y) {
             return None;
         }
-        self.state
+        state
             .pixels
             .get((y * n + x) as usize)
             .map(|&v| (v >> 24) as u8)
     }
 
     /// The accessible window name currently set.
-    pub fn accessible_name(&self) -> &str {
-        &self.state.name
+    pub fn accessible_name(&self) -> String {
+        self.cell().borrow().name.clone()
     }
 
     /// Whether the user asked to quit (or the core closed).
     pub fn quit_requested(&self) -> bool {
-        self.state.quit
+        self.cell().borrow().quit
     }
 }
 
@@ -568,10 +591,12 @@ impl Drop for Overlay {
             let _ = KillTimer(Some(self.hwnd), TIMER_REFRESH);
             SetWindowLongPtrW(self.hwnd, GWLP_USERDATA, 0);
             // The bubble borrows `font`: destroy it first.
-            self.state.bubble = None;
+            self.cell().borrow_mut().bubble = None;
             let _ = DestroyWindow(self.hwnd);
-            let _ = DeleteObject(HGDIOBJ(self.state.font.0));
-            let _ = DeleteObject(HGDIOBJ(self.state.font_badge.0));
+            // The window procedure can no longer reach the state: free it.
+            let state = Box::from_raw(self.state.as_ptr()).into_inner();
+            let _ = DeleteObject(HGDIOBJ(state.font.0));
+            let _ = DeleteObject(HGDIOBJ(state.font_badge.0));
         }
     }
 }
@@ -891,9 +916,15 @@ fn append_nodes(menu: HMENU, nodes: &[MenuNode]) {
 /// foreground window, so the button is made foreground for the menu and
 /// the window that was in front before (the user's field) gets the
 /// foreground back right after, unless a command opened something else.
-fn show_menu(hwnd: HWND, state: &mut State, at: (i32, i32)) {
+///
+/// No borrow of the state is held while the menu is open: its modal loop
+/// dispatches `WM_TIMER`, paint and mouse messages to the window procedure.
+fn show_menu(hwnd: HWND, cell: &RefCell<State>, at: (i32, i32)) {
     let settings = settings_path();
-    let nodes = layout::menu(&state.snapshot, state.local, settings.is_some());
+    let nodes = {
+        let state = cell.borrow();
+        layout::menu(&state.snapshot, state.local, settings.is_some())
+    };
     let Ok(menu) = (unsafe { CreatePopupMenu() }) else {
         return;
     };
@@ -936,10 +967,13 @@ fn show_menu(hwnd: HWND, state: &mut State, at: (i32, i32)) {
         }
         return;
     }
+    let Ok(mut state) = cell.try_borrow_mut() else {
+        return;
+    };
     let (action, local) = command.press(state.snapshot.state);
     state.local = local;
     if let Some(action) = action {
-        post(hwnd, state, action);
+        post(hwnd, &mut state, action);
     }
 }
 
@@ -952,13 +986,40 @@ unsafe extern "system" fn overlay_wnd_proc(
     if msg == WM_MOUSEACTIVATE {
         return LRESULT(MA_NOACTIVATE);
     }
-    let ptr = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } as *mut State;
+    // SAFETY: reading this window's own user data has no preconditions.
+    let ptr = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } as *const RefCell<State>;
     if ptr.is_null() || msg == WM_DESTROY {
+        // SAFETY: default handling of a message for our own window.
         return unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) };
     }
-    // SAFETY: the pointer is the `Box<State>` owned by `Overlay`, cleared
-    // before the box is dropped, and only used on the window's thread.
-    let state = unsafe { &mut *ptr };
+    // SAFETY: the pointer is the boxed `RefCell<State>` owned by `Overlay`,
+    // cleared before the box is freed, and only used on the window's thread.
+    // Only a shared reference is made; mutation goes through the RefCell.
+    let cell = unsafe { &*ptr };
+    if msg == WM_CONTEXTMENU {
+        // From a right click (screen point) or the keyboard (-1, -1).
+        let (x, y) = client_point(lparam);
+        let at = if x == -1 && y == -1 {
+            let Ok(state) = cell.try_borrow() else {
+                return LRESULT(0);
+            };
+            (
+                state.origin.0 + state.size / 2,
+                state.origin.1 + state.size / 2,
+            )
+        } else {
+            (x, y)
+        };
+        show_menu(hwnd, cell, at);
+        return LRESULT(0);
+    }
+    let Ok(mut guard) = cell.try_borrow_mut() else {
+        // Re-entered while the state is in use (a message sent from inside
+        // SetWindowPos, ReleaseCapture, ...): default handling.
+        // SAFETY: default handling of a message for our own window.
+        return unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) };
+    };
+    let state = &mut *guard;
     match msg {
         WM_ERASEBKGND => LRESULT(1),
         WM_DPICHANGED => {
@@ -1066,20 +1127,6 @@ unsafe extern "system" fn overlay_wnd_proc(
                 }
                 redraw(hwnd, state);
             }
-            LRESULT(0)
-        }
-        WM_CONTEXTMENU => {
-            // From a right click (screen point) or the keyboard (-1, -1).
-            let (x, y) = client_point(lparam);
-            let at = if x == -1 && y == -1 {
-                (
-                    state.origin.0 + state.size / 2,
-                    state.origin.1 + state.size / 2,
-                )
-            } else {
-                (x, y)
-            };
-            show_menu(hwnd, state, at);
             LRESULT(0)
         }
         // The menu key and Shift+F10 reach WM_CONTEXTMENU through

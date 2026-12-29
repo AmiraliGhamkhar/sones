@@ -18,6 +18,8 @@
 //! do not expose a Win32 caret get the bubble next to the mouse pointer.
 //! Placement decisions are in [`crate::ui::layout::bubble_origin`].
 
+use std::cell::RefCell;
+use std::ptr::NonNull;
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
     BeginPaint, ClientToScreen, CreateSolidBrush, DT_CALCRECT, DT_LEFT, DT_RIGHT, DT_RTLREADING,
@@ -81,7 +83,11 @@ struct BubbleState {
 /// thread.
 pub struct CaretBubble {
     hwnd: HWND,
-    state: Box<BubbleState>,
+    /// From `Box::leak`; reachable from the window procedure through
+    /// `GWLP_USERDATA` and freed in `Drop` after the window is gone. The
+    /// `RefCell` keeps the paint path's shared borrow and this side's
+    /// writes from aliasing.
+    state: NonNull<RefCell<BubbleState>>,
     visible: bool,
     last: Option<(i32, i32, i32, i32)>,
 }
@@ -174,7 +180,7 @@ impl CaretBubble {
         register_class()?;
         let instance =
             unsafe { GetModuleHandleW(None) }.map_err(|e| format!("GetModuleHandleW: {e}"))?;
-        let mut state = Box::new(BubbleState {
+        let state = Box::new(BubbleState {
             text: String::new(),
             high_contrast: false,
             kind: BubbleKind::Live,
@@ -206,9 +212,12 @@ impl CaretBubble {
             )
         }
         .map_err(|e| format!("CreateWindowExW(caret bubble): {e}"))?;
-        let ptr: *mut BubbleState = &mut *state;
+        let state = NonNull::from(Box::leak(Box::new(RefCell::new(*state))));
+        // SAFETY: `hwnd` is the window just created on this thread; the
+        // pointer stays valid until `Drop` clears GWLP_USERDATA, destroys
+        // the window and only then frees the box.
         unsafe {
-            SetWindowLongPtrW(hwnd, GWLP_USERDATA, ptr as isize);
+            SetWindowLongPtrW(hwnd, GWLP_USERDATA, state.as_ptr() as isize);
             let _ = SetLayeredWindowAttributes(hwnd, COLORREF(0), 235, LWA_ALPHA);
         }
         Ok(Self {
@@ -219,10 +228,18 @@ impl CaretBubble {
         })
     }
 
+    /// The bubble state. Borrows are short and never held across a Win32
+    /// call that can re-enter the window procedure.
+    fn cell(&self) -> &RefCell<BubbleState> {
+        // SAFETY: `state` comes from `Box::leak` in `create` and is freed
+        // only in `Drop`, so it is valid for as long as `self`.
+        unsafe { self.state.as_ref() }
+    }
+
     /// Scale padding and size limits for `dpi`: the DPI `font` was made
     /// for, so text and box grow together on high-DPI displays.
     pub fn set_dpi(&mut self, dpi: u32) {
-        self.state.dpi = dpi;
+        self.cell().borrow_mut().dpi = dpi;
         self.last = None;
     }
 
@@ -253,14 +270,17 @@ impl CaretBubble {
             self.hide();
             return;
         };
-        let changed = self.state.text != text
-            || self.state.high_contrast != high_contrast
-            || self.state.kind != kind;
-        if changed {
-            self.state.text = text.to_string();
-            self.state.high_contrast = high_contrast;
-            self.state.kind = kind;
-        }
+        let changed = {
+            let mut state = self.cell().borrow_mut();
+            let changed =
+                state.text != text || state.high_contrast != high_contrast || state.kind != kind;
+            if changed {
+                state.text = text.to_string();
+                state.high_contrast = high_contrast;
+                state.kind = kind;
+            }
+            changed
+        };
         let (w, h) = self.measure(text);
         let rtl = text_direction(text) == TextDirection::RightToLeft;
         let (x, y) = layout::bubble_origin(anchor, (w, h), work_area(anchor.0, anchor.1), rtl);
@@ -307,7 +327,10 @@ impl CaretBubble {
     }
 
     fn measure(&self, text: &str) -> (i32, i32) {
-        let dpi = self.state.dpi;
+        let (dpi, font) = {
+            let state = self.cell().borrow();
+            (state.dpi, state.font)
+        };
         let pad = layout::scale(PAD, dpi);
         let max_w = layout::scale(BUBBLE_MAX_WIDTH, dpi);
         let (min_w, min_h) = (layout::scale(40, dpi), layout::scale(24, dpi));
@@ -324,7 +347,7 @@ impl CaretBubble {
         };
         unsafe {
             let hdc = GetDC(Some(self.hwnd));
-            let old = SelectObject(hdc, HGDIOBJ(self.state.font.0));
+            let old = SelectObject(hdc, HGDIOBJ(font.0));
             DrawTextW(
                 hdc,
                 &mut buf,
@@ -345,6 +368,8 @@ impl Drop for CaretBubble {
         unsafe {
             SetWindowLongPtrW(self.hwnd, GWLP_USERDATA, 0);
             let _ = DestroyWindow(self.hwnd);
+            // The window procedure can no longer reach the state: free it.
+            drop(Box::from_raw(self.state.as_ptr()));
         }
     }
 }
@@ -414,19 +439,27 @@ unsafe extern "system" fn bubble_wnd_proc(
     if msg == WM_NCHITTEST {
         return LRESULT(HT_TRANSPARENT);
     }
-    let ptr = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } as *mut BubbleState;
+    // SAFETY: reading this window's own user data has no preconditions.
+    let ptr = unsafe { GetWindowLongPtrW(hwnd, GWLP_USERDATA) } as *const RefCell<BubbleState>;
     if ptr.is_null() || msg == WM_DESTROY {
+        // SAFETY: default handling of a message for our own window.
         return unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) };
     }
-    // SAFETY: the pointer is the `Box<BubbleState>` owned by `CaretBubble`,
-    // cleared before the box is dropped, and only used on this thread.
-    let state = unsafe { &*ptr };
+    // SAFETY: the pointer is the boxed `RefCell<BubbleState>` owned by
+    // `CaretBubble`, cleared before the box is freed, and only used on this
+    // thread. Only a shared reference is made.
+    let cell = unsafe { &*ptr };
     match msg {
         WM_ERASEBKGND => LRESULT(1),
-        WM_PAINT => {
-            paint(hwnd, state);
-            LRESULT(0)
-        }
+        WM_PAINT => match cell.try_borrow() {
+            Ok(state) => {
+                paint(hwnd, &state);
+                LRESULT(0)
+            }
+            // SAFETY: default handling (validates the region) of a message
+            // for our own window.
+            Err(_) => unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },
+        },
         _ => unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },
     }
 }
