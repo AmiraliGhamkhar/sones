@@ -55,7 +55,7 @@ OWNER_CSV = ROOT / "data" / "lexicon" / "persian_english_medical_dictionary.csv"
 PLACEMENT = ROOT / "data" / "lexicon" / "placement.csv"
 TEMPLATES = ROOT / "data" / "lexicon" / "nursing_templates_fa.txt"
 OUT = ROOT / "data" / "medical_lexicon.toml"
-LEXICON_VERSION = "0.3.1+2026-12-21"
+LEXICON_VERSION = "0.3.5+2026-12-29"
 
 ZWNJ = "\u200c"
 
@@ -553,6 +553,62 @@ TEMPLATE_TERMS = [
     ("tpl_nursing_dx", "nursing", "تشخیص پرستاری", ["تشخیص پرستاری"], False, "nursing diagnosis (common words; not biased)"),
 ]
 
+# --------------------------------------------------------------------------- vocabulary (v0.3.5)
+# Common ward drugs (owner request 2026-12-29: a larger vocabulary with the
+# pronunciations and spellings nurses actually use). The owner's nursing
+# reports write drug names in Persian («داروی مورفین 4 میلی‌گرم», «انوکساپارین
+# 40 میلی‌گرم SC daily»: tests/nursing_benchmark.rs), so the output is the
+# usual Persian spelling (the first form): the decoder is biased toward it
+# and the other spellings of the same drug are rewritten to it. Every form
+# is a spelling or pronunciation of that one drug, never a brand, a class or
+# an everyday word; the INN is kept in the note.
+VOCAB_TERMS = [
+    # id, INN (note only), spoken forms (first = the usual Persian spelling = output)
+    ("drug_enoxaparin", "enoxaparin", ["انوکساپارین", "انوکسپارین", "انوکزاپارین"]),
+    ("drug_morphine", "morphine", ["مورفین", "مرفین"]),
+    ("drug_pethidine", "pethidine", ["پتیدین", "پثیدین"]),
+    ("drug_ketorolac", "ketorolac", ["کتورولاک", "کترولاک"]),
+    ("drug_pantoprazole", "pantoprazole", ["پنتوپرازول", "پانتوپرازول"]),
+    ("drug_omeprazole", "omeprazole", ["امپرازول", "اومپرازول"]),
+    ("drug_ranitidine", "ranitidine", ["رانیتیدین"]),
+    ("drug_ceftriaxone", "ceftriaxone", ["سفتریاکسون", "سفتریاکسن"]),
+    ("drug_vancomycin", "vancomycin", ["ونکومایسین", "وانکومایسین"]),
+    ("drug_meropenem", "meropenem", ["مروپنم"]),
+    ("drug_metronidazole", "metronidazole", ["مترونیدازول"]),
+    ("drug_ampicillin", "ampicillin", ["آمپی سیلین"]),
+    ("drug_gentamicin", "gentamicin", ["جنتامایسین", "جنتامیسین"]),
+    ("drug_clindamycin", "clindamycin", ["کلیندامایسین", "کلیندامیسین"]),
+    ("drug_ciprofloxacin", "ciprofloxacin", ["سیپروفلوکساسین"]),
+    ("drug_furosemide", "furosemide", ["فوروزماید", "فورزماید", "فوروسماید"]),
+    ("drug_nitroglycerin", "nitroglycerin", ["نیتروگلیسرین", "نیتروگلیسیرین"]),
+    ("drug_digoxin", "digoxin", ["دیگوکسین"]),
+    ("drug_amiodarone", "amiodarone", ["آمیودارون", "آمیدارون"]),
+    ("drug_atorvastatin", "atorvastatin", ["آتورواستاتین"]),
+    ("drug_clopidogrel", "clopidogrel", ["کلوپیدوگرل", "کلوپیدگرل"]),
+    ("drug_losartan", "losartan", ["لوزارتان", "لوسارتان"]),
+    ("drug_captopril", "captopril", ["کاپتوپریل"]),
+    ("drug_metoprolol", "metoprolol", ["متوپرولول"]),
+    ("drug_amlodipine", "amlodipine", ["آملودیپین"]),
+    ("drug_warfarin", "warfarin", ["وارفارین"]),
+    ("drug_metformin", "metformin", ["متفورمین"]),
+    ("drug_hydrocortisone", "hydrocortisone", ["هیدروکورتیزون", "هیدروکورتیزن"]),
+    ("drug_dexamethasone", "dexamethasone", ["دگزامتازون", "دکسامتازون"]),
+    ("drug_ondansetron", "ondansetron", ["اندانسترون", "اوندانسترون"]),
+    ("drug_metoclopramide", "metoclopramide", ["متوکلوپرامید", "متوکلوپراماید"]),
+    ("drug_acetaminophen", "acetaminophen", ["استامینوفن", "استامینوفین"]),
+    ("drug_paracetamol", "paracetamol", ["پاراستامول"]),
+    ("drug_midazolam", "midazolam", ["میدازولام"]),
+    ("drug_haloperidol", "haloperidol", ["هالوپریدول"]),
+    ("drug_atropine", "atropine", ["آتروپین"]),
+    ("drug_dobutamine", "dobutamine", ["دوبوتامین"]),
+    ("drug_norepinephrine", "norepinephrine", ["نوراپی نفرین", "نور اپی نفرین"]),
+    ("drug_salbutamol", "salbutamol", ["سالبوتامول"]),
+    ("drug_aminophylline", "aminophylline", ["آمینوفیلین"]),
+    ("drug_phenytoin", "phenytoin", ["فنی توئین", "فنی تویین"]),
+    ("drug_mannitol", "mannitol", ["مانیتول"]),
+    ("drug_propranolol", "propranolol", ["پروپرانولول"]),
+]
+
 # Spoken forms that stay as an existing rule decides (or as dictated) but are rare clinical
 # spellings the decoder should be biased toward (benchmark misrecognitions such as
 # «هموگلوبین» → «همو گلوبین» are exactly this kind of word).
@@ -721,6 +777,17 @@ def main() -> int:
             if canon(v) not in excl and v not in e["variants"] and v != out:
                 e["variants"].append(v)
 
+    for tid, inn, spoken in VOCAB_TERMS:
+        if tid in entries:
+            raise SystemExit(f"{tid}: duplicate vocabulary id")
+        e = entries.setdefault(tid, {"id": tid, "category": "medication", "output": canon(spoken[0]),
+                                     "fa": canon(spoken[0]), "spoken": [], "variants": [], "bias_forms": [],
+                                     "sources": ["vocab_0.3.5"],
+                                     "note": f"v0.3.5 vocabulary: {inn}; other spellings are written as the usual one"})
+        for s in spoken:
+            if canon(s) not in e["spoken"]:
+                e["spoken"].append(canon(s))
+
     for tid, cat, out, spoken, bias, note in TEMPLATE_TERMS:
         e = entries.setdefault(tid, {"id": tid, "category": cat, "output": out, "fa": "", "spoken": [],
                                      "variants": [], "bias_forms": [], "sources": ["templates"], "note": note})
@@ -743,6 +810,12 @@ def main() -> int:
                 keep_forms.append(s)  # bias only: stays as dictated / as the existing rule decides
             elif existing is not None:
                 keep_forms.append(s)  # an existing rule already decides this form
+            elif not latin_out and "vocab_0.3.5" in e["sources"]:
+                # v0.3.5 vocabulary: another spelling of the drug → the usual one
+                if s == out or has_number(s) or has_negation(s) or everyday(s):
+                    keep_forms.append(s)
+                else:
+                    rewrite_forms.append(s)
             elif not latin_out:
                 keep_forms.append(s)  # Persian output: typed as dictated
             elif has_number(s) or has_negation(s) or everyday(s):
@@ -763,6 +836,9 @@ def main() -> int:
             if e.get("template_bias") is False:
                 continue
             bias_forms.append(s)
+        if "vocab_0.3.5" in e["sources"]:
+            # bias the usual spelling only; the other spellings are rewritten, not encouraged
+            bias_forms = [b for b in bias_forms if b == e["fa"]]
         e["bias_forms"] = bias_forms
         e["bias"] = bool(bias_forms)
         e["rewrite"] = bool(rewrite_forms or e["variants"])

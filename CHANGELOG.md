@@ -18,6 +18,12 @@ the format follows [Keep a Changelog](https://keepachangelog.com/).
   read as 9; two numbers side by side are never merged.
 - **Review notice «۱۲۰۰ ۳۰»**: the recognizer hears the unit «سی‌سی» as 30;
   two numbers side by side with a 30 second are flagged (text unchanged).
+- **Ward drug vocabulary** (medical lexicon 0.3.5): 43 common ward drugs
+  (مورفین, انوکساپارین, فوروزماید, ونکومایسین, سفتریاکسون, پنتوپرازول,
+  دگزامتازون, نوراپی نفرین …). The decoder is biased toward the usual Persian
+  spelling, and 23 other spellings nurses use («مرفین», «فورزماید»,
+  «وانکومایسین», «دکسامتازون», «سفتریاکسن» …) are written as that spelling.
+  Drug names stay Persian, as in the owner's reports.
 
 ## [0.3.4] — 2026-12-24
 
