@@ -13,6 +13,9 @@ the format follows [Keep a Changelog](https://keepachangelog.com/).
   only; no code change.
 - The Windows integration tests (`tests/*_windows.rs`) follow the same rule:
   `// SAFETY:` comments on their 82 unsafe blocks and the lint enabled.
+- `deny.toml`: a cargo-deny policy for dependency changes (RustSec
+  advisories, allowed licences, duplicate versions, vendored sources only).
+  Run on 2026-12-29: advisories, bans, licences and sources all pass.
 
 ### Fixed
 - Button and caret bubble windows: their state is reached through a checked
