@@ -14,6 +14,7 @@
 //! input desktop and SKIPS loudly otherwise; it never fakes a pass.
 
 #![cfg(windows)]
+#![warn(clippy::undocumented_unsafe_blocks)]
 
 use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
@@ -49,6 +50,7 @@ fn wide(text: &str) -> Vec<u16> {
 }
 
 unsafe extern "system" fn proc_(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    // SAFETY: default handling of a message for the test's own window, with the arguments received.
     unsafe { DefWindowProcW(h, m, w, l) }
 }
 
@@ -56,7 +58,9 @@ fn pump(ms: u64) {
     let start = Instant::now();
     let mut msg = MSG::default();
     while start.elapsed() < Duration::from_millis(ms) {
+        // SAFETY: `msg` is a live local MSG the call fills; messages are dispatched on the thread that owns the test windows.
         while unsafe { PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE) }.as_bool() {
+            // SAFETY: `msg` is the MSG just filled by PeekMessageW on this thread.
             unsafe {
                 let _ = TranslateMessage(&msg);
                 DispatchMessageW(&msg);
@@ -73,6 +77,7 @@ struct Target {
 
 impl Target {
     fn new() -> Option<Self> {
+        // SAFETY: a null module name asks for this test executable's own handle; nothing is borrowed.
         let instance: HINSTANCE = unsafe { GetModuleHandleW(None) }.ok()?.into();
         static CLASS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
         let class = wide("sones_overlay_test_target");
@@ -83,12 +88,14 @@ impl Target {
                 lpszClassName: windows::core::PCWSTR(class.as_ptr()),
                 ..Default::default()
             };
+            // SAFETY: the WNDCLASSW points at a NUL-terminated class name and a window procedure that live for the whole test process.
             unsafe { RegisterClassW(&wc) != 0 }
         });
         if !ok {
             return None;
         }
         let title = wide("sones overlay test target");
+        // SAFETY: class and title are NUL-terminated UTF-16 buffers that outlive the call; the class is registered (or a system class); no create parameter is passed.
         let main = unsafe {
             CreateWindowExW(
                 WINDOW_EX_STYLE(0),
@@ -108,6 +115,7 @@ impl Target {
         .ok()?;
         let edit_class = wide("EDIT");
         let empty = wide("");
+        // SAFETY: class and title are NUL-terminated UTF-16 buffers that outlive the call; the class is registered (or a system class); no create parameter is passed.
         let edit = unsafe {
             CreateWindowExW(
                 WINDOW_EX_STYLE(0),
@@ -129,6 +137,7 @@ impl Target {
     }
 
     fn focus(&self) -> bool {
+        // SAFETY: plain Win32 queries/attach calls with value arguments (thread ids, window handles); nothing is borrowed, and any attach is undone before returning.
         unsafe {
             let ours = GetCurrentThreadId();
             let fg_thread = GetWindowThreadProcessId(GetForegroundWindow(), None);
@@ -146,12 +155,15 @@ impl Target {
     }
 
     fn still_focused(&self) -> bool {
+        // SAFETY: no arguments and no preconditions.
         unsafe { GetForegroundWindow() == self.main && GetFocus() == self.edit }
     }
 
     fn text(&self) -> String {
+        // SAFETY: a synchronous message to a test control on this thread; any pointer passed is a live local buffer of the size given.
         let len = unsafe { SendMessageW(self.edit, WM_GETTEXTLENGTH, None, None) }.0 as usize;
         let mut buf = vec![0u16; len + 1];
+        // SAFETY: a synchronous message to a test control on this thread; any pointer passed is a live local buffer of the size given.
         let n = unsafe {
             SendMessageW(
                 self.edit,
@@ -167,6 +179,7 @@ impl Target {
 
 impl Drop for Target {
     fn drop(&mut self) {
+        // SAFETY: the window was created by this test on this thread and is destroyed once.
         unsafe {
             let _ = DestroyWindow(self.main);
         }
@@ -227,12 +240,14 @@ fn key(vk: u16, up: bool) -> INPUT {
 }
 
 fn send(inputs: &[INPUT]) -> bool {
+    // SAFETY: the INPUT slice is fully initialised and `cbSize` is size_of::<INPUT>(), as the API requires.
     let n = unsafe { SendInput(inputs, std::mem::size_of::<INPUT>() as i32) };
     n as usize == inputs.len()
 }
 
 fn window_origin(hwnd: HWND) -> (i32, i32) {
     let mut r = RECT::default();
+    // SAFETY: `r` is a live local RECT the call fills; any window handle is accepted.
     unsafe {
         let _ = GetWindowRect(hwnd, &mut r);
     }
@@ -240,6 +255,7 @@ fn window_origin(hwnd: HWND) -> (i32, i32) {
 }
 
 fn click_at(x: i32, y: i32) -> bool {
+    // SAFETY: plain value arguments; no preconditions.
     unsafe { SetCursorPos(x, y) }.is_ok()
         && send(&[mouse(MOUSEEVENTF_LEFTDOWN), mouse(MOUSEEVENTF_LEFTUP)])
 }
@@ -307,6 +323,7 @@ fn overlay_clicks_drag_and_hotkey_never_take_focus() {
     let size = overlay.size();
     assert!(size >= layout::button_size(96), "size {size}");
     let mut r = RECT::default();
+    // SAFETY: `r` is a live local RECT the call fills; any window handle is accepted.
     unsafe {
         let _ = GetWindowRect(overlay.hwnd(), &mut r);
     }
@@ -331,11 +348,13 @@ fn overlay_clicks_drag_and_hotkey_never_take_focus() {
     // Drag by 30 px: the new position is posted for saving, and a drag
     // never toggles dictation.
     let (ox, oy) = window_origin(overlay.hwnd());
+    // SAFETY: plain value arguments; no preconditions.
     unsafe {
         let _ = SetCursorPos(ox + size / 2, oy + size / 2);
     }
     assert!(send(&[mouse(MOUSEEVENTF_LEFTDOWN)]));
     pump(50);
+    // SAFETY: plain value arguments; no preconditions.
     unsafe {
         let _ = SetCursorPos(ox + size / 2 + 30, oy + size / 2 + 30);
     }

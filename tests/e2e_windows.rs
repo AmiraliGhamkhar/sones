@@ -29,6 +29,7 @@
 //! desktop fails there instead of skipping.
 
 #![cfg(all(windows, feature = "cpal"))]
+#![warn(clippy::undocumented_unsafe_blocks)]
 
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -77,6 +78,7 @@ fn pcwstr(buf: &[u16]) -> windows::core::PCWSTR {
 }
 
 unsafe extern "system" fn proc_(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    // SAFETY: default handling of a message for the test's own window, with the arguments received.
     unsafe { DefWindowProcW(h, m, w, l) }
 }
 
@@ -84,7 +86,9 @@ fn pump(ms: u64) {
     let start = Instant::now();
     let mut msg = MSG::default();
     while start.elapsed() < Duration::from_millis(ms) {
+        // SAFETY: `msg` is a live local MSG the call fills; messages are dispatched on the thread that owns the test windows.
         while unsafe { PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE) }.as_bool() {
+            // SAFETY: `msg` is the MSG just filled by PeekMessageW on this thread.
             unsafe {
                 let _ = TranslateMessage(&msg);
                 DispatchMessageW(&msg);
@@ -107,8 +111,10 @@ fn pump_until(ms: u64, mut done: impl FnMut() -> bool) -> bool {
 }
 
 fn read_text(hwnd: HWND) -> String {
+    // SAFETY: a synchronous message to a test control on this thread; any pointer passed is a live local buffer of the size given.
     let len = unsafe { SendMessageW(hwnd, WM_GETTEXTLENGTH, None, None) }.0 as usize;
     let mut buf = vec![0u16; len + 1];
+    // SAFETY: a synchronous message to a test control on this thread; any pointer passed is a live local buffer of the size given.
     let n = unsafe {
         SendMessageW(
             hwnd,
@@ -138,6 +144,7 @@ impl Form {
 
     /// A form whose top-left corner is at screen position (`x`, `y`).
     fn new_at(x: i32, y: i32) -> Result<Self, String> {
+        // SAFETY: a null module name asks for this test executable's own handle; nothing is borrowed.
         let instance: HINSTANCE = unsafe { GetModuleHandleW(None) }
             .map_err(|e| format!("GetModuleHandleW: {e}"))?
             .into();
@@ -150,11 +157,13 @@ impl Form {
                 lpszClassName: pcwstr(&class),
                 ..Default::default()
             };
+            // SAFETY: the WNDCLASSW points at a NUL-terminated class name and a window procedure that live for the whole test process.
             unsafe { RegisterClassW(&wc) != 0 }
         });
         if !registered {
             return Err("RegisterClassW failed".into());
         }
+        // SAFETY: class and title are NUL-terminated UTF-16 buffers that outlive the call; the class is registered (or a system class); no create parameter is passed.
         let main = unsafe {
             CreateWindowExW(
                 WINDOW_EX_STYLE(0),
@@ -174,6 +183,7 @@ impl Form {
         .map_err(|e| format!("CreateWindowExW(main): {e}"))?;
         let child = |class: &str, style: u32, y: i32, h: i32, id: usize| {
             let class = wide(class);
+            // SAFETY: class and title are NUL-terminated UTF-16 buffers that outlive the call; the class is registered (or a system class); no create parameter is passed.
             unsafe {
                 CreateWindowExW(
                     WS_EX_CLIENTEDGE,
@@ -197,6 +207,7 @@ impl Form {
         let edit_b = child("EDIT", 0x0004 | 0x0040, 110, 90, 2)
             .map_err(|e| format!("CreateWindowExW(edit B): {e}"))?;
         // The RichEdit 4.1+ control (WordPad's) lives in Msftedit.dll.
+        // SAFETY: the library name is a NUL-terminated UTF-16 literal; the module stays loaded for the test process.
         let rich = match unsafe { LoadLibraryW(pcwstr(&wide("Msftedit.dll"))) } {
             Ok(_) => child("RICHEDIT50W", 0x0004 | 0x0040, 210, 90, 3).ok(),
             Err(_) => None,
@@ -217,6 +228,7 @@ impl Form {
     /// Bring the form to the foreground with keyboard focus on `field`
     /// (explicit test action, like a user click).
     fn focus(&self, field: HWND) -> bool {
+        // SAFETY: plain Win32 queries/attach calls with value arguments (thread ids, window handles); nothing is borrowed, and any attach is undone before returning.
         unsafe {
             let ours = GetCurrentThreadId();
             let fg_thread = GetWindowThreadProcessId(GetForegroundWindow(), None);
@@ -234,6 +246,7 @@ impl Form {
     }
 
     fn focused(&self, field: HWND) -> bool {
+        // SAFETY: no arguments and no preconditions.
         unsafe { GetForegroundWindow() == self.main && GetFocus() == field }
     }
 
@@ -246,11 +259,13 @@ impl Form {
             return false;
         }
         pump(200);
+        // SAFETY: plain Win32 calls with window handles of this test; nothing is borrowed.
         unsafe { GetFocus() == field }
     }
 
     /// Move focus inside the form programmatically (no user input).
     fn move_focus(&self, field: HWND) -> bool {
+        // SAFETY: plain call on a window this test created; nothing is borrowed.
         unsafe {
             let _ = SetFocus(Some(field));
         }
@@ -261,6 +276,7 @@ impl Form {
 
 impl Drop for Form {
     fn drop(&mut self) {
+        // SAFETY: the window was created by this test on this thread and is destroyed once.
         unsafe {
             let _ = DestroyWindow(self.main);
         }
@@ -277,10 +293,12 @@ fn click(hwnd: HWND) -> bool {
     };
     use windows::Win32::UI::WindowsAndMessaging::{GetWindowRect, SetCursorPos};
     let mut rect = RECT::default();
+    // SAFETY: `r` is a live local RECT the call fills; any window handle is accepted.
     if unsafe { GetWindowRect(hwnd, &mut rect) }.is_err() {
         return false;
     }
     let (x, y) = ((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2);
+    // SAFETY: plain value arguments; no preconditions.
     if unsafe { SetCursorPos(x, y) }.is_err() {
         return false;
     }
@@ -298,6 +316,7 @@ fn click(hwnd: HWND) -> bool {
         },
     };
     let inputs = [mouse(MOUSEEVENTF_LEFTDOWN), mouse(MOUSEEVENTF_LEFTUP)];
+    // SAFETY: the INPUT slice is fully initialised and `cbSize` is size_of::<INPUT>(), as the API requires.
     unsafe { SendInput(&inputs, core::mem::size_of::<INPUT>() as i32) == 2 }
 }
 

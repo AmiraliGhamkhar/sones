@@ -15,6 +15,7 @@
 //! non-interactive service session) — it never fakes a pass.
 
 #![cfg(windows)]
+#![warn(clippy::undocumented_unsafe_blocks)]
 
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -64,6 +65,7 @@ unsafe extern "system" fn harness_wnd_proc(
     wparam: WPARAM,
     lparam: LPARAM,
 ) -> windows::Win32::Foundation::LRESULT {
+    // SAFETY: default handling of a message for the test's own window, with the arguments received.
     unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
 }
 
@@ -71,8 +73,11 @@ fn pump(ms: u64) {
     let start = std::time::Instant::now();
     let mut msg = MSG::default();
     while start.elapsed().as_millis() < u128::from(ms) {
+        // SAFETY: `msg` is a live local MSG the call fills; messages are dispatched on the thread that owns the test windows.
         while unsafe { PeekMessageW(&mut msg, None, 0, 0, PM_REMOVE) }.as_bool() {
+            // SAFETY: `msg` is the MSG just filled by PeekMessageW on this thread.
             let _ = unsafe { TranslateMessage(&msg) };
+            // SAFETY: `msg` is the MSG just filled by PeekMessageW on this thread.
             unsafe { DispatchMessageW(&msg) };
         }
         std::thread::sleep(std::time::Duration::from_millis(5));
@@ -89,12 +94,14 @@ struct Harness {
 impl Harness {
     fn new() -> Result<Self, String> {
         let instance_raw =
+            // SAFETY: a null module name asks for this test executable's own handle; nothing is borrowed.
             unsafe { GetModuleHandleW(None) }.map_err(|e| format!("GetModuleHandleW: {e}"))?;
         let instance = HINSTANCE(instance_raw.0);
         // Register the class exactly once per process: later tests reuse it.
         static CLASS: std::sync::OnceLock<Result<Vec<u16>, String>> = std::sync::OnceLock::new();
         let class = match CLASS.get_or_init(|| {
             let class = wide("sones_injection_test");
+            // SAFETY: loads a predefined system cursor (no instance); nothing is borrowed.
             let cursor = unsafe {
                 LoadCursorW(
                     None,
@@ -116,6 +123,7 @@ impl Harness {
                 lpszMenuName: pcwstr(&[0]),
                 lpszClassName: pcwstr(&class),
             };
+            // SAFETY: the WNDCLASSW points at a NUL-terminated class name and a window procedure that live for the whole test process.
             if unsafe { RegisterClassW(&wclass) } == 0 {
                 return Err("RegisterClassW failed".to_string());
             }
@@ -125,6 +133,7 @@ impl Harness {
             Err(e) => return Err(e.clone()),
         };
         let title = wide("sones injection test window");
+        // SAFETY: class and title are NUL-terminated UTF-16 buffers that outlive the call; the class is registered (or a system class); no create parameter is passed.
         let main = unsafe {
             CreateWindowExW(
                 WINDOW_EX_STYLE(0),
@@ -143,6 +152,7 @@ impl Harness {
         }
         .map_err(|e| format!("CreateWindowExW: {e}"))?;
         let edit_class = wide("EDIT");
+        // SAFETY: class and title are NUL-terminated UTF-16 buffers that outlive the call; the class is registered (or a system class); no create parameter is passed.
         let edit = unsafe {
             CreateWindowExW(
                 WS_EX_CLIENTEDGE,
@@ -162,6 +172,7 @@ impl Harness {
             )
         }
         .map_err(|e| format!("CreateWindowExW(edit): {e}"))?;
+        // SAFETY: class and title are NUL-terminated UTF-16 buffers that outlive the call; the class is registered (or a system class); no create parameter is passed.
         let other = unsafe {
             CreateWindowExW(
                 WS_EX_CLIENTEDGE,
@@ -189,6 +200,7 @@ impl Harness {
 
     /// Force our window + edit to the foreground (explicit test action).
     fn force_focus(&self) -> bool {
+        // SAFETY: plain Win32 queries/attach calls with value arguments (thread ids, window handles); nothing is borrowed, and any attach is undone before returning.
         unsafe {
             let our_thread = GetCurrentThreadId();
             let fg = GetForegroundWindow();
@@ -203,10 +215,12 @@ impl Harness {
             }
         }
         pump(120);
+        // SAFETY: no arguments and no preconditions.
         unsafe { GetForegroundWindow() == self.main && GetFocus() == self.edit }
     }
 
     fn edit_text(&self) -> String {
+        // SAFETY: a synchronous message to a test control on this thread; any pointer passed is a live local buffer of the size given.
         let len = unsafe {
             SendMessageW(
                 self.edit,
@@ -217,6 +231,7 @@ impl Harness {
         }
         .0 as usize;
         let mut buf = vec![0u16; len + 1];
+        // SAFETY: a synchronous message to a test control on this thread; any pointer passed is a live local buffer of the size given.
         let n = unsafe {
             SendMessageW(
                 self.edit,
@@ -231,12 +246,14 @@ impl Harness {
 
     fn set_edit_text(&self, text: &str) {
         let buf = wide(text);
+        // SAFETY: the text is a NUL-terminated UTF-16 buffer that outlives the call.
         let _ = unsafe { SetWindowTextW(self.edit, pcwstr(&buf)) };
     }
 }
 
 impl Drop for Harness {
     fn drop(&mut self) {
+        // SAFETY: the window was created by this test on this thread and is destroyed once.
         unsafe {
             let _ = DestroyWindow(self.main);
         }
@@ -388,6 +405,7 @@ fn focus_change_during_recording_is_refused() {
     };
     harness.set_edit_text("");
     // The user switches to the other control while recording continues.
+    // SAFETY: plain call on a window this test created; nothing is borrowed.
     unsafe {
         let _ = SetFocus(Some(harness.other));
     }
@@ -405,6 +423,7 @@ fn focus_change_during_recording_is_refused() {
         "",
         "text must NOT reach the old control"
     );
+    // SAFETY: a synchronous message to a test control on this thread; any pointer passed is a live local buffer of the size given.
     let other = unsafe {
         let mut buf = [0u16; 64];
         let n = SendMessageW(
@@ -433,6 +452,7 @@ fn destroyed_target_hwnd_is_refused() {
     let Some(target) = capture(&harness) else {
         return;
     };
+    // SAFETY: the window was created by this test on this thread and is destroyed once.
     unsafe {
         assert!(DestroyWindow(harness.edit).is_ok());
     }
@@ -452,6 +472,7 @@ fn unsupported_input_control_is_refused() {
     };
     // A STATIC control is not a text input target.
     let static_class = wide("STATIC");
+    // SAFETY: class and title are NUL-terminated UTF-16 buffers that outlive the call; the class is registered (or a system class); no create parameter is passed.
     let label = unsafe {
         CreateWindowExW(
             WINDOW_EX_STYLE(0),
@@ -475,6 +496,7 @@ fn unsupported_input_control_is_refused() {
             return;
         }
     };
+    // SAFETY: plain call on a window this test created; nothing is borrowed.
     unsafe {
         let _ = SetFocus(Some(label));
     }
@@ -623,6 +645,7 @@ fn recovery_never_replays_automatically() {
     let Some(target) = capture(&harness) else {
         return;
     };
+    // SAFETY: plain call on a window this test created; nothing is borrowed.
     unsafe {
         let _ = SetFocus(Some(harness.other));
     }
@@ -661,8 +684,10 @@ fn floating_overlay_never_steals_focus() {
     assert!(harness.force_focus());
     let tool_class = wide("sones_injection_test_tool");
     let wclass = {
+        // SAFETY: a null module name asks for this test executable's own handle; nothing is borrowed.
         let instance_raw = unsafe { GetModuleHandleW(None) }.expect("module");
         let instance = HINSTANCE(instance_raw.0);
+        // SAFETY: loads a predefined system cursor (no instance); nothing is borrowed.
         let cursor = unsafe {
             LoadCursorW(
                 None,
@@ -685,10 +710,12 @@ fn floating_overlay_never_steals_focus() {
             lpszClassName: pcwstr(&tool_class),
         }
     };
+    // SAFETY: the WNDCLASSW points at a NUL-terminated class name and a window procedure that live for the whole test process.
     if unsafe { RegisterClassW(&wclass) } == 0 {
         eprintln!("SKIP overlay: RegisterClassW(tool) failed");
         return;
     }
+    // SAFETY: class and title are NUL-terminated UTF-16 buffers that outlive the call; the class is registered (or a system class); no create parameter is passed.
     let tool = unsafe {
         CreateWindowExW(
             WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST,
@@ -712,7 +739,9 @@ fn floating_overlay_never_steals_focus() {
         eprintln!("SKIP overlay: cannot create tool window");
         return;
     };
+    // SAFETY: plain Win32 calls with window handles of this test; nothing is borrowed.
     let focus_after_create = unsafe { GetFocus() };
+    // SAFETY: plain call on a window this test created; nothing is borrowed.
     unsafe {
         // Show the overlay ONLY through SetWindowPos(SWP_NOACTIVATE).
         let _ = SetWindowPos(
@@ -725,10 +754,12 @@ fn floating_overlay_never_steals_focus() {
             SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW,
         );
     }
+    // SAFETY: plain Win32 calls with window handles of this test; nothing is borrowed.
     let focus_after_show = unsafe { GetFocus() };
     pump(150);
     // The decisive property: keyboard focus must not leave the target edit —
     // typing has to keep landing in the tracked control.
+    // SAFETY: plain Win32 calls with window handles of this test; nothing is borrowed.
     let focus = unsafe { GetFocus() };
     assert!(
         focus == harness.edit,
@@ -751,6 +782,7 @@ fn floating_overlay_never_steals_focus() {
         "overlay 123",
         "text must reach the tracked target while the overlay is up"
     );
+    // SAFETY: no arguments and no preconditions.
     let fg = unsafe { GetForegroundWindow() };
     if fg != harness.main {
         // Some shells report a WS_EX_NOACTIVATE popup as the foreground
@@ -761,6 +793,7 @@ fn floating_overlay_never_steals_focus() {
             fg.0, harness.main.0, tool.0
         );
     }
+    // SAFETY: the window was created by this test on this thread and is destroyed once.
     unsafe {
         let _ = DestroyWindow(tool);
     }
@@ -782,8 +815,10 @@ fn win32_focus_capture_records_class_and_style() {
     assert!(current.focus_enabled);
     assert_eq!(current.focus_style & 0x0800, 0, "not read-only");
     let mut name = [0u16; 64];
+    // SAFETY: `buf` is a live local array; the call writes at most its length.
     let n = unsafe { GetClassNameW(focus::id_hwnd(target.focus), &mut name) };
     assert!(n > 0);
+    // SAFETY: reads a window long of a window handle; nothing is dereferenced.
     let style = unsafe { GetWindowLongW(focus::id_hwnd(target.focus), GWL_STYLE) };
     assert_eq!(style, current.focus_style);
 }
@@ -795,6 +830,7 @@ fn win32_focus_capture_records_class_and_style() {
 
 fn read_text(hwnd: HWND) -> String {
     let mut buf = [0u16; 256];
+    // SAFETY: a synchronous message to a test control on this thread; any pointer passed is a live local buffer of the size given.
     let n = unsafe {
         SendMessageW(
             hwnd,
@@ -814,12 +850,14 @@ fn follow_focus_resolves_and_types_into_the_newly_focused_field() {
         return;
     };
     harness.set_edit_text("");
+    // SAFETY: the text is a NUL-terminated UTF-16 buffer that outlives the call.
     let _ = unsafe { SetWindowTextW(harness.other, pcwstr(&wide(""))) };
     let mut injector = auto_injector();
     let first = injector.capture_target().expect("first field");
     assert!(injector.commit(&first, "First.").fully_delivered());
     pump(150);
     // The user clicks the second field mid-dictation.
+    // SAFETY: plain call on a window this test created; nothing is borrowed.
     unsafe {
         let _ = SetFocus(Some(harness.other));
     }
@@ -841,6 +879,7 @@ fn password_field_is_never_a_target() {
         return;
     };
     let edit_class = wide("EDIT");
+    // SAFETY: class and title are NUL-terminated UTF-16 buffers that outlive the call; the class is registered (or a system class); no create parameter is passed.
     let password = unsafe {
         CreateWindowExW(
             WS_EX_CLIENTEDGE,
@@ -861,6 +900,7 @@ fn password_field_is_never_a_target() {
     .expect("password edit");
     let mut injector = auto_injector();
     let before = injector.capture_target().expect("normal field");
+    // SAFETY: plain call on a window this test created; nothing is borrowed.
     unsafe {
         let _ = SetFocus(Some(password));
     }
@@ -904,10 +944,12 @@ fn click(hwnd: HWND) -> bool {
     };
     use windows::Win32::UI::WindowsAndMessaging::{GetWindowRect, SetCursorPos};
     let mut rect = RECT::default();
+    // SAFETY: `r` is a live local RECT the call fills; any window handle is accepted.
     if unsafe { GetWindowRect(hwnd, &mut rect) }.is_err() {
         return false;
     }
     let (x, y) = ((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2);
+    // SAFETY: plain value arguments; no preconditions.
     if unsafe { SetCursorPos(x, y) }.is_err() {
         return false;
     }
@@ -925,6 +967,7 @@ fn click(hwnd: HWND) -> bool {
         },
     };
     let inputs = [mouse(MOUSEEVENTF_LEFTDOWN), mouse(MOUSEEVENTF_LEFTUP)];
+    // SAFETY: the INPUT slice is fully initialised and `cbSize` is size_of::<INPUT>(), as the API requires.
     unsafe { SendInput(&inputs, core::mem::size_of::<INPUT>() as i32) == 2 }
 }
 
@@ -981,6 +1024,7 @@ impl ForeignForm {
             }
             pump(200);
             if let Ok(hwnd) =
+                // SAFETY: class/title are NUL-terminated UTF-16 buffers (or null) that outlive the call.
                 unsafe { FindWindowW(windows::core::PCWSTR::null(), pcwstr(&title_w)) }
             {
                 form.form = hwnd;
@@ -989,6 +1033,7 @@ impl ForeignForm {
         pump(500);
         let mut prev: Option<HWND> = None;
         loop {
+            // SAFETY: class/title are NUL-terminated UTF-16 buffers (or null) that outlive the call; the parent handle is only compared.
             let next = match unsafe {
                 FindWindowExW(
                     Some(form.form),
@@ -1001,12 +1046,14 @@ impl ForeignForm {
                 _ => break,
             };
             let mut name = [0u16; 256];
+            // SAFETY: `buf` is a live local array; the call writes at most its length.
             let n = unsafe { GetClassNameW(next, &mut name) };
             let class = String::from_utf16_lossy(&name[..n.max(0) as usize]);
             if class
                 .to_ascii_lowercase()
                 .starts_with("windowsforms10.edit")
             {
+                // SAFETY: reads a window long of a window handle; nothing is dereferenced.
                 let style = unsafe { GetWindowLongW(next, GWL_STYLE) };
                 if style & focus::ES_PASSWORD != 0 {
                     form.password = next;
