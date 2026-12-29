@@ -306,7 +306,8 @@ fn v031_owner_decisions_and_verification_fixes() {
         ("روزی یک بار", "daily"),
         // B: «سی سی» is mL only as a unit right after a number
         ("شربت 5 سی سی", "شربت 5 mL"),
-        ("پنج سی سی شربت", "پنج mL شربت"),
+        // v0.3.5: a number word before a unit is written as digits
+        ("پنج سی سی شربت", "5 mL شربت"),
         ("سی سی یو", "CCU"),
         // B: kept Persian / as dictated
         ("بیمار ناشتا است", "بیمار ناشتا است"),

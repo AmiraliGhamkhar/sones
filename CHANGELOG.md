@@ -5,6 +5,20 @@ the format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+- **Spoken numbers written as digits** (normalize stage, exact conversion
+  only, never a guess): «۵۰ و هشت ساله» → 58, «۹۰ و ۷ درصد» → 97, «۳۷ و نیم
+  درجه» → 37.5, «دو و نیم میلی‌گرم» → 2.5, «۱۱ و دو دهم» → 11.2, «شش واحد» →
+  6 واحد, «صد و بیست روی هشتاد» → 120 روی 80, «هزار و دویست» → 1200, «ده
+  هزار» → 10000, with colloquial forms («یه», «چار», «هف», «هش», «هشصد»…).
+  Each part of a compound must fill a smaller place than the one before; a
+  time («ساعت ۸ و نیم», «۲۰ و ۵ دقیقه») is never joined; a lone number word
+  becomes digits only before a dose/measurement unit (time units excluded,
+  so «هر دو ساعت» → q2h still works); the lone word «نه» (also "no") is never
+  read as 9; two numbers side by side are never merged.
+- **Review notice «۱۲۰۰ ۳۰»**: the recognizer hears the unit «سی‌سی» as 30;
+  two numbers side by side with a 30 second are flagged (text unchanged).
+
 ## [0.3.4] — 2026-12-24
 
 Pre-release. Not approved for distribution: the release approval gate
