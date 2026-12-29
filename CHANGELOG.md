@@ -24,6 +24,12 @@ the format follows [Keep a Changelog](https://keepachangelog.com/).
   spelling, and 23 other spellings nurses use («مرفین», «فورزماید»,
   «وانکومایسین», «دکسامتازون», «سفتریاکسن» …) are written as that spelling.
   Drug names stay Persian, as in the owner's reports.
+- **Clinical, medical and nursing vocabulary** (lexicon 0.3.5): about 90
+  signs, symptoms, procedures, devices and nursing-care terms with the
+  spellings and pronunciations nurses use («دیسپنی» → دیس پنه, «هایپوکسی» →
+  هیپوکسی, «هماچوری» → هماتوری, «هایپوتنشن» → هیپوتانسیون, «ونتیلاتر» →
+  ونتیلاتور, «انتوباسیون» → اینتوباسیون, «چست تیوپ» → چست تیوب …). A term an
+  existing rule already writes in English («سوند» → catheter) keeps that.
 
 ## [0.3.4] — 2026-12-24
 

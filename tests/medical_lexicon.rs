@@ -413,10 +413,44 @@ fn v035_ward_drugs_and_their_spellings() {
     for e in vocab {
         assert!(!e.has_number, "{}", e.id);
         assert!(
-            e.bias.iter().all(|b| b == &e.output),
+            e.bias
+                .iter()
+                .all(|b| Some(b) == e.fa.as_ref() || b == &e.output),
             "{}: only the usual spelling is biased",
             e.id
         );
         assert!(!e.rewrite.contains(&e.output), "{}", e.id);
+    }
+}
+
+/// v0.3.5 vocabulary: clinical, medical and nursing terms. Another spelling
+/// or pronunciation types the usual spelling (or the existing rule's target),
+/// in both term styles, and numbers and negations survive.
+#[test]
+fn v035_clinical_terms_and_their_spellings() {
+    for p in [replace(), bilingual()] {
+        for (input, expected) in [
+            ("بیمار دیسپنی دارد", "بیمار دیس پنه دارد"),
+            ("هایپوکسی ندارد", "هیپوکسی ندارد"),
+            ("هایپوگلیسمی با قند 55", "هیپوگلیسمی با قند 55"),
+            ("هماچوری مشاهده نشد", "هماتوری مشاهده نشد"),
+            ("اولیگوری دارد", "الیگوری دارد"),
+            ("هایپوتنشن 85/50", "هیپوتانسیون 85/50"),
+            ("ونتیلاتر وصل است", "ونتیلاتور وصل است"),
+            ("انتوباسیون انجام شد", "اینتوباسیون انجام شد"),
+            ("تراکیاستومی تمیز است", "تراکئوستومی تمیز است"),
+            ("ترانسفیوژن 1 واحد خون", "ترانسفوزیون 1 واحد خون"),
+            ("چست تیوپ سمت راست", "چست تیوب سمت راست"),
+            ("کولوستومی فعال است", "کلستومی فعال است"),
+            ("ویزنگ و کرکل ندارد", "ویزینگ و کراکل ندارد"),
+            ("نبولایز شد", "نبولایز شد"),
+            ("سنترال تلفن", "سنترال تلفن"),
+        ] {
+            let out = p.process(input).text;
+            assert_eq!(out, expected, "{input}");
+            let (a, b) = (signature(&p.process(input).normalized), signature(&out));
+            assert_eq!(a.numbers, b.numbers, "{input}: numbers/units");
+            assert_eq!(a.negations, b.negations, "{input}: negations");
+        }
     }
 }
