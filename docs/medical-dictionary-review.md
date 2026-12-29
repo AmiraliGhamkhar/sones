@@ -131,6 +131,26 @@ nurses use. 43 common ward drugs (`VOCAB_TERMS` in
 - Not measured on real speech; synthetic and template checks only
   (`tests/medical_lexicon.rs`, `v035_ward_drugs_and_their_spellings`).
 
+### Clinical, medical and nursing terms (v0.3.5)
+
+`VOCAB_CLINICAL` in the same script: about 90 signs, symptoms, procedures,
+devices and nursing-care terms (تاکی کاردی, دیس پنه, هیپوکسی, هماتوری,
+الیگوری, هیپوتانسیون, اینتوباسیون, ونتیلاتور, تراکئوستومی, کلستومی,
+ترانسفوزیون, چست تیوب, شالدون, هموواک, ساکشن, نبولایزر …).
+
+- The first form is the usual spelling. When an existing default rule
+  already writes it («سوند» → catheter, «آسیت» → ascites, «بخیه» →
+  suturing), that target is the entry's output; otherwise the usual Persian
+  spelling is.
+- The decoder is biased toward the usual spelling only; other spellings and
+  pronunciations are rewritten to the output («دیسپنی», «هایپوکسی»,
+  «هماچوری», «اولیگوری», «هایپوتنشن», «ونتیلاتر», «انتوباسیون»,
+  «تراکیاستومی», «کولوستومی», «ترانسفیوژن», «چست تیوپ», «ویزنگ», «کرکل» …).
+- Left out on purpose: lay synonyms («قانقاریا»), verbs («نبولایز شد»),
+  words with another everyday meaning («سنترال», «انما», «ادم»/«آدم»), and
+  forms the negation guard reads as a cue («انفیوژن»). A form another entry
+  or rule already maps elsewhere is dropped at build time.
+
 ## Behaviour changes in v0.3.1 (2026-12-21)
 
 Verification fixes:

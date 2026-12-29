@@ -3951,6 +3951,1163 @@ sources = ["vocab_0.3.5"]
 note = "v0.3.5 vocabulary: propranolol; other spellings are written as the usual one"
 
 [[entry]]
+id = "cl_tachycardia"
+category = "clinical"
+output = "تاکی کاردی"
+fa = "تاکی کاردی"
+spoken = ["تاکی کاردی"]
+rewrite = []
+variants = []
+bias = ["تاکی کاردی"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_bradycardia"
+category = "clinical"
+output = "برادی کاردی"
+fa = "برادی کاردی"
+spoken = ["برادی کاردی"]
+rewrite = []
+variants = []
+bias = ["برادی کاردی"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_dyspnea"
+category = "clinical"
+output = "دیس پنه"
+fa = "دیس پنه"
+spoken = ["دیس پنه", "دیسپنی"]
+rewrite = ["دیسپنی"]
+variants = []
+bias = ["دیس پنه"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_tachypnea"
+category = "clinical"
+output = "تاکی پنه"
+fa = "تاکی پنه"
+spoken = ["تاکی پنه", "تاکی پنی"]
+rewrite = ["تاکی پنی"]
+variants = []
+bias = ["تاکی پنه"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_apnea"
+category = "clinical"
+output = "آپنه"
+fa = "آپنه"
+spoken = ["آپنه"]
+rewrite = []
+variants = []
+bias = ["آپنه"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_orthopnea"
+category = "clinical"
+output = "ارتوپنه"
+fa = "ارتوپنه"
+spoken = ["ارتوپنه", "ارتوپنی"]
+rewrite = ["ارتوپنی"]
+variants = []
+bias = ["ارتوپنه"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_cyanosis"
+category = "clinical"
+output = "سیانوز"
+fa = "سیانوز"
+spoken = ["سیانوز", "سیانوزیس"]
+rewrite = ["سیانوزیس"]
+variants = []
+bias = ["سیانوز"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_icterus"
+category = "clinical"
+output = "ایکتر"
+fa = "ایکتر"
+spoken = ["ایکتر"]
+rewrite = []
+variants = []
+bias = ["ایکتر"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_hemoptysis"
+category = "clinical"
+output = "هموپتزی"
+fa = "هموپتزی"
+spoken = ["هموپتزی", "هموپتیزی"]
+rewrite = ["هموپتیزی"]
+variants = []
+bias = ["هموپتزی"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_hematuria"
+category = "clinical"
+output = "هماتوری"
+fa = "هماتوری"
+spoken = ["هماتوری", "هماچوری", "هماتوریا"]
+rewrite = ["هماچوری", "هماتوریا"]
+variants = []
+bias = ["هماتوری"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_melena"
+category = "clinical"
+output = "ملنا"
+fa = "ملنا"
+spoken = ["ملنا"]
+rewrite = []
+variants = []
+bias = ["ملنا"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_dysuria"
+category = "clinical"
+output = "دیزوری"
+fa = "دیزوری"
+spoken = ["دیزوری", "دیسوری"]
+rewrite = ["دیسوری"]
+variants = []
+bias = ["دیزوری"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_oliguria"
+category = "clinical"
+output = "الیگوری"
+fa = "الیگوری"
+spoken = ["الیگوری", "اولیگوری", "الیگوریا"]
+rewrite = ["اولیگوری", "الیگوریا"]
+variants = []
+bias = ["الیگوری"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_anuria"
+category = "clinical"
+output = "آنوری"
+fa = "آنوری"
+spoken = ["آنوری", "آنوریا"]
+rewrite = ["آنوریا"]
+variants = []
+bias = ["آنوری"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_polyuria"
+category = "clinical"
+output = "پلی اوری"
+fa = "پلی اوری"
+spoken = ["پلی اوری", "پلیوری"]
+rewrite = ["پلیوری"]
+variants = []
+bias = ["پلی اوری"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_hypoxia"
+category = "clinical"
+output = "هیپوکسی"
+fa = "هیپوکسی"
+spoken = ["هیپوکسی", "هایپوکسی"]
+rewrite = ["هایپوکسی"]
+variants = []
+bias = ["هیپوکسی"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_hypothermia"
+category = "clinical"
+output = "هیپوترمی"
+fa = "هیپوترمی"
+spoken = ["هیپوترمی", "هایپوترمی"]
+rewrite = ["هایپوترمی"]
+variants = []
+bias = ["هیپوترمی"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_hyperthermia"
+category = "clinical"
+output = "هیپرترمی"
+fa = "هیپرترمی"
+spoken = ["هیپرترمی", "هایپرترمی"]
+rewrite = ["هایپرترمی"]
+variants = []
+bias = ["هیپرترمی"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_hypoglycemia"
+category = "clinical"
+output = "هیپوگلیسمی"
+fa = "هیپوگلیسمی"
+spoken = ["هیپوگلیسمی", "هایپوگلیسمی", "هیپوگلیسیمی"]
+rewrite = ["هایپوگلیسمی", "هیپوگلیسیمی"]
+variants = []
+bias = ["هیپوگلیسمی"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_hyperglycemia"
+category = "clinical"
+output = "هیپرگلیسمی"
+fa = "هیپرگلیسمی"
+spoken = ["هیپرگلیسمی", "هایپرگلیسمی", "هیپرگلیسیمی"]
+rewrite = ["هایپرگلیسمی", "هیپرگلیسیمی"]
+variants = []
+bias = ["هیپرگلیسمی"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_hypotension"
+category = "clinical"
+output = "هیپوتانسیون"
+fa = "هیپوتانسیون"
+spoken = ["هیپوتانسیون", "هایپوتانسیون", "هیپوتنشن", "هایپوتنشن"]
+rewrite = ["هایپوتانسیون", "هیپوتنشن", "هایپوتنشن"]
+variants = []
+bias = ["هیپوتانسیون"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_hypertension_fa"
+category = "clinical"
+output = "هیپرتانسیون"
+fa = "هیپرتانسیون"
+spoken = ["هایپرتانسیون"]
+rewrite = ["هایپرتانسیون"]
+variants = []
+bias = []
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_hypovolemia"
+category = "clinical"
+output = "هیپوولمی"
+fa = "هیپوولمی"
+spoken = ["هیپوولمی", "هایپوولمی"]
+rewrite = ["هایپوولمی"]
+variants = []
+bias = ["هیپوولمی"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_dehydration"
+category = "clinical"
+output = "دهیدراتاسیون"
+fa = "دهیدراتاسیون"
+spoken = ["دهیدراتاسیون", "دهیدراسیون", "دی هیدراتاسیون"]
+rewrite = ["دهیدراسیون", "دی هیدراتاسیون"]
+variants = []
+bias = ["دهیدراتاسیون"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_wheezing"
+category = "clinical"
+output = "ویزینگ"
+fa = "ویزینگ"
+spoken = ["ویزینگ", "ویزنگ"]
+rewrite = ["ویزنگ"]
+variants = []
+bias = ["ویزینگ"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_crackles"
+category = "clinical"
+output = "کراکل"
+fa = "کراکل"
+spoken = ["کراکل", "کرکل"]
+rewrite = ["کرکل"]
+variants = []
+bias = ["کراکل"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_stridor"
+category = "clinical"
+output = "استریدور"
+fa = "استریدور"
+spoken = ["استریدور"]
+rewrite = []
+variants = []
+bias = ["استریدور"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_arrhythmia"
+category = "clinical"
+output = "آریتمی"
+fa = "آریتمی"
+spoken = ["آریتمی", "اریتمی", "آریتمیا"]
+rewrite = ["اریتمی", "آریتمیا"]
+variants = []
+bias = ["آریتمی"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_syncope"
+category = "clinical"
+output = "سنکوپ"
+fa = "سنکوپ"
+spoken = ["سنکوپ", "سینکوپ"]
+rewrite = ["سینکوپ"]
+variants = []
+bias = ["سنکوپ"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_vertigo"
+category = "clinical"
+output = "ورتیگو"
+fa = "ورتیگو"
+spoken = ["ورتیگو"]
+rewrite = []
+variants = []
+bias = ["ورتیگو"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_dysphagia"
+category = "clinical"
+output = "دیسفاژی"
+fa = "دیسفاژی"
+spoken = ["دیسفاژی", "دیسفاژیا"]
+rewrite = ["دیسفاژیا"]
+variants = []
+bias = ["دیسفاژی"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_ascites"
+category = "clinical"
+output = "ascites"
+fa = "آسیت"
+spoken = ["آسیت", "آسیتیس"]
+rewrite = ["آسیتیس"]
+variants = []
+bias = ["آسیت"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_hepatomegaly"
+category = "clinical"
+output = "هپاتومگالی"
+fa = "هپاتومگالی"
+spoken = ["هپاتومگالی"]
+rewrite = []
+variants = []
+bias = ["هپاتومگالی"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_splenomegaly"
+category = "clinical"
+output = "splenomegaly"
+fa = "اسپلنومگالی"
+spoken = ["اسپلنومگالی"]
+rewrite = []
+variants = []
+bias = ["اسپلنومگالی"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_petechiae"
+category = "clinical"
+output = "پتشی"
+fa = "پتشی"
+spoken = ["پتشی"]
+rewrite = []
+variants = []
+bias = ["پتشی"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_hematoma"
+category = "clinical"
+output = "هماتوم"
+fa = "هماتوم"
+spoken = ["هماتوم"]
+rewrite = []
+variants = []
+bias = ["هماتوم"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_erythema"
+category = "clinical"
+output = "اریتم"
+fa = "اریتم"
+spoken = ["اریتم", "اریتما"]
+rewrite = ["اریتما"]
+variants = []
+bias = ["اریتم"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_thrombosis"
+category = "clinical"
+output = "ترومبوز"
+fa = "ترومبوز"
+spoken = ["ترومبوز", "ترومبوزیس"]
+rewrite = ["ترومبوزیس"]
+variants = []
+bias = ["ترومبوز"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_embolism"
+category = "clinical"
+output = "آمبولی"
+fa = "آمبولی"
+spoken = ["آمبولی"]
+rewrite = []
+variants = []
+bias = ["آمبولی"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_ischemia"
+category = "clinical"
+output = "ایسکمی"
+fa = "ایسکمی"
+spoken = ["ایسکمی"]
+rewrite = []
+variants = []
+bias = ["ایسکمی"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_infarction"
+category = "clinical"
+output = "انفارکتوس"
+fa = "انفارکتوس"
+spoken = ["انفارکتوس"]
+rewrite = []
+variants = []
+bias = ["انفارکتوس"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_pneumonia"
+category = "clinical"
+output = "پنومونی"
+fa = "پنومونی"
+spoken = ["پنومونیا"]
+rewrite = ["پنومونیا"]
+variants = []
+bias = []
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_atelectasis"
+category = "clinical"
+output = "آتلکتازی"
+fa = "آتلکتازی"
+spoken = ["آتلکتازی", "آتلکتازیس"]
+rewrite = ["آتلکتازیس"]
+variants = []
+bias = ["آتلکتازی"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_pneumothorax"
+category = "clinical"
+output = "پنوموتوراکس"
+fa = "پنوموتوراکس"
+spoken = ["پنوموتوراکس", "پنوموتراکس"]
+rewrite = ["پنوموتراکس"]
+variants = []
+bias = ["پنوموتوراکس"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_cellulitis"
+category = "clinical"
+output = "سلولیت"
+fa = "سلولیت"
+spoken = ["سلولیت"]
+rewrite = []
+variants = []
+bias = ["سلولیت"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_gangrene"
+category = "clinical"
+output = "گانگرن"
+fa = "گانگرن"
+spoken = ["گانگرن", "گانگرنه"]
+rewrite = ["گانگرنه"]
+variants = []
+bias = ["گانگرن"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_anemia"
+category = "clinical"
+output = "آنمی"
+fa = "آنمی"
+spoken = ["آنمیا"]
+rewrite = ["آنمیا"]
+variants = []
+bias = []
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_orthostatic"
+category = "clinical"
+output = "ارتوستاتیک"
+fa = "ارتوستاتیک"
+spoken = ["ارتوستاتیک", "اورتوستاتیک"]
+rewrite = ["اورتوستاتیک"]
+variants = []
+bias = ["ارتوستاتیک"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_suction"
+category = "clinical"
+output = "ساکشن"
+fa = "ساکشن"
+spoken = ["ساکشن"]
+rewrite = []
+variants = []
+bias = ["ساکشن"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_nebulizer"
+category = "clinical"
+output = "نبولایزر"
+fa = "نبولایزر"
+spoken = ["نبولایزر", "نبولیزر"]
+rewrite = ["نبولیزر"]
+variants = []
+bias = ["نبولایزر"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_intubation"
+category = "clinical"
+output = "اینتوباسیون"
+fa = "اینتوباسیون"
+spoken = ["اینتوباسیون", "انتوباسیون"]
+rewrite = ["انتوباسیون"]
+variants = []
+bias = ["اینتوباسیون"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_extubation"
+category = "clinical"
+output = "اکستوباسیون"
+fa = "اکستوباسیون"
+spoken = ["اکستوباسیون"]
+rewrite = []
+variants = []
+bias = ["اکستوباسیون"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_ventilator"
+category = "clinical"
+output = "ونتیلاتور"
+fa = "ونتیلاتور"
+spoken = ["ونتیلاتور", "ونتیلاتر"]
+rewrite = ["ونتیلاتر"]
+variants = []
+bias = ["ونتیلاتور"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_tracheostomy"
+category = "clinical"
+output = "تراکئوستومی"
+fa = "تراکئوستومی"
+spoken = ["تراکئوستومی", "تراکیاستومی", "تراکستومی"]
+rewrite = ["تراکیاستومی", "تراکستومی"]
+variants = []
+bias = ["تراکئوستومی"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_colostomy"
+category = "clinical"
+output = "کلستومی"
+fa = "کلستومی"
+spoken = ["کلستومی", "کولوستومی"]
+rewrite = ["کولوستومی"]
+variants = []
+bias = ["کلستومی"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_ileostomy"
+category = "clinical"
+output = "ileostomy"
+fa = "ایلئوستومی"
+spoken = ["ایلئوستومی", "ایلیوستومی"]
+rewrite = ["ایلیوستومی"]
+variants = []
+bias = ["ایلئوستومی"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_gastrostomy"
+category = "clinical"
+output = "گاستروستومی"
+fa = "گاستروستومی"
+spoken = ["گاستروستومی"]
+rewrite = []
+variants = []
+bias = ["گاستروستومی"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_monitoring"
+category = "clinical"
+output = "مانیتورینگ"
+fa = "مانیتورینگ"
+spoken = ["مانیتورینگ", "مونیتورینگ"]
+rewrite = ["مونیتورینگ"]
+variants = []
+bias = ["مانیتورینگ"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_cardioversion"
+category = "clinical"
+output = "کاردیوورژن"
+fa = "کاردیوورژن"
+spoken = ["کاردیوورژن", "کاردیوورسیون"]
+rewrite = ["کاردیوورسیون"]
+variants = []
+bias = ["کاردیوورژن"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_defibrillation"
+category = "clinical"
+output = "دفیبریلاسیون"
+fa = "دفیبریلاسیون"
+spoken = ["دفیبریلاسیون", "دیفیبریلاسیون"]
+rewrite = ["دیفیبریلاسیون"]
+variants = []
+bias = ["دفیبریلاسیون"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_defibrillator"
+category = "clinical"
+output = "دفیبریلاتور"
+fa = "دفیبریلاتور"
+spoken = ["دفیبریلاتور", "دیفیبریلاتور"]
+rewrite = ["دیفیبریلاتور"]
+variants = []
+bias = ["دفیبریلاتور"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_transfusion"
+category = "clinical"
+output = "ترانسفوزیون"
+fa = "ترانسفوزیون"
+spoken = ["ترانسفوزیون", "ترانسفیوژن"]
+rewrite = ["ترانسفیوژن"]
+variants = []
+bias = ["ترانسفوزیون"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_debridement"
+category = "clinical"
+output = "debridement"
+fa = "دبریدمان"
+spoken = ["دبریدمان", "دبریدمنت"]
+rewrite = ["دبریدمنت"]
+variants = []
+bias = ["دبریدمان"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_isolation"
+category = "clinical"
+output = "ایزولاسیون"
+fa = "ایزولاسیون"
+spoken = ["ایزولاسیون"]
+rewrite = []
+variants = []
+bias = ["ایزولاسیون"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_aspiration"
+category = "clinical"
+output = "آسپیراسیون"
+fa = "آسپیراسیون"
+spoken = ["آسپیراسیون", "اسپیراسیون"]
+rewrite = ["اسپیراسیون"]
+variants = []
+bias = ["آسپیراسیون"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_ambu_bag"
+category = "clinical"
+output = "آمبوبگ"
+fa = "آمبوبگ"
+spoken = ["آمبوبگ", "امبوبگ"]
+rewrite = ["امبوبگ"]
+variants = []
+bias = ["آمبوبگ"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_laryngoscope"
+category = "clinical"
+output = "لارنگوسکوپ"
+fa = "لارنگوسکوپ"
+spoken = ["لارنگوسکوپ"]
+rewrite = []
+variants = []
+bias = ["لارنگوسکوپ"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_hemodialysis"
+category = "clinical"
+output = "همودیالیز"
+fa = "همودیالیز"
+spoken = ["همودیالیز"]
+rewrite = []
+variants = []
+bias = ["همودیالیز"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_peritoneal_dialysis"
+category = "clinical"
+output = "دیالیز صفاقی"
+fa = "دیالیز صفاقی"
+spoken = ["دیالیز صفاقی"]
+rewrite = []
+variants = []
+bias = ["دیالیز صفاقی"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_biopsy"
+category = "clinical"
+output = "biopsy"
+fa = "بیوپسی"
+spoken = ["بیوپسی"]
+rewrite = []
+variants = []
+bias = ["بیوپسی"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_endoscopy"
+category = "clinical"
+output = "آندوسکوپی"
+fa = "آندوسکوپی"
+spoken = ["آندوسکوپی", "اندوسکوپی"]
+rewrite = ["اندوسکوپی"]
+variants = []
+bias = ["آندوسکوپی"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_colonoscopy"
+category = "clinical"
+output = "کولونوسکوپی"
+fa = "کولونوسکوپی"
+spoken = ["کولونوسکوپی", "کلونوسکوپی"]
+rewrite = ["کلونوسکوپی"]
+variants = []
+bias = ["کولونوسکوپی"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_bronchoscopy"
+category = "clinical"
+output = "برونکوسکوپی"
+fa = "برونکوسکوپی"
+spoken = ["برونکوسکوپی"]
+rewrite = []
+variants = []
+bias = ["برونکوسکوپی"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_angiography"
+category = "clinical"
+output = "آنژیوگرافی"
+fa = "آنژیوگرافی"
+spoken = ["آنژیوگرافی", "انژیوگرافی"]
+rewrite = ["انژیوگرافی"]
+variants = []
+bias = ["آنژیوگرافی"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_angioplasty"
+category = "clinical"
+output = "آنژیوپلاستی"
+fa = "آنژیوپلاستی"
+spoken = ["آنژیوپلاستی", "انژیوپلاستی"]
+rewrite = ["انژیوپلاستی"]
+variants = []
+bias = ["آنژیوپلاستی"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_infusion"
+category = "clinical"
+output = "انفوزیون"
+fa = "انفوزیون"
+spoken = ["انفوزیون"]
+rewrite = []
+variants = []
+bias = ["انفوزیون"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_microset"
+category = "clinical"
+output = "میکروست"
+fa = "میکروست"
+spoken = ["میکروست"]
+rewrite = []
+variants = []
+bias = ["میکروست"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_central_line"
+category = "clinical"
+output = "سانترال"
+fa = "سانترال"
+spoken = ["سانترال"]
+rewrite = []
+variants = []
+bias = ["سانترال"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_shaldon"
+category = "clinical"
+output = "شالدون"
+fa = "شالدون"
+spoken = ["شالدون", "شلدون"]
+rewrite = ["شلدون"]
+variants = []
+bias = ["شالدون"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_chest_tube"
+category = "clinical"
+output = "چست تیوب"
+fa = "چست تیوب"
+spoken = ["چست تیوب", "چست تیوپ"]
+rewrite = ["چست تیوپ"]
+variants = []
+bias = ["چست تیوب"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_hemovac"
+category = "clinical"
+output = "هموواک"
+fa = "هموواک"
+spoken = ["هموواک", "همواک"]
+rewrite = ["همواک"]
+variants = []
+bias = ["هموواک"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_gavage"
+category = "clinical"
+output = "گاواژ"
+fa = "گاواژ"
+spoken = ["گاواژ"]
+rewrite = []
+variants = []
+bias = ["گاواژ"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_lavage"
+category = "clinical"
+output = "لاواژ"
+fa = "لاواژ"
+spoken = ["لاواژ"]
+rewrite = []
+variants = []
+bias = ["لاواژ"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_urinal"
+category = "clinical"
+output = "اورینال"
+fa = "اورینال"
+spoken = ["اورینال", "یورینال"]
+rewrite = ["یورینال"]
+variants = []
+bias = ["اورینال"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_bedpan"
+category = "clinical"
+output = "بدپن"
+fa = "بدپن"
+spoken = ["بدپن", "بدپان"]
+rewrite = ["بدپان"]
+variants = []
+bias = ["بدپن"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_suturing"
+category = "clinical"
+output = "suturing"
+fa = "بخیه"
+spoken = ["بخیه"]
+rewrite = []
+variants = []
+bias = ["بخیه"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_catheter"
+category = "clinical"
+output = "catheter"
+fa = "سوند"
+spoken = ["سوند"]
+rewrite = []
+variants = []
+bias = ["سوند"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_drainage"
+category = "clinical"
+output = "drainage"
+fa = "درناژ"
+spoken = ["درناژ"]
+rewrite = []
+variants = []
+bias = ["درناژ"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
+id = "cl_pulse_oximeter"
+category = "clinical"
+output = "پالس اکسی متر"
+fa = "پالس اکسی متر"
+spoken = ["پالس اکسی متر", "پالس اکسیمتر"]
+rewrite = ["پالس اکسیمتر"]
+variants = []
+bias = ["پالس اکسی متر"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"
+
+[[entry]]
 id = "tpl_pr"
 category = "vital_signs"
 output = "PR"

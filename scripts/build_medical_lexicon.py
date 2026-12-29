@@ -609,6 +609,112 @@ VOCAB_TERMS = [
     ("drug_propranolol", "propranolol", ["پروپرانولول"]),
 ]
 
+# Clinical, medical and nursing terms (owner request 2026-12-29, same rules
+# as the drugs above): the first form is the usual spelling. When an
+# existing rule table already writes that spelling by default (e.g. «سوند» →
+# catheter), the entry's output is that rule's target, so every other
+# spelling types the same thing; otherwise the output is the usual Persian
+# spelling. Only spellings and pronunciations of the same term, never a lay
+# synonym, an adjective or an everyday word; a form another entry or rule
+# already maps to something else is dropped at build time.
+VOCAB_CLINICAL = [
+    # signs and symptoms
+    ("cl_tachycardia", ["تاکی کاردی"]),
+    ("cl_bradycardia", ["برادی کاردی"]),
+    ("cl_dyspnea", ["دیس پنه", "دیسپنی"]),
+    ("cl_tachypnea", ["تاکی پنه", "تاکی پنی"]),
+    ("cl_apnea", ["آپنه"]),
+    ("cl_orthopnea", ["ارتوپنه", "ارتوپنی"]),
+    ("cl_cyanosis", ["سیانوز", "سیانوزیس"]),
+    ("cl_icterus", ["ایکتر"]),
+    ("cl_hemoptysis", ["هموپتزی", "هموپتیزی"]),
+    ("cl_hematuria", ["هماتوری", "هماچوری", "هماتوریا"]),
+    ("cl_melena", ["ملنا"]),
+    ("cl_dysuria", ["دیزوری", "دیسوری"]),
+    ("cl_oliguria", ["الیگوری", "اولیگوری", "الیگوریا"]),
+    ("cl_anuria", ["آنوری", "آنوریا"]),
+    ("cl_polyuria", ["پلی اوری", "پلیوری"]),
+    ("cl_hypoxia", ["هیپوکسی", "هایپوکسی"]),
+    ("cl_hypothermia", ["هیپوترمی", "هایپوترمی"]),
+    ("cl_hyperthermia", ["هیپرترمی", "هایپرترمی"]),
+    ("cl_hypoglycemia", ["هیپوگلیسمی", "هایپوگلیسمی", "هیپوگلیسیمی"]),
+    ("cl_hyperglycemia", ["هیپرگلیسمی", "هایپرگلیسمی", "هیپرگلیسیمی"]),
+    ("cl_hypotension", ["هیپوتانسیون", "هایپوتانسیون", "هیپوتنشن", "هایپوتنشن"]),
+    ("cl_hypertension_fa", ["هیپرتانسیون", "هایپرتانسیون"]),
+    ("cl_hypovolemia", ["هیپوولمی", "هایپوولمی"]),
+    ("cl_dehydration", ["دهیدراتاسیون", "دهیدراسیون", "دی هیدراتاسیون"]),
+    ("cl_wheezing", ["ویزینگ", "ویزنگ"]),
+    ("cl_crackles", ["کراکل", "کرکل"]),
+    ("cl_stridor", ["استریدور"]),
+    ("cl_murmur", ["سوفل"]),
+    ("cl_arrhythmia", ["آریتمی", "اریتمی", "آریتمیا"]),
+    ("cl_syncope", ["سنکوپ", "سینکوپ"]),
+    ("cl_vertigo", ["ورتیگو"]),
+    ("cl_dysphagia", ["دیسفاژی", "دیسفاژیا"]),
+    ("cl_ascites", ["آسیت", "آسیتیس"]),
+    ("cl_hepatomegaly", ["هپاتومگالی"]),
+    ("cl_splenomegaly", ["اسپلنومگالی"]),
+    ("cl_lymphadenopathy", ["لنفادنوپاتی"]),
+    ("cl_petechiae", ["پتشی"]),
+    ("cl_hematoma", ["هماتوم"]),
+    ("cl_erythema", ["اریتم", "اریتما"]),
+    ("cl_thrombosis", ["ترومبوز", "ترومبوزیس"]),
+    ("cl_embolism", ["آمبولی"]),
+    ("cl_ischemia", ["ایسکمی"]),
+    ("cl_infarction", ["انفارکتوس"]),
+    ("cl_pneumonia", ["پنومونی", "پنومونیا"]),
+    ("cl_atelectasis", ["آتلکتازی", "آتلکتازیس"]),
+    ("cl_pneumothorax", ["پنوموتوراکس", "پنوموتراکس"]),
+    ("cl_sepsis", ["سپسیس"]),
+    ("cl_cellulitis", ["سلولیت"]),
+    ("cl_gangrene", ["گانگرن", "گانگرنه"]),  # «قانقاریا» is a synonym, kept as said
+    ("cl_anemia", ["آنمی", "آنمیا"]),
+    ("cl_orthostatic", ["ارتوستاتیک", "اورتوستاتیک"]),
+    # procedures, devices and nursing care
+    ("cl_suction", ["ساکشن"]),
+    ("cl_nebulizer", ["نبولایزر", "نبولیزر"]),  # «نبولایز شد» is the verb
+    ("cl_intubation", ["اینتوباسیون", "انتوباسیون"]),
+    ("cl_extubation", ["اکستوباسیون"]),
+    ("cl_ventilator", ["ونتیلاتور", "ونتیلاتر"]),
+    ("cl_tracheostomy", ["تراکئوستومی", "تراکیاستومی", "تراکستومی"]),
+    ("cl_colostomy", ["کلستومی", "کولوستومی"]),
+    ("cl_ileostomy", ["ایلئوستومی", "ایلیوستومی"]),
+    ("cl_gastrostomy", ["گاستروستومی"]),
+    ("cl_monitoring", ["مانیتورینگ", "مونیتورینگ"]),
+    ("cl_cardioversion", ["کاردیوورژن", "کاردیوورسیون"]),
+    ("cl_defibrillation", ["دفیبریلاسیون", "دیفیبریلاسیون"]),
+    ("cl_defibrillator", ["دفیبریلاتور", "دیفیبریلاتور"]),
+    ("cl_transfusion", ["ترانسفوزیون", "ترانسفیوژن"]),
+    ("cl_debridement", ["دبریدمان", "دبریدمنت"]),
+    ("cl_isolation", ["ایزولاسیون"]),
+    ("cl_aspiration", ["آسپیراسیون", "اسپیراسیون"]),
+    ("cl_ambu_bag", ["آمبوبگ", "امبوبگ"]),
+    ("cl_laryngoscope", ["لارنگوسکوپ"]),
+    ("cl_hemodialysis", ["همودیالیز"]),
+    ("cl_peritoneal_dialysis", ["دیالیز صفاقی"]),
+    ("cl_biopsy", ["بیوپسی"]),
+    ("cl_endoscopy", ["آندوسکوپی", "اندوسکوپی"]),
+    ("cl_colonoscopy", ["کولونوسکوپی", "کلونوسکوپی"]),
+    ("cl_bronchoscopy", ["برونکوسکوپی"]),
+    ("cl_echocardiography", ["اکوکاردیوگرافی"]),
+    ("cl_angiography", ["آنژیوگرافی", "انژیوگرافی"]),
+    ("cl_angioplasty", ["آنژیوپلاستی", "انژیوپلاستی"]),
+    ("cl_infusion", ["انفوزیون"]),  # «انفیوژن», «اینفیوژن» read as a negation cue («ن…»): not rewritten
+    ("cl_microset", ["میکروست"]),
+    ("cl_central_line", ["سانترال"]),  # «سنترال» is also a telephone exchange
+    ("cl_shaldon", ["شالدون", "شلدون"]),
+    ("cl_chest_tube", ["چست تیوب", "چست تیوپ"]),
+    ("cl_hemovac", ["هموواک", "همواک"]),
+    ("cl_gavage", ["گاواژ"]),
+    ("cl_lavage", ["لاواژ"]),
+    ("cl_urinal", ["اورینال", "یورینال"]),
+    ("cl_bedpan", ["بدپن", "بدپان"]),
+    ("cl_suturing", ["بخیه"]),
+    ("cl_catheter", ["سوند"]),
+    ("cl_drainage", ["درناژ"]),
+    ("cl_pulse_oximeter", ["پالس اکسی متر", "پالس اکسیمتر"]),
+]
+
 # Spoken forms that stay as an existing rule decides (or as dictated) but are rare clinical
 # spellings the decoder should be biased toward (benchmark misrecognitions such as
 # «هموگلوبین» → «همو گلوبین» are exactly this kind of word).
@@ -787,6 +893,33 @@ def main() -> int:
         for s in spoken:
             if canon(s) not in e["spoken"]:
                 e["spoken"].append(canon(s))
+
+    taken = {}
+    for ent in entries.values():
+        for sp in ent["spoken"]:
+            taken[sp] = ent["output"]
+    for tid, spoken in VOCAB_CLINICAL:
+        if tid in entries:
+            raise SystemExit(f"{tid}: duplicate vocabulary id")
+        usual = canon(spoken[0])
+        rule = rules.get(usual)
+        out = rule[0] if rule and rule[2] not in ("context_dependent", "unsafe", "dangerous") else usual
+        forms = []
+        for sp in spoken:
+            c = canon(sp)
+            other = taken.get(c) or (rules[c][0] if c in rules else None)
+            if other is not None and other != out:
+                continue  # already maps to something else: dropped
+            if c not in forms:
+                forms.append(c)
+        if not forms:
+            continue
+        e = entries.setdefault(tid, {"id": tid, "category": "clinical", "output": out, "fa": usual,
+                                     "spoken": forms, "variants": [], "bias_forms": [],
+                                     "sources": ["vocab_0.3.5"],
+                                     "note": "v0.3.5 vocabulary: clinical/nursing term with nurse spellings"})
+        for sp in forms:
+            taken[sp] = out
 
     for tid, cat, out, spoken, bias, note in TEMPLATE_TERMS:
         e = entries.setdefault(tid, {"id": tid, "category": cat, "output": out, "fa": "", "spoken": [],
