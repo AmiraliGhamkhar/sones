@@ -392,6 +392,7 @@ mod win32 {
     /// Class name of a window (empty when it cannot be read).
     pub(crate) fn class_name(hwnd: HWND) -> String {
         let mut buf = [0u16; 256];
+        // SAFETY: `buf` is a live local array; the call writes at most its length.
         let n = unsafe { GetClassNameW(hwnd, &mut buf) };
         if n <= 0 {
             return String::new();
@@ -401,6 +402,7 @@ mod win32 {
 
     /// Is the window still a live HWND?
     fn alive(hwnd: HWND) -> bool {
+        // SAFETY: accepts any handle value, valid or stale; nothing is dereferenced.
         unsafe { IsWindow(Some(hwnd)) }.as_bool()
     }
 
@@ -409,6 +411,7 @@ mod win32 {
             cbSize: core::mem::size_of::<GUITHREADINFO>() as u32,
             ..Default::default()
         };
+        // SAFETY: `info` is a live local with `cbSize` set as the API requires.
         let focus = unsafe { GetGUIThreadInfo(thread_id, &mut info) }
             .map(|_| info.hwndFocus)
             .unwrap_or(HWND::default());
@@ -420,6 +423,7 @@ mod win32 {
 
     impl Drop for Handle {
         fn drop(&mut self) {
+            // SAFETY: the handle was opened by this code, is owned here and closed exactly once.
             unsafe {
                 let _ = CloseHandle(self.0);
             }
@@ -427,6 +431,7 @@ mod win32 {
     }
 
     fn open_process(pid: u32) -> Option<Handle> {
+        // SAFETY: plain query-only open of a pid; the handle is owned by the returned guard.
         unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }
             .ok()
             .map(Handle)
@@ -439,6 +444,7 @@ mod win32 {
         };
         let mut buf = [0u16; 1024];
         let mut len = buf.len() as u32;
+        // SAFETY: `buf` is a live local buffer and `len` holds its length in UTF-16 units, as the API requires.
         let ok = unsafe {
             QueryFullProcessImageNameW(
                 process.0,
@@ -461,15 +467,18 @@ mod win32 {
     /// cannot be read.
     fn integrity_of(process: HANDLE) -> Option<u32> {
         let mut token = HANDLE::default();
+        // SAFETY: `process` is a live process handle; the token handle is owned by the guard below.
         unsafe { OpenProcessToken(process, TOKEN_QUERY, &mut token) }.ok()?;
         let token = Handle(token);
         let mut needed = 0u32;
+        // SAFETY: `token` is a live token handle; the output buffer is either absent (size query) or `buf`, at least `needed` bytes and 8-byte aligned.
         let _ = unsafe { GetTokenInformation(token.0, TokenIntegrityLevel, None, 0, &mut needed) };
         if needed == 0 || needed > 4096 {
             return None;
         }
         // u64 storage keeps the TOKEN_MANDATORY_LABEL pointer-aligned.
         let mut buf = vec![0u64; (needed as usize).div_ceil(8)];
+        // SAFETY: `token` is a live token handle; the output buffer is either absent (size query) or `buf`, at least `needed` bytes and 8-byte aligned.
         unsafe {
             GetTokenInformation(
                 token.0,
@@ -480,15 +489,18 @@ mod win32 {
             )
         }
         .ok()?;
+        // SAFETY: `buf` holds the TOKEN_MANDATORY_LABEL GetTokenInformation just wrote, is 8-byte aligned (u64 storage) and outlives `label`.
         let label = unsafe { &*(buf.as_ptr() as *const TOKEN_MANDATORY_LABEL) };
         let sid = label.Label.Sid;
         if sid.0.is_null() {
             return None;
         }
+        // SAFETY: `sid` points into `buf`, which holds the label GetTokenInformation just wrote and outlives this read.
         let count = unsafe { *GetSidSubAuthorityCount(sid) };
         if count == 0 {
             return None;
         }
+        // SAFETY: `sid` points into the live `buf`, and the index is below the sub-authority count read just above.
         Some(unsafe { *GetSidSubAuthority(sid, u32::from(count) - 1) })
     }
 
@@ -496,10 +508,12 @@ mod win32 {
     /// would drop synthesized input. A target whose level cannot be read is
     /// treated as higher (fail closed); Sones' own level defaults to medium.
     pub(crate) fn elevated_above_us(pid: u32) -> bool {
+        // SAFETY: no arguments and no preconditions.
         if pid == 0 || pid == unsafe { GetCurrentProcessId() } {
             return false;
         }
         const MEDIUM: u32 = 0x2000;
+        // SAFETY: returns a pseudo-handle that needs no closing; no preconditions.
         let ours = integrity_of(unsafe { GetCurrentProcess() }).unwrap_or(MEDIUM);
         match open_process(pid).and_then(|process| integrity_of(process.0)) {
             Some(theirs) => theirs > ours,
@@ -520,6 +534,7 @@ mod win32 {
         captured_at_ms: u64,
     ) -> Result<(FocusTarget, CurrentFocus), RefuseReason> {
         let current = query_current()?;
+        // SAFETY: accepts any window handle; the optional out-pointer is a live local.
         let thread_id = unsafe { GetWindowThreadProcessId(id_hwnd(current.foreground), None) };
         Ok((
             target_from_current(&current, thread_id, captured_at_ms),
@@ -538,6 +553,7 @@ mod win32 {
             return false;
         }
         let mut result = 0usize;
+        // SAFETY: the message carries no pointers; `result` is a live local out-value and the timeout bounds the wait.
         let ok = unsafe {
             SendMessageTimeoutW(
                 focus,
@@ -556,7 +572,9 @@ mod win32 {
     /// and an own window class.
     fn is_own_window(foreground: HWND) -> bool {
         let mut pid = 0u32;
+        // SAFETY: accepts any window handle; the optional out-pointer is a live local.
         unsafe { GetWindowThreadProcessId(foreground, Some(&mut pid)) };
+        // SAFETY: no arguments and no preconditions.
         if pid != unsafe { GetCurrentProcessId() } {
             return false;
         }
@@ -571,23 +589,29 @@ mod win32 {
     /// — for windows of other processes — the UI Automation focused element
     /// (`IsPassword`, editability, runtime id).
     pub fn query_current() -> Result<CurrentFocus, RefuseReason> {
+        // SAFETY: no arguments and no preconditions.
         let foreground = unsafe { GetForegroundWindow() };
         if foreground.0.is_null() {
             return Err(RefuseReason::NoForegroundWindow);
         }
+        // SAFETY: accepts any window handle; the optional out-pointer is a live local.
         let thread_id = unsafe { GetWindowThreadProcessId(foreground, None) };
         let focus = focused_child(foreground, thread_id);
         let focus_alive = alive(focus);
         let style = if focus_alive {
+            // SAFETY: reads a window long of a live (checked) window; nothing is dereferenced.
             unsafe { GetWindowLongW(focus, GWL_STYLE) }
         } else {
             0
         };
+        // SAFETY: accepts any window handle; nothing is dereferenced.
         let enabled = focus_alive && unsafe { IsWindowEnabled(focus) }.as_bool();
         let class = class_name(focus);
         let password = focus_alive && password_char_set(focus, &class);
         let mut pid = 0u32;
+        // SAFETY: accepts any window handle; the optional out-pointer is a live local.
         unsafe { GetWindowThreadProcessId(focus, Some(&mut pid)) };
+        // SAFETY: no arguments and no preconditions.
         let own_process = pid == unsafe { GetCurrentProcessId() };
         // UI Automation is consulted for other processes only. Sones never
         // types into its own windows, and a UIA client querying windows of

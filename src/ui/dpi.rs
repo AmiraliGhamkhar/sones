@@ -35,7 +35,9 @@ pub enum Awareness {
 
 fn user32_proc(name: &[u8]) -> Option<unsafe extern "system" fn() -> isize> {
     debug_assert_eq!(name.last(), Some(&0));
+    // SAFETY: a null module name asks for this executable's own handle; nothing is borrowed.
     let module = unsafe { GetModuleHandleW(w!("user32.dll")) }.ok()?;
+    // SAFETY: `module` is user32's handle and `name` a NUL-terminated ASCII name.
     unsafe { GetProcAddress(module, PCSTR(name.as_ptr())) }
 }
 
@@ -46,10 +48,12 @@ pub fn enable_per_monitor_awareness() -> Awareness {
     if let Some(proc_) = user32_proc(b"SetProcessDpiAwarenessContext\0") {
         // SAFETY: the documented signature of SetProcessDpiAwarenessContext.
         let set: SetContextFn = unsafe { core::mem::transmute(proc_) };
+        // SAFETY: `set` is SetProcessDpiAwarenessContext from user32, cast to its documented signature above; the context value is a documented constant.
         if unsafe { set(PER_MONITOR_AWARE_V2) } != 0 {
             return Awareness::PerMonitorV2;
         }
     }
+    // SAFETY: no arguments and no preconditions.
     if unsafe { SetProcessDPIAware() }.as_bool() {
         Awareness::System
     } else {
@@ -63,6 +67,7 @@ pub fn window_dpi(hwnd: HWND) -> Option<u32> {
     let proc_ = user32_proc(b"GetDpiForWindow\0")?;
     // SAFETY: the documented signature of GetDpiForWindow.
     let get: DpiForWindowFn = unsafe { core::mem::transmute(proc_) };
+    // SAFETY: `get` is GetDpiForWindow from user32, cast to its documented signature above; any window handle is accepted.
     let dpi = unsafe { get(hwnd) };
     (dpi > 0).then_some(dpi)
 }

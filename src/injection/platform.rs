@@ -35,6 +35,7 @@ fn tick_after(a: u32, b: u32) -> bool {
 }
 
 fn tick_now() -> u32 {
+    // SAFETY: no arguments and no preconditions.
     unsafe { windows::Win32::System::SystemInformation::GetTickCount() }
 }
 
@@ -66,6 +67,7 @@ impl InjectionPlatform for Win32Platform {
 
     fn window_alive(&mut self, window: crate::injection::WindowId) -> bool {
         use windows::Win32::UI::WindowsAndMessaging::IsWindow;
+        // SAFETY: accepts any handle value, valid or stale; nothing is dereferenced.
         unsafe { IsWindow(Some(focus::id_hwnd(window))) }.as_bool()
     }
 
@@ -131,6 +133,7 @@ impl InjectionPlatform for Win32Platform {
             cbSize: core::mem::size_of::<LASTINPUTINFO>() as u32,
             dwTime: 0,
         };
+        // SAFETY: `info` is a live local with `cbSize` set as the API requires.
         if !unsafe { GetLastInputInfo(&mut info) }.as_bool() {
             return false;
         }

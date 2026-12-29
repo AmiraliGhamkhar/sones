@@ -181,6 +181,7 @@ pub mod win32 {
 
     impl Drop for ClipboardOwner {
         fn drop(&mut self) {
+            // SAFETY: the window was created by this code on this thread and is destroyed once.
             let _ = unsafe { DestroyWindow(self.0) };
         }
     }
@@ -198,6 +199,7 @@ pub mod win32 {
             if let Some(owner) = slot.borrow().as_ref() {
                 return Ok(owner.0);
             }
+            // SAFETY: a null module name asks for this executable's own handle; nothing is borrowed.
             let instance = unsafe { GetModuleHandleW(None) }.map_err(|e| {
                 RefuseReason::ClipboardUnavailable {
                     detail: format!("GetModuleHandleW failed: {e}"),
@@ -213,6 +215,7 @@ pub mod win32 {
                 0,
             ];
             const TITLE: [u16; 1] = [0];
+            // SAFETY: class and title are NUL-terminated UTF-16 buffers that outlive the call; the class was registered by this module; no create parameter is passed.
             let hwnd = unsafe {
                 CreateWindowExW(
                     WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
@@ -244,6 +247,7 @@ pub mod win32 {
     impl ClipboardGuard {
         fn open() -> Result<Self, RefuseReason> {
             let owner = clipboard_owner()?;
+            // SAFETY: `owner` is our live message-only window; the guard closes the clipboard on drop.
             unsafe { OpenClipboard(Some(owner)) }.map_err(|e| {
                 RefuseReason::ClipboardUnavailable {
                     detail: e.to_string(),
@@ -255,6 +259,7 @@ pub mod win32 {
 
     impl Drop for ClipboardGuard {
         fn drop(&mut self) {
+            // SAFETY: only reached from the guard that successfully opened the clipboard.
             let _ = unsafe { CloseClipboard() };
         }
     }
@@ -265,13 +270,16 @@ pub mod win32 {
 
     impl GlobalBlock {
         fn from_bytes(bytes: &[u8]) -> Result<Self, RefuseReason> {
+            // SAFETY: allocates a fresh movable block; ownership stays with the returned guard.
             let handle = unsafe { GlobalAlloc(GMEM_MOVEABLE, bytes.len()) }.map_err(|e| {
                 RefuseReason::ClipboardWriteFailed {
                     detail: format!("GlobalAlloc failed: {e}"),
                 }
             })?;
+            // SAFETY: `handle` is a live global memory block (ours, or the clipboard's while it is open); the lock is released below.
             let ptr = unsafe { GlobalLock(handle) };
             if ptr.is_null() {
+                // SAFETY: the block is ours (never handed to the clipboard) and is freed once.
                 unsafe {
                     let _ = GlobalFree(Some(handle));
                 }
@@ -279,6 +287,7 @@ pub mod win32 {
                     detail: "GlobalLock failed".into(),
                 });
             }
+            // SAFETY: `ptr` is the locked block GlobalAlloc just made with `bytes.len()` bytes; source and destination cannot overlap; the block is unlocked once.
             unsafe {
                 core::ptr::copy_nonoverlapping(bytes.as_ptr(), ptr as *mut u8, bytes.len());
                 let _ = GlobalUnlock(handle);
@@ -298,6 +307,7 @@ pub mod win32 {
     impl Drop for GlobalBlock {
         fn drop(&mut self) {
             if !self.0.0.is_null() {
+                // SAFETY: `disarm` nulls the handle once ownership passes to the clipboard, so a non-null block is still ours and is freed exactly once.
                 unsafe {
                     let _ = GlobalFree(Some(self.0));
                 }
@@ -317,6 +327,7 @@ pub mod win32 {
 
     /// Read the clipboard sequence number.
     pub fn sequence() -> u32 {
+        // SAFETY: no arguments and no preconditions.
         unsafe { GetClipboardSequenceNumber() }
     }
 
@@ -330,15 +341,19 @@ pub mod win32 {
     }
 
     fn copy_out(handle: HANDLE, used: usize) -> Option<Vec<u8>> {
+        // SAFETY: `handle` is the clipboard's data handle, valid while the clipboard is open.
         let size = unsafe { GlobalSize(HGLOBAL(handle.0)) };
         if size == 0 || !super::fits_snapshot_budget(used, size) {
             return None;
         }
+        // SAFETY: `handle` is a live global memory block (ours, or the clipboard's while it is open); the lock is released below.
         let ptr = unsafe { GlobalLock(HGLOBAL(handle.0)) };
         if ptr.is_null() {
             return None;
         }
+        // SAFETY: the pointer is valid for reads of exactly that many bytes (locked block of GlobalSize bytes / the live `units` buffer) and is not written while the slice lives.
         let bytes = unsafe { core::slice::from_raw_parts(ptr as *const u8, size) }.to_vec();
+        // SAFETY: pairs with the successful GlobalLock above on the same handle.
         unsafe {
             let _ = GlobalUnlock(HGLOBAL(handle.0));
         }
@@ -363,9 +378,12 @@ pub mod win32 {
         let mut copied = 0usize;
         let mut format = 0u32;
         loop {
+            // SAFETY: sets this thread's last-error value; no preconditions.
             unsafe { SetLastError(WIN32_ERROR(0)) };
+            // SAFETY: the clipboard is open (guard held); `format` is a plain integer.
             let next = unsafe { EnumClipboardFormats(format) };
             if next == 0 {
+                // SAFETY: reads this thread's last-error value; no preconditions.
                 let error = unsafe { GetLastError() };
                 if error.0 != 0 {
                     return Err(RefuseReason::ClipboardUnavailable {
@@ -377,6 +395,7 @@ pub mod win32 {
             format = next;
             let mut capability = FormatCapability::CannotPreserve;
             if is_serialized_global_format(format) {
+                // SAFETY: the clipboard is open (guard held); the returned handle is only read while it stays open.
                 if let Ok(handle) = unsafe { GetClipboardData(format) } {
                     if handle.0.is_null() {
                         // Delayed rendering: we cannot copy the bytes out now.
@@ -419,16 +438,19 @@ pub mod win32 {
         let mut units: Vec<u16> = text.encode_utf16().collect();
         units.push(0);
         let bytes =
+            // SAFETY: the pointer is valid for reads of exactly that many bytes (locked block of GlobalSize bytes / the live `units` buffer) and is not written while the slice lives.
             unsafe { core::slice::from_raw_parts(units.as_ptr() as *const u8, units.len() * 2) };
         let mut text_block = GlobalBlock::from_bytes(bytes)?;
         let open = ClipboardGuard::open()?;
         // Re-run the preservation policy while holding the clipboard lock;
         // the public adapter must be safe even if called without Injector.
         decide_fallback(snapshot, sequence())?;
+        // SAFETY: the clipboard is open by our owner window (guard held).
         unsafe { EmptyClipboard() }.map_err(|e| RefuseReason::ClipboardWriteFailed {
             detail: format!("EmptyClipboard failed: {e}"),
         })?;
 
+        // SAFETY: the clipboard is open (guard held); on success ownership of the block passes to the system and the guard stops freeing it.
         match unsafe { SetClipboardData(CF_UNICODETEXT, Some(text_block.clipboard_handle())) } {
             Ok(_) => {
                 text_block.disarm(); // system owns the HGLOBAL now
@@ -443,6 +465,7 @@ pub mod win32 {
                 // skipped and the user's new copy is never overwritten.
                 let sequence_after_close = sequence();
                 let owner = clipboard_owner()?;
+                // SAFETY: no arguments and no preconditions.
                 let still_ours = unsafe { GetClipboardOwner() }.is_ok_and(|now| now == owner);
                 if still_ours {
                     Ok(sequence_after_close)
@@ -490,10 +513,12 @@ pub mod win32 {
         if sequence() != sequence_after_our_write {
             return Err(RefuseReason::ClipboardChangedSinceCapture);
         }
+        // SAFETY: the clipboard is open by our owner window (guard held).
         unsafe { EmptyClipboard() }.map_err(|e| RefuseReason::ClipboardWriteFailed {
             detail: format!("EmptyClipboard during restore failed: {e}"),
         })?;
         for (format, block) in &mut blocks {
+            // SAFETY: the clipboard is open (guard held); on success ownership of the block passes to the system and the guard stops freeing it.
             unsafe { SetClipboardData(*format, Some(block.clipboard_handle())) }.map_err(|e| {
                 RefuseReason::ClipboardWriteFailed {
                     detail: format!("SetClipboardData({format}) during restore failed: {e}"),

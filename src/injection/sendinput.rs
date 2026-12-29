@@ -46,6 +46,7 @@ pub fn send_unicode_events(events: &[UnicodeEvent]) -> Result<usize, RefuseReaso
         return Ok(0);
     }
     let planned = inputs.len();
+    // SAFETY: the INPUT slice is fully initialised and `cbSize` is size_of::<INPUT>(), as the API requires.
     let inserted = unsafe { SendInput(&inputs, core::mem::size_of::<INPUT>() as i32) };
     if inserted == 0 {
         return Err(RefuseReason::SendInputFailed {
@@ -59,6 +60,7 @@ pub fn send_unicode_events(events: &[UnicodeEvent]) -> Result<usize, RefuseReaso
     // no text, and failure remains visible through the short-delivery report.
     let inserted_count = (inserted as usize).min(inputs.len());
     if inserted_count % 2 == 1 {
+        // SAFETY: every element of `inputs` was built as a keyboard INPUT, so the `ki` union field is the initialised one.
         let dangling = unsafe { inputs[inserted_count - 1].Anonymous.ki };
         let release = INPUT {
             r#type: INPUT_KEYBOARD,
@@ -72,6 +74,7 @@ pub fn send_unicode_events(events: &[UnicodeEvent]) -> Result<usize, RefuseReaso
                 },
             },
         };
+        // SAFETY: the INPUT slice is fully initialised and `cbSize` is size_of::<INPUT>(), as the API requires.
         let _ = unsafe { SendInput(&[release], core::mem::size_of::<INPUT>() as i32) };
     }
     // Partial insertion is reported as a short count (the caller parks the
@@ -106,6 +109,7 @@ pub fn send_ctrl_v() -> Result<(), RefuseReason> {
         key(KEYEVENTF_KEYUP, VIRTUAL_KEY(0x56), 0),
         key(KEYEVENTF_KEYUP, VK_CONTROL, 0),
     ];
+    // SAFETY: the INPUT slice is fully initialised and `cbSize` is size_of::<INPUT>(), as the API requires.
     let inserted = unsafe { SendInput(&inputs, core::mem::size_of::<INPUT>() as i32) };
     if inserted as usize != inputs.len() {
         return Err(RefuseReason::ClipboardUnavailable {
@@ -131,6 +135,7 @@ pub fn send_backspaces(count: usize) -> Result<usize, RefuseReason> {
     }
     let held = [VK_SHIFT, VK_CONTROL, VK_MENU, VK_LWIN, VK_RWIN]
         .iter()
+        // SAFETY: plain query of a virtual-key code; no preconditions.
         .any(|vk| (unsafe { GetAsyncKeyState(i32::from(vk.0)) } as u16) & 0x8000 != 0);
     if held {
         return Err(RefuseReason::SendInputFailed {
@@ -155,9 +160,11 @@ pub fn send_backspaces(count: usize) -> Result<usize, RefuseReason> {
         inputs.push(key(KEYBD_EVENT_FLAGS(0)));
         inputs.push(key(KEYEVENTF_KEYUP));
     }
+    // SAFETY: the INPUT slice is fully initialised and `cbSize` is size_of::<INPUT>(), as the API requires.
     let inserted = unsafe { SendInput(&inputs, core::mem::size_of::<INPUT>() as i32) } as usize;
     if inserted % 2 == 1 {
         // Never leave Backspace logically held.
+        // SAFETY: the INPUT slice is fully initialised and `cbSize` is size_of::<INPUT>(), as the API requires.
         let _ = unsafe {
             SendInput(
                 &[key(KEYEVENTF_KEYUP)],

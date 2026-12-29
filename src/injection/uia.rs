@@ -68,6 +68,7 @@ thread_local! {
 }
 
 fn create_client() -> Option<IUIAutomation> {
+    // SAFETY: COM is initialised for this thread (an existing apartment is accepted) before the instance is created; it is then used only on this thread.
     unsafe {
         let hr = CoInitializeEx(None, COINIT_MULTITHREADED);
         if hr.is_err() && hr != RPC_E_CHANGED_MODE {
@@ -140,7 +141,9 @@ pub fn focused_element(expected_pid: u32, hwnd_class: &str) -> Option<FocusedEle
 }
 
 fn read_focused(automation: &IUIAutomation, expected_pid: u32) -> Option<FocusedElement> {
+    // SAFETY: plain COM call on a live IUIAutomation owned by this thread.
     let element = unsafe { automation.GetFocusedElement() }.ok()?;
+    // SAFETY: plain COM property read on a live element.
     let pid = unsafe { element.CurrentProcessId() }.ok()? as u32;
     if expected_pid != 0 && pid != expected_pid {
         // UI Automation focus is in another process than the focused HWND
@@ -154,6 +157,7 @@ fn read_focused(automation: &IUIAutomation, expected_pid: u32) -> Option<Focused
 }
 
 fn facts_of(element: &IUIAutomationElement) -> UiaFacts {
+    // SAFETY: plain COM property reads on a live element; returned VARIANTs are owned here.
     unsafe {
         let value_read_only = element
             .GetCurrentPatternAs::<IUIAutomationValuePattern>(UIA_ValuePatternId)
@@ -198,6 +202,7 @@ fn facts_of(element: &IUIAutomationElement) -> UiaFacts {
 /// `Some(bool)` for a `VT_BOOL` variant; `None` for anything else (a mixed
 /// attribute value, empty, or an error object).
 fn variant_bool(value: &VARIANT) -> Option<bool> {
+    // SAFETY: reads the VARIANT's tag first and only then the union field that tag says is initialised.
     unsafe {
         let inner = &value.Anonymous.Anonymous;
         if inner.vt == VT_BOOL {
@@ -210,11 +215,14 @@ fn variant_bool(value: &VARIANT) -> Option<bool> {
 
 /// The element's runtime id as `a.b.c` (stable while the element lives).
 fn runtime_id(element: &IUIAutomationElement) -> Option<String> {
+    // SAFETY: plain COM call; the returned SAFEARRAY is owned here and destroyed below.
     let array: *mut SAFEARRAY = unsafe { element.GetRuntimeId() }.ok()?;
     if array.is_null() {
         return None;
     }
+    // SAFETY: `array` is the non-null SAFEARRAY of i32 GetRuntimeId just returned (the function's contract).
     let joined = unsafe { join_i32_array(array) };
+    // SAFETY: destroys the SAFEARRAY we own, once.
     unsafe {
         let _ = SafeArrayDestroy(array);
     }
@@ -226,6 +234,7 @@ fn runtime_id(element: &IUIAutomationElement) -> Option<String> {
 /// # Safety
 /// `array` must be a valid SAFEARRAY of 32-bit integers.
 unsafe fn join_i32_array(array: *mut SAFEARRAY) -> Option<String> {
+    // SAFETY: `array` is a valid one-dimensional SAFEARRAY of i32 (caller contract); data is accessed only between SafeArrayAccessData and SafeArrayUnaccessData, within the bounds read here.
     unsafe {
         let lower = SafeArrayGetLBound(array, 1).ok()?;
         let upper = SafeArrayGetUBound(array, 1).ok()?;

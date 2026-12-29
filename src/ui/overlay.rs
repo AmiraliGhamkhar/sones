@@ -163,6 +163,7 @@ struct Surface {
 impl Surface {
     fn new(side: i32) -> Option<Self> {
         let side = side.max(1);
+        // SAFETY: the screen DC is released in this block; the memory DC and DIB section are owned by the returned Surface (freed in its Drop); BITMAPINFO and the bits out-pointer are live locals.
         unsafe {
             let screen = GetDC(None);
             let dc = CreateCompatibleDC(Some(screen));
@@ -214,6 +215,7 @@ impl Surface {
 
 impl Drop for Surface {
     fn drop(&mut self) {
+        // SAFETY: restores the original bitmap, then deletes the DIB section and memory DC this Surface owns, once.
         unsafe {
             SelectObject(self.dc, self.old);
             let _ = DeleteObject(HGDIOBJ(self.bitmap.0));
@@ -240,7 +242,9 @@ fn register_class() -> Result<(), String> {
     CLASS
         .get_or_init(|| {
             let instance =
+                // SAFETY: a null module name asks for this executable's own handle; nothing is borrowed.
                 unsafe { GetModuleHandleW(None) }.map_err(|e| format!("GetModuleHandleW: {e}"))?;
+            // SAFETY: loads a predefined system cursor (no instance); nothing is borrowed.
             let cursor = unsafe {
                 // IDC_HAND: the button is clickable.
                 LoadCursorW(
@@ -257,6 +261,7 @@ fn register_class() -> Result<(), String> {
                 lpszClassName: windows::core::PCWSTR(name.as_ptr()),
                 ..Default::default()
             };
+            // SAFETY: the WNDCLASSW points at a NUL-terminated class name and a window procedure that live for the whole program.
             if unsafe { RegisterClassW(&class) } == 0 {
                 return Err("RegisterClassW(sones_overlay) failed".into());
             }
@@ -267,6 +272,7 @@ fn register_class() -> Result<(), String> {
 
 fn make_font(height: i32, weight: i32, quality: FONT_QUALITY) -> HFONT {
     let face = wide("Segoe UI");
+    // SAFETY: `face` is a NUL-terminated UTF-16 buffer that outlives the call; the font is owned and deleted by the caller.
     unsafe {
         CreateFontW(
             height,
@@ -290,6 +296,7 @@ fn make_font(height: i32, weight: i32, quality: FONT_QUALITY) -> HFONT {
 /// Screen DPI as the process sees it (96 for a DPI-unaware process, whose
 /// windows Windows scales itself).
 fn screen_dpi() -> u32 {
+    // SAFETY: the screen DC is released in the same block; GetDeviceCaps only reads it.
     unsafe {
         let hdc = GetDC(None);
         let dpi = GetDeviceCaps(Some(hdc), LOGPIXELSX);
@@ -304,11 +311,13 @@ fn screen_dpi() -> u32 {
 
 /// Work area of the monitor nearest to the point.
 fn work_area(x: i32, y: i32) -> layout::Rect {
+    // SAFETY: plain value arguments; MONITOR_DEFAULTTONEAREST always returns a monitor.
     let monitor = unsafe { MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONEAREST) };
     let mut info = MONITORINFO {
         cbSize: core::mem::size_of::<MONITORINFO>() as u32,
         ..Default::default()
     };
+    // SAFETY: `info` is a live local with `cbSize` set as the API requires.
     if unsafe { GetMonitorInfoW(monitor, &mut info) }.as_bool() {
         let w = info.rcWork;
         layout::Rect {
@@ -350,6 +359,7 @@ fn apply_dpi(hwnd: HWND, state: &mut State, dpi: u32, at: Option<(i32, i32)>) {
     state.dpi = dpi;
     state.size = layout::button_size(dpi);
     let font_badge = badge_font(dpi);
+    // SAFETY: deletes GDI objects this module created and no longer selects; each is deleted once.
     unsafe {
         let _ = DeleteObject(HGDIOBJ(state.font_badge.0));
     }
@@ -362,6 +372,7 @@ fn apply_dpi(hwnd: HWND, state: &mut State, dpi: u32, at: Option<(i32, i32)>) {
         );
     }
     state.origin = on_screen(at.unwrap_or(state.origin), state.size);
+    // SAFETY: plain call on a window this module created, on its thread; nothing is borrowed (messages it sends re-enter the window procedure, which only borrows the state through its RefCell).
     unsafe {
         let _ = SetWindowPos(
             hwnd,
@@ -401,6 +412,7 @@ impl Overlay {
     ) -> Result<Self, String> {
         register_class()?;
         let instance =
+            // SAFETY: a null module name asks for this executable's own handle; nothing is borrowed.
             unsafe { GetModuleHandleW(None) }.map_err(|e| format!("GetModuleHandleW: {e}"))?;
         let dpi = screen_dpi();
         let size = layout::button_size(dpi);
@@ -439,6 +451,7 @@ impl Overlay {
         }
         let class = class_name();
         let title = wide(&name);
+        // SAFETY: class and title are NUL-terminated UTF-16 buffers that outlive the call; the class was registered by this module; no create parameter is passed.
         let hwnd = unsafe {
             CreateWindowExW(
                 WINDOW_EX_STYLE(
@@ -502,6 +515,7 @@ impl Overlay {
 
     /// Show without activating.
     pub fn show(&self) {
+        // SAFETY: plain call on a window this module created, on its thread; nothing is borrowed (messages it sends re-enter the window procedure, which only borrows the state through its RefCell).
         unsafe {
             let _ = SetWindowPos(
                 self.hwnd,
@@ -517,6 +531,7 @@ impl Overlay {
 
     /// Hide without activating another window.
     pub fn hide(&self) {
+        // SAFETY: plain call on a window this module created, on its thread; nothing is borrowed (messages it sends re-enter the window procedure, which only borrows the state through its RefCell).
         unsafe {
             let _ = SetWindowPos(
                 self.hwnd,
@@ -532,6 +547,7 @@ impl Overlay {
 
     /// Register the global start/stop hotkey on this window.
     pub fn register_hotkey(&mut self, hotkey: &Hotkey) -> Result<(), String> {
+        // SAFETY: registers a hotkey on our own window; unregistered in Drop.
         unsafe {
             RegisterHotKey(
                 Some(self.hwnd),
@@ -584,6 +600,7 @@ impl Overlay {
 
 impl Drop for Overlay {
     fn drop(&mut self) {
+        // SAFETY: tears down only what `create`/`register_hotkey` set up on our own window, once; the state is freed after the window is destroyed.
         unsafe {
             if self.hotkey_registered {
                 let _ = UnregisterHotKey(Some(self.hwnd), HOTKEY_ID);
@@ -613,6 +630,7 @@ fn request_quit(state: &mut State) {
     if !state.quit {
         state.quit = true;
         if state.post_quit {
+            // SAFETY: posts to this thread's queue; no preconditions.
             unsafe { PostQuitMessage(0) };
         }
     }
@@ -624,6 +642,7 @@ fn toggle(hwnd: HWND, state: &mut State) {
 }
 
 fn move_window(hwnd: HWND, origin: (i32, i32)) {
+    // SAFETY: plain call on a window this module created, on its thread; nothing is borrowed (messages it sends re-enter the window procedure, which only borrows the state through its RefCell).
     unsafe {
         let _ = SetWindowPos(
             hwnd,
@@ -672,6 +691,7 @@ fn refresh(hwnd: HWND, state: &mut State) {
     let name = layout::accessible_name(&state.snapshot);
     if name != state.name {
         let text = wide(&name);
+        // SAFETY: `text` is a NUL-terminated UTF-16 buffer that outlives the call.
         unsafe {
             let _ = SetWindowTextW(hwnd, windows::core::PCWSTR(text.as_ptr()));
         }
@@ -720,6 +740,7 @@ fn badge_coverage(state: &mut State, text: &str, side: i32) -> bool {
         right: side,
         bottom: side,
     };
+    // SAFETY: GDI calls on our memory DC with fonts this module owns; the previous object is restored before returning.
     unsafe {
         let old = SelectObject(surface.dc, HGDIOBJ(font.0));
         SetBkMode(surface.dc, TRANSPARENT);
@@ -786,6 +807,7 @@ fn redraw(hwnd: HWND, state: &mut State) {
     let Some(surface) = state.surface.as_mut() else {
         return;
     };
+    // SAFETY: no arguments; flushes this thread's GDI batch before the bitmap bits are read.
     unsafe {
         let _ = GdiFlush();
     }
@@ -800,6 +822,7 @@ fn redraw(hwnd: HWND, state: &mut State) {
     let source = POINT { x: 0, y: 0 };
     // No destination point: the window keeps its position (moves go
     // through SetWindowPos with SWP_NOACTIVATE).
+    // SAFETY: our own layered window; the memory DC, SIZE, POINT and BLENDFUNCTION are live locals for the call.
     let shown = unsafe {
         UpdateLayeredWindow(
             hwnd,
@@ -830,6 +853,7 @@ fn track_hover(hwnd: HWND, state: &mut State, lparam: LPARAM) {
             hwndTrack: hwnd,
             dwHoverTime: 0,
         };
+        // SAFETY: `track` is a live local with `cbSize` set as the API requires.
         state.tracking_leave = unsafe { TrackMouseEvent(&mut track) }.is_ok();
     }
     if over != state.hovered {
@@ -848,12 +872,14 @@ fn client_point(lparam: LPARAM) -> (i32, i32) {
 
 fn cursor() -> Option<(i32, i32)> {
     let mut p = POINT::default();
+    // SAFETY: `p` is a live local POINT the call fills.
     unsafe { GetCursorPos(&mut p) }.ok().map(|_| (p.x, p.y))
 }
 
 fn append_nodes(menu: HMENU, nodes: &[MenuNode]) {
     for node in nodes {
         match node {
+            // SAFETY: `menu` is a live menu we created; item text is a NUL-terminated UTF-16 buffer that outlives the call.
             MenuNode::Separator => unsafe {
                 let _ = AppendMenuW(menu, MF_SEPARATOR, 0, windows::core::PCWSTR::null());
             },
@@ -873,6 +899,7 @@ fn append_nodes(menu: HMENU, nodes: &[MenuNode]) {
                 }
                 // `&` would mark a mnemonic: escape it in device names.
                 let text = wide(&label.replace('&', "&&"));
+                // SAFETY: `menu` is a live menu we created; item text is a NUL-terminated UTF-16 buffer that outlives the call.
                 unsafe {
                     let _ = AppendMenuW(
                         menu,
@@ -887,6 +914,7 @@ fn append_nodes(menu: HMENU, nodes: &[MenuNode]) {
                 items,
                 enabled,
             } => {
+                // SAFETY: no arguments; the menu is destroyed by DestroyMenu (or by its parent menu).
                 let Ok(sub) = (unsafe { CreatePopupMenu() }) else {
                     continue;
                 };
@@ -896,6 +924,7 @@ fn append_nodes(menu: HMENU, nodes: &[MenuNode]) {
                     flags |= MF_GRAYED;
                 }
                 let text = wide(label);
+                // SAFETY: `menu` is a live menu we created; item text is a NUL-terminated UTF-16 buffer that outlives the call.
                 unsafe {
                     // The parent menu owns (and destroys) the submenu.
                     let _ = AppendMenuW(
@@ -925,11 +954,14 @@ fn show_menu(hwnd: HWND, cell: &RefCell<State>, at: (i32, i32)) {
         let state = cell.borrow();
         layout::menu(&state.snapshot, state.local, settings.is_some())
     };
+    // SAFETY: no arguments; the menu is destroyed by DestroyMenu (or by its parent menu).
     let Ok(menu) = (unsafe { CreatePopupMenu() }) else {
         return;
     };
     append_nodes(menu, &nodes);
+    // SAFETY: no arguments and no preconditions.
     let previous = unsafe { GetForegroundWindow() };
+    // SAFETY: the popup menu is ours and destroyed in this block; no borrow of the window state is held while TrackPopupMenu runs its modal loop.
     let chosen = unsafe {
         let _ = SetForegroundWindow(hwnd);
         let id = TrackPopupMenu(
@@ -950,8 +982,10 @@ fn show_menu(hwnd: HWND, cell: &RefCell<State>, at: (i32, i32)) {
     if !opens_window
         && !previous.0.is_null()
         && previous != hwnd
+        // SAFETY: accepts any handle value, valid or stale; nothing is dereferenced.
         && unsafe { IsWindow(Some(previous)) }.as_bool()
     {
+        // SAFETY: plain call with a window handle; nothing is borrowed.
         unsafe {
             let _ = SetForegroundWindow(previous);
         }
@@ -1051,6 +1085,7 @@ unsafe extern "system" fn overlay_wnd_proc(
                 toggle(hwnd, state);
                 LRESULT(0)
             } else {
+                // SAFETY: default handling of a message for our own window, with the arguments we received.
                 unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) }
             }
         }
@@ -1064,6 +1099,7 @@ unsafe extern "system" fn overlay_wnd_proc(
                     offset: (cx - state.origin.0, cy - state.origin.1),
                     dragging: false,
                 });
+                // SAFETY: plain call on our own window; released on button-up or capture loss.
                 unsafe { SetCapture(hwnd) };
                 redraw(hwnd, state);
             }
@@ -1101,6 +1137,7 @@ unsafe extern "system" fn overlay_wnd_proc(
             let Some(press) = state.press.take() else {
                 return LRESULT(0);
             };
+            // SAFETY: no arguments; the WM_CAPTURECHANGED it sends finds the state borrowed and gets default handling.
             unsafe {
                 let _ = ReleaseCapture();
             }
@@ -1131,6 +1168,7 @@ unsafe extern "system" fn overlay_wnd_proc(
         }
         // The menu key and Shift+F10 reach WM_CONTEXTMENU through
         // DefWindowProc, as does a right click.
+        // SAFETY: default handling of a message for our own window, with the arguments we received.
         _ => unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },
     }
 }
