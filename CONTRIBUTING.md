@@ -23,6 +23,13 @@ Windows-only code (`cfg(windows)`: Win32 injection, WASAPI capture, overlay)
 is verified by the Windows CI job. On Linux, `--all-features` needs the ALSA
 development headers (`libasound2-dev`).
 
+Dependency changes (new crate, version bump, re-vendoring) also need
+`cargo deny check` (policy in `deny.toml`: RustSec advisories, allowed
+licences, duplicate versions, no registry or git sources). It needs network
+access for the advisory database, so it is a maintainer check rather than a
+CI step; the distribution licence gate is still
+`packaging/release-approval.toml`.
+
 ## Tests that need model files
 
 Tests that need the TinyASR or VAD model files must skip with a printed

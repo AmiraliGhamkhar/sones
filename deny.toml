@@ -1,0 +1,48 @@
+# cargo-deny policy (https://embarkstudios.github.io/cargo-deny/).
+#
+# Run locally with network access: `cargo deny check`. CI builds offline
+# from the vendored sources in third_party/, so this is a maintainer check,
+# not a CI step. The distribution licence gate stays
+# packaging/release-approval.toml + packaging/dependency-license-manifest.json.
+
+[graph]
+all-features = true
+targets = ["x86_64-pc-windows-msvc", "aarch64-unknown-linux-gnu"]
+
+[advisories]
+# Every RustSec advisory (vulnerability, unmaintained, unsound, yanked)
+# that matches a locked version fails the check.
+unmaintained = "all"
+yanked = "deny"
+ignore = []
+
+[licenses]
+# Licences present in the dependency tree today. Adding a crate with any
+# other licence fails the check and needs a decision (and a manifest entry).
+allow = [
+    "Apache-2.0",
+    "MIT",
+    "Unicode-3.0",
+    "Unlicense",
+    "Zlib",
+    # sones itself and the vendored TinyASR engine.
+    "GPL-3.0-or-later",
+]
+confidence-threshold = 0.9
+
+[bans]
+multiple-versions = "deny"
+wildcards = "deny"
+allow-wildcard-paths = true
+skip = [
+    # windows-implement/windows-interface 0.60/0.59 need syn 2; serde_derive
+    # and thiserror-impl use syn 3. Both are proc-macro (build-time) only.
+    { crate = "syn@2.0.119", reason = "windows-rs 0.62 proc macros still require syn 2" },
+]
+
+[sources]
+# All dependencies are vendored path crates; no registry or git source.
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = []
+allow-git = []
