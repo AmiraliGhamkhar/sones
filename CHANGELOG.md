@@ -11,6 +11,8 @@ the format follows [Keep a Changelog](https://keepachangelog.com/).
   the invariant it relies on, and `clippy::undocumented_unsafe_blocks` is
   enabled for the library so CI rejects new undocumented blocks. Comments
   only; no code change.
+- The Windows integration tests (`tests/*_windows.rs`) follow the same rule:
+  `// SAFETY:` comments on their 82 unsafe blocks and the lint enabled.
 
 ### Fixed
 - Button and caret bubble windows: their state is reached through a checked
