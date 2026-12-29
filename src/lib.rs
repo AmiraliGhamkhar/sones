@@ -18,6 +18,9 @@
 //! - [`eval`] — real-speech evaluation tooling (`sones eval ...`).
 
 #![deny(missing_docs)]
+// Every `unsafe` block states the invariant it relies on (`// SAFETY:`);
+// CI runs clippy with `-D warnings`, so a new undocumented block fails it.
+#![warn(clippy::undocumented_unsafe_blocks)]
 
 pub mod app;
 pub mod asr;

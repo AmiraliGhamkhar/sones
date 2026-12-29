@@ -97,6 +97,7 @@ fn register_class() -> Result<(), String> {
     CLASS
         .get_or_init(|| {
             let instance =
+                // SAFETY: a null module name asks for this executable's own handle; nothing is borrowed.
                 unsafe { GetModuleHandleW(None) }.map_err(|e| format!("GetModuleHandleW: {e}"))?;
             let name = wide("sones_caret_bubble");
             let class = WNDCLASSW {
@@ -105,6 +106,7 @@ fn register_class() -> Result<(), String> {
                 lpszClassName: windows::core::PCWSTR(name.as_ptr()),
                 ..Default::default()
             };
+            // SAFETY: the WNDCLASSW points at a NUL-terminated class name and a window procedure that live for the whole program.
             if unsafe { RegisterClassW(&class) } == 0 {
                 return Err("RegisterClassW(sones_caret_bubble) failed".into());
             }
@@ -116,13 +118,16 @@ fn register_class() -> Result<(), String> {
 /// The caret of the foreground thread in screen coordinates
 /// `(left, top, height)`, or the mouse pointer when there is none.
 pub fn caret_anchor() -> Option<(i32, i32, i32)> {
+    // SAFETY: no arguments and no preconditions.
     let foreground = unsafe { GetForegroundWindow() };
     if !foreground.0.is_null() {
+        // SAFETY: accepts any window handle; no out-pointer is passed.
         let thread = unsafe { GetWindowThreadProcessId(foreground, None) };
         let mut info = GUITHREADINFO {
             cbSize: core::mem::size_of::<GUITHREADINFO>() as u32,
             ..Default::default()
         };
+        // SAFETY: `info` is a live local with `cbSize` set as the API requires.
         if unsafe { GetGUIThreadInfo(thread, &mut info) }.is_ok() && !info.hwndCaret.0.is_null() {
             let r = info.rcCaret;
             let mut p = POINT {
@@ -130,23 +135,27 @@ pub fn caret_anchor() -> Option<(i32, i32, i32)> {
                 y: r.top,
             };
             let height = (r.bottom - r.top).max(1);
+            // SAFETY: `p` is a live local POINT; any window handle is accepted.
             if unsafe { ClientToScreen(info.hwndCaret, &mut p) }.as_bool() && (r.bottom > r.top) {
                 return Some((p.x, p.y, height));
             }
         }
     }
     let mut p = POINT::default();
+    // SAFETY: `p` is a live local POINT the call fills.
     unsafe { GetCursorPos(&mut p) }
         .ok()
         .map(|_| (p.x + 4, p.y + 4, 18))
 }
 
 fn work_area(x: i32, y: i32) -> layout::Rect {
+    // SAFETY: plain value arguments; MONITOR_DEFAULTTONEAREST always returns a monitor.
     let monitor = unsafe { MonitorFromPoint(POINT { x, y }, MONITOR_DEFAULTTONEAREST) };
     let mut info = MONITORINFO {
         cbSize: core::mem::size_of::<MONITORINFO>() as u32,
         ..Default::default()
     };
+    // SAFETY: `info` is a live local with `cbSize` set as the API requires.
     if unsafe { GetMonitorInfoW(monitor, &mut info) }.as_bool() {
         let w = info.rcWork;
         layout::Rect {
@@ -179,6 +188,7 @@ impl CaretBubble {
     pub fn create(font: HFONT) -> Result<Self, String> {
         register_class()?;
         let instance =
+            // SAFETY: a null module name asks for this executable's own handle; nothing is borrowed.
             unsafe { GetModuleHandleW(None) }.map_err(|e| format!("GetModuleHandleW: {e}"))?;
         let state = Box::new(BubbleState {
             text: String::new(),
@@ -189,6 +199,7 @@ impl CaretBubble {
         });
         let name = wide("sones_caret_bubble");
         let title = wide("sones live");
+        // SAFETY: class and title are NUL-terminated UTF-16 buffers that outlive the call; the class was registered by this module; no create parameter is passed.
         let hwnd = unsafe {
             CreateWindowExW(
                 WINDOW_EX_STYLE(
@@ -286,6 +297,7 @@ impl CaretBubble {
         let (x, y) = layout::bubble_origin(anchor, (w, h), work_area(anchor.0, anchor.1), rtl);
         let geometry = (x, y, w, h);
         if self.last != Some(geometry) || !self.visible {
+            // SAFETY: plain call on a window this module created, on its thread; nothing is borrowed (messages it sends re-enter the window procedure, which only borrows the state through its RefCell).
             unsafe {
                 let _ = SetWindowPos(
                     self.hwnd,
@@ -301,6 +313,7 @@ impl CaretBubble {
             self.visible = true;
         }
         if changed {
+            // SAFETY: plain call on our own window; no rectangle pointer.
             unsafe {
                 let _ = InvalidateRect(Some(self.hwnd), None, false);
             }
@@ -312,6 +325,7 @@ impl CaretBubble {
         if !self.visible {
             return;
         }
+        // SAFETY: plain call on a window this module created, on its thread; nothing is borrowed (messages it sends re-enter the window procedure, which only borrows the state through its RefCell).
         unsafe {
             let _ = SetWindowPos(
                 self.hwnd,
@@ -345,6 +359,7 @@ impl CaretBubble {
             right: max_w - 2 * pad,
             bottom: 0,
         };
+        // SAFETY: device contexts obtained here are released/deleted in the same block or by the owning guard; pointers passed are live locals.
         unsafe {
             let hdc = GetDC(Some(self.hwnd));
             let old = SelectObject(hdc, HGDIOBJ(font.0));
@@ -365,6 +380,7 @@ impl CaretBubble {
 
 impl Drop for CaretBubble {
     fn drop(&mut self) {
+        // SAFETY: clears our own window's user data, destroys the window, and only then frees the state the window procedure could reach.
         unsafe {
             SetWindowLongPtrW(self.hwnd, GWLP_USERDATA, 0);
             let _ = DestroyWindow(self.hwnd);
@@ -383,8 +399,10 @@ fn paint(hwnd: HWND, state: &BubbleState) {
         (false, BubbleKind::Live) => (rgb(32, 33, 36), rgb(235, 235, 235), rgb(95, 99, 104)),
     };
     let mut ps = PAINTSTRUCT::default();
+    // SAFETY: inside WM_PAINT for our own window; `ps` is a live local and EndPaint follows.
     let hdc = unsafe { BeginPaint(hwnd, &mut ps) };
     let mut client = RECT::default();
+    // SAFETY: GDI calls on the paint DC of our own window; every object created here is deleted here, and pointers are live locals.
     unsafe {
         let _ = windows::Win32::UI::WindowsAndMessaging::GetClientRect(hwnd, &mut client);
         let brush: HBRUSH = CreateSolidBrush(bg);
@@ -397,11 +415,13 @@ fn paint(hwnd: HWND, state: &BubbleState) {
     // `DrawTextW` with an empty string faults (the slice pointer is dangling
     // with a zero count): a hidden or emptied bubble only gets its frame.
     if state.text.is_empty() {
+        // SAFETY: pairs with BeginPaint above on the same window and PAINTSTRUCT.
         unsafe {
             let _ = EndPaint(hwnd, &ps);
         }
         return;
     }
+    // SAFETY: GDI calls on the paint DC of our own window; the previous font is restored below.
     let old_font = unsafe {
         SetBkMode(hdc, TRANSPARENT);
         SetTextColor(hdc, fg);
@@ -415,6 +435,7 @@ fn paint(hwnd: HWND, state: &BubbleState) {
         right: client.right - pad,
         bottom: client.bottom - pad,
     };
+    // SAFETY: `buf` and the RECT are live locals; the DC is the paint DC of our own window.
     unsafe {
         DrawTextW(
             hdc,
@@ -460,6 +481,7 @@ unsafe extern "system" fn bubble_wnd_proc(
             // for our own window.
             Err(_) => unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },
         },
+        // SAFETY: default handling of a message for our own window, with the arguments we received.
         _ => unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },
     }
 }

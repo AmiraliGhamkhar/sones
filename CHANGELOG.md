@@ -5,6 +5,13 @@ the format follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed
+- Every `unsafe` block in the library (Win32 calls in injection, UI,
+  single-instance and console code) now carries a `// SAFETY:` comment with
+  the invariant it relies on, and `clippy::undocumented_unsafe_blocks` is
+  enabled for the library so CI rejects new undocumented blocks. Comments
+  only; no code change.
+
 ### Fixed
 - Button and caret bubble windows: their state is reached through a checked
   `RefCell` instead of a raw `&mut`. Win32 re-enters the window procedure
