@@ -17,7 +17,7 @@
 # Spoken forms an existing rule table already maps keep that rule's target.
 
 schema = 1
-version = "0.3.1+2026-12-21"
+version = "0.3.5+2026-12-29"
 
 [[entry]]
 id = "time_frequency_0001"
@@ -3390,6 +3390,565 @@ variants = []
 bias = []
 has_number = false
 sources = ["anatomy_0282"]
+
+[[entry]]
+id = "drug_enoxaparin"
+category = "medication"
+output = "انوکساپارین"
+fa = "انوکساپارین"
+spoken = ["انوکساپارین", "انوکسپارین", "انوکزاپارین"]
+rewrite = ["انوکسپارین", "انوکزاپارین"]
+variants = []
+bias = ["انوکساپارین"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: enoxaparin; other spellings are written as the usual one"
+
+[[entry]]
+id = "drug_morphine"
+category = "medication"
+output = "مورفین"
+fa = "مورفین"
+spoken = ["مورفین", "مرفین"]
+rewrite = ["مرفین"]
+variants = []
+bias = ["مورفین"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: morphine; other spellings are written as the usual one"
+
+[[entry]]
+id = "drug_pethidine"
+category = "medication"
+output = "پتیدین"
+fa = "پتیدین"
+spoken = ["پتیدین", "پثیدین"]
+rewrite = ["پثیدین"]
+variants = []
+bias = ["پتیدین"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: pethidine; other spellings are written as the usual one"
+
+[[entry]]
+id = "drug_ketorolac"
+category = "medication"
+output = "کتورولاک"
+fa = "کتورولاک"
+spoken = ["کتورولاک", "کترولاک"]
+rewrite = ["کترولاک"]
+variants = []
+bias = ["کتورولاک"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: ketorolac; other spellings are written as the usual one"
+
+[[entry]]
+id = "drug_pantoprazole"
+category = "medication"
+output = "پنتوپرازول"
+fa = "پنتوپرازول"
+spoken = ["پنتوپرازول", "پانتوپرازول"]
+rewrite = ["پانتوپرازول"]
+variants = []
+bias = ["پنتوپرازول"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: pantoprazole; other spellings are written as the usual one"
+
+[[entry]]
+id = "drug_omeprazole"
+category = "medication"
+output = "امپرازول"
+fa = "امپرازول"
+spoken = ["امپرازول", "اومپرازول"]
+rewrite = ["اومپرازول"]
+variants = []
+bias = ["امپرازول"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: omeprazole; other spellings are written as the usual one"
+
+[[entry]]
+id = "drug_ranitidine"
+category = "medication"
+output = "رانیتیدین"
+fa = "رانیتیدین"
+spoken = ["رانیتیدین"]
+rewrite = []
+variants = []
+bias = ["رانیتیدین"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: ranitidine; other spellings are written as the usual one"
+
+[[entry]]
+id = "drug_ceftriaxone"
+category = "medication"
+output = "سفتریاکسون"
+fa = "سفتریاکسون"
+spoken = ["سفتریاکسون", "سفتریاکسن"]
+rewrite = ["سفتریاکسن"]
+variants = []
+bias = ["سفتریاکسون"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: ceftriaxone; other spellings are written as the usual one"
+
+[[entry]]
+id = "drug_vancomycin"
+category = "medication"
+output = "ونکومایسین"
+fa = "ونکومایسین"
+spoken = ["ونکومایسین", "وانکومایسین"]
+rewrite = ["وانکومایسین"]
+variants = []
+bias = ["ونکومایسین"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: vancomycin; other spellings are written as the usual one"
+
+[[entry]]
+id = "drug_meropenem"
+category = "medication"
+output = "مروپنم"
+fa = "مروپنم"
+spoken = ["مروپنم"]
+rewrite = []
+variants = []
+bias = ["مروپنم"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: meropenem; other spellings are written as the usual one"
+
+[[entry]]
+id = "drug_metronidazole"
+category = "medication"
+output = "مترونیدازول"
+fa = "مترونیدازول"
+spoken = ["مترونیدازول"]
+rewrite = []
+variants = []
+bias = ["مترونیدازول"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: metronidazole; other spellings are written as the usual one"
+
+[[entry]]
+id = "drug_ampicillin"
+category = "medication"
+output = "آمپی سیلین"
+fa = "آمپی سیلین"
+spoken = ["آمپی سیلین"]
+rewrite = []
+variants = []
+bias = ["آمپی سیلین"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: ampicillin; other spellings are written as the usual one"
+
+[[entry]]
+id = "drug_gentamicin"
+category = "medication"
+output = "جنتامایسین"
+fa = "جنتامایسین"
+spoken = ["جنتامایسین", "جنتامیسین"]
+rewrite = ["جنتامیسین"]
+variants = []
+bias = ["جنتامایسین"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: gentamicin; other spellings are written as the usual one"
+
+[[entry]]
+id = "drug_clindamycin"
+category = "medication"
+output = "کلیندامایسین"
+fa = "کلیندامایسین"
+spoken = ["کلیندامایسین", "کلیندامیسین"]
+rewrite = ["کلیندامیسین"]
+variants = []
+bias = ["کلیندامایسین"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clindamycin; other spellings are written as the usual one"
+
+[[entry]]
+id = "drug_ciprofloxacin"
+category = "medication"
+output = "سیپروفلوکساسین"
+fa = "سیپروفلوکساسین"
+spoken = ["سیپروفلوکساسین"]
+rewrite = []
+variants = []
+bias = ["سیپروفلوکساسین"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: ciprofloxacin; other spellings are written as the usual one"
+
+[[entry]]
+id = "drug_furosemide"
+category = "medication"
+output = "فوروزماید"
+fa = "فوروزماید"
+spoken = ["فوروزماید", "فورزماید", "فوروسماید"]
+rewrite = ["فورزماید", "فوروسماید"]
+variants = []
+bias = ["فوروزماید"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: furosemide; other spellings are written as the usual one"
+
+[[entry]]
+id = "drug_nitroglycerin"
+category = "medication"
+output = "نیتروگلیسرین"
+fa = "نیتروگلیسرین"
+spoken = ["نیتروگلیسرین", "نیتروگلیسیرین"]
+rewrite = []
+variants = []
+bias = []
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: nitroglycerin; other spellings are written as the usual one"
+
+[[entry]]
+id = "drug_digoxin"
+category = "medication"
+output = "دیگوکسین"
+fa = "دیگوکسین"
+spoken = ["دیگوکسین"]
+rewrite = []
+variants = []
+bias = ["دیگوکسین"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: digoxin; other spellings are written as the usual one"
+
+[[entry]]
+id = "drug_amiodarone"
+category = "medication"
+output = "آمیودارون"
+fa = "آمیودارون"
+spoken = ["آمیودارون", "آمیدارون"]
+rewrite = ["آمیدارون"]
+variants = []
+bias = ["آمیودارون"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: amiodarone; other spellings are written as the usual one"
+
+[[entry]]
+id = "drug_atorvastatin"
+category = "medication"
+output = "آتورواستاتین"
+fa = "آتورواستاتین"
+spoken = ["آتورواستاتین"]
+rewrite = []
+variants = []
+bias = ["آتورواستاتین"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: atorvastatin; other spellings are written as the usual one"
+
+[[entry]]
+id = "drug_clopidogrel"
+category = "medication"
+output = "کلوپیدوگرل"
+fa = "کلوپیدوگرل"
+spoken = ["کلوپیدوگرل", "کلوپیدگرل"]
+rewrite = ["کلوپیدگرل"]
+variants = []
+bias = ["کلوپیدوگرل"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: clopidogrel; other spellings are written as the usual one"
+
+[[entry]]
+id = "drug_losartan"
+category = "medication"
+output = "لوزارتان"
+fa = "لوزارتان"
+spoken = ["لوزارتان", "لوسارتان"]
+rewrite = ["لوسارتان"]
+variants = []
+bias = ["لوزارتان"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: losartan; other spellings are written as the usual one"
+
+[[entry]]
+id = "drug_captopril"
+category = "medication"
+output = "کاپتوپریل"
+fa = "کاپتوپریل"
+spoken = ["کاپتوپریل"]
+rewrite = []
+variants = []
+bias = ["کاپتوپریل"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: captopril; other spellings are written as the usual one"
+
+[[entry]]
+id = "drug_metoprolol"
+category = "medication"
+output = "متوپرولول"
+fa = "متوپرولول"
+spoken = ["متوپرولول"]
+rewrite = []
+variants = []
+bias = ["متوپرولول"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: metoprolol; other spellings are written as the usual one"
+
+[[entry]]
+id = "drug_amlodipine"
+category = "medication"
+output = "آملودیپین"
+fa = "آملودیپین"
+spoken = ["آملودیپین"]
+rewrite = []
+variants = []
+bias = ["آملودیپین"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: amlodipine; other spellings are written as the usual one"
+
+[[entry]]
+id = "drug_warfarin"
+category = "medication"
+output = "وارفارین"
+fa = "وارفارین"
+spoken = ["وارفارین"]
+rewrite = []
+variants = []
+bias = ["وارفارین"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: warfarin; other spellings are written as the usual one"
+
+[[entry]]
+id = "drug_metformin"
+category = "medication"
+output = "متفورمین"
+fa = "متفورمین"
+spoken = ["متفورمین"]
+rewrite = []
+variants = []
+bias = ["متفورمین"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: metformin; other spellings are written as the usual one"
+
+[[entry]]
+id = "drug_hydrocortisone"
+category = "medication"
+output = "هیدروکورتیزون"
+fa = "هیدروکورتیزون"
+spoken = ["هیدروکورتیزون", "هیدروکورتیزن"]
+rewrite = ["هیدروکورتیزن"]
+variants = []
+bias = ["هیدروکورتیزون"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: hydrocortisone; other spellings are written as the usual one"
+
+[[entry]]
+id = "drug_dexamethasone"
+category = "medication"
+output = "دگزامتازون"
+fa = "دگزامتازون"
+spoken = ["دگزامتازون", "دکسامتازون"]
+rewrite = ["دکسامتازون"]
+variants = []
+bias = ["دگزامتازون"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: dexamethasone; other spellings are written as the usual one"
+
+[[entry]]
+id = "drug_ondansetron"
+category = "medication"
+output = "اندانسترون"
+fa = "اندانسترون"
+spoken = ["اندانسترون", "اوندانسترون"]
+rewrite = ["اوندانسترون"]
+variants = []
+bias = ["اندانسترون"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: ondansetron; other spellings are written as the usual one"
+
+[[entry]]
+id = "drug_metoclopramide"
+category = "medication"
+output = "متوکلوپرامید"
+fa = "متوکلوپرامید"
+spoken = ["متوکلوپرامید", "متوکلوپراماید"]
+rewrite = ["متوکلوپراماید"]
+variants = []
+bias = ["متوکلوپرامید"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: metoclopramide; other spellings are written as the usual one"
+
+[[entry]]
+id = "drug_acetaminophen"
+category = "medication"
+output = "استامینوفن"
+fa = "استامینوفن"
+spoken = ["استامینوفن", "استامینوفین"]
+rewrite = ["استامینوفین"]
+variants = []
+bias = ["استامینوفن"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: acetaminophen; other spellings are written as the usual one"
+
+[[entry]]
+id = "drug_paracetamol"
+category = "medication"
+output = "پاراستامول"
+fa = "پاراستامول"
+spoken = ["پاراستامول"]
+rewrite = []
+variants = []
+bias = ["پاراستامول"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: paracetamol; other spellings are written as the usual one"
+
+[[entry]]
+id = "drug_midazolam"
+category = "medication"
+output = "میدازولام"
+fa = "میدازولام"
+spoken = ["میدازولام"]
+rewrite = []
+variants = []
+bias = ["میدازولام"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: midazolam; other spellings are written as the usual one"
+
+[[entry]]
+id = "drug_haloperidol"
+category = "medication"
+output = "هالوپریدول"
+fa = "هالوپریدول"
+spoken = ["هالوپریدول"]
+rewrite = []
+variants = []
+bias = ["هالوپریدول"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: haloperidol; other spellings are written as the usual one"
+
+[[entry]]
+id = "drug_atropine"
+category = "medication"
+output = "آتروپین"
+fa = "آتروپین"
+spoken = ["آتروپین"]
+rewrite = []
+variants = []
+bias = ["آتروپین"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: atropine; other spellings are written as the usual one"
+
+[[entry]]
+id = "drug_dobutamine"
+category = "medication"
+output = "دوبوتامین"
+fa = "دوبوتامین"
+spoken = ["دوبوتامین"]
+rewrite = []
+variants = []
+bias = ["دوبوتامین"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: dobutamine; other spellings are written as the usual one"
+
+[[entry]]
+id = "drug_norepinephrine"
+category = "medication"
+output = "نوراپی نفرین"
+fa = "نوراپی نفرین"
+spoken = ["نوراپی نفرین", "نور اپی نفرین"]
+rewrite = ["نور اپی نفرین"]
+variants = []
+bias = ["نوراپی نفرین"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: norepinephrine; other spellings are written as the usual one"
+
+[[entry]]
+id = "drug_salbutamol"
+category = "medication"
+output = "سالبوتامول"
+fa = "سالبوتامول"
+spoken = ["سالبوتامول"]
+rewrite = []
+variants = []
+bias = ["سالبوتامول"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: salbutamol; other spellings are written as the usual one"
+
+[[entry]]
+id = "drug_aminophylline"
+category = "medication"
+output = "آمینوفیلین"
+fa = "آمینوفیلین"
+spoken = ["آمینوفیلین"]
+rewrite = []
+variants = []
+bias = ["آمینوفیلین"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: aminophylline; other spellings are written as the usual one"
+
+[[entry]]
+id = "drug_phenytoin"
+category = "medication"
+output = "فنی توئین"
+fa = "فنی توئین"
+spoken = ["فنی توئین", "فنی تویین"]
+rewrite = ["فنی تویین"]
+variants = []
+bias = ["فنی توئین"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: phenytoin; other spellings are written as the usual one"
+
+[[entry]]
+id = "drug_mannitol"
+category = "medication"
+output = "مانیتول"
+fa = "مانیتول"
+spoken = ["مانیتول"]
+rewrite = []
+variants = []
+bias = ["مانیتول"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: mannitol; other spellings are written as the usual one"
+
+[[entry]]
+id = "drug_propranolol"
+category = "medication"
+output = "پروپرانولول"
+fa = "پروپرانولول"
+spoken = ["پروپرانولول"]
+rewrite = []
+variants = []
+bias = ["پروپرانولول"]
+has_number = false
+sources = ["vocab_0.3.5"]
+note = "v0.3.5 vocabulary: propranolol; other spellings are written as the usual one"
 
 [[entry]]
 id = "tpl_pr"

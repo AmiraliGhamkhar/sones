@@ -110,6 +110,27 @@ collide with words or each other are blocked (`SPELL_BLOCK`: «ای اف», «س
 A spelling is typed as the term **alone** (`CBC`), not bilingually
 («سی بی سی (CBC)»), because both halves say the same thing.
 
+## Vocabulary added in v0.3.5 (2026-12-29)
+
+Owner request: a larger vocabulary with the pronunciations and spellings
+nurses use. 43 common ward drugs (`VOCAB_TERMS` in
+`scripts/build_medical_lexicon.py`, source `vocab_0.3.5`), e.g. مورفین,
+انوکساپارین, فوروزماید, ونکومایسین, سفتریاکسون, پنتوپرازول, دگزامتازون,
+نوراپی نفرین.
+
+- The owner's reports write drug names in Persian («داروی مورفین 4
+  میلی‌گرم», «انوکساپارین 40 میلی‌گرم SC daily»), so each entry's output is
+  the usual Persian spelling, not the INN (the INN is in the note).
+- The decoder is biased toward the usual spelling only; the other spellings
+  (23 forms: «مرفین», «فورزماید», «فوروسماید», «وانکومایسین»,
+  «پانتوپرازول», «دکسامتازون», «سفتریاکسن», «انوکسپارین» …) are rewritten to
+  it, in both term styles.
+- Not included: brands («لازیکس», «پلاویکس»), classes, and spellings that
+  are everyday words («معرفین» for مورفین). The filters for numbers,
+  negations, units and everyday words apply as to every entry.
+- Not measured on real speech; synthetic and template checks only
+  (`tests/medical_lexicon.rs`, `v035_ward_drugs_and_their_spellings`).
+
 ## Behaviour changes in v0.3.1 (2026-12-21)
 
 Verification fixes:

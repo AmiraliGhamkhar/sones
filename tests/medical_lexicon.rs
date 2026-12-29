@@ -29,7 +29,7 @@ fn bilingual() -> Pipeline {
 #[test]
 fn the_lexicon_validates_and_covers_every_dictionary_concept() {
     let lex = Lexicon::builtin().unwrap();
-    assert!(lex.version.starts_with("0.3.1"), "{}", lex.version);
+    assert!(lex.version.starts_with("0.3.5"), "{}", lex.version);
     let csv = include_str!("../data/lexicon/medical_dictionary.csv");
     let ids: BTreeSet<&str> = csv
         .lines()
@@ -371,5 +371,52 @@ fn the_owner_dictionary_is_committed_and_names_the_same_concepts() {
     for line in csv.lines().skip(1) {
         let en = line.split(',').nth(2).unwrap();
         assert!(old_en.contains(en), "{en}");
+    }
+}
+
+/// v0.3.5 vocabulary: common ward drugs. The owner's reports write drug
+/// names in Persian, so another spelling of a drug is written as the usual
+/// Persian one, in both term styles, and the dose is never touched.
+#[test]
+fn v035_ward_drugs_and_their_spellings() {
+    for p in [replace(), bilingual()] {
+        for (input, expected) in [
+            ("مرفین 2 میلی‌گرم تزریق شد", "مورفین 2 میلی‌گرم تزریق شد"),
+            ("مورفین 2 میلی‌گرم تزریق شد", "مورفین 2 میلی‌گرم تزریق شد"),
+            ("فورزماید 40 میلی‌گرم", "فوروزماید 40 میلی‌گرم"),
+            ("فوروسماید 40 میلی‌گرم", "فوروزماید 40 میلی‌گرم"),
+            ("وانکومایسین 1 g", "ونکومایسین 1 g"),
+            ("پانتوپرازول 40 میلی‌گرم", "پنتوپرازول 40 میلی‌گرم"),
+            ("دکسامتازون 8 میلی‌گرم", "دگزامتازون 8 میلی‌گرم"),
+            ("نور اپی نفرین شروع شد", "نوراپی نفرین شروع شد"),
+            ("سفتریاکسن 1 g هر 12 ساعت", "سفتریاکسون 1 g هر 12 ساعت"),
+            ("آلرژی به مرفین ندارد", "آلرژی به مورفین ندارد"),
+            (
+                "داروی anticoagulant انوکسپارین 40 میلی‌گرم",
+                "داروی anticoagulant انوکساپارین 40 میلی‌گرم",
+            ),
+        ] {
+            let out = p.process(input).text;
+            assert_eq!(out, expected, "{input}");
+            let (a, b) = (signature(&p.process(input).normalized), signature(&out));
+            assert_eq!(a.numbers, b.numbers, "{input}: numbers/units");
+            assert_eq!(a.negations, b.negations, "{input}: negations");
+        }
+    }
+    let lex = Lexicon::builtin().unwrap();
+    let vocab: Vec<_> = lex
+        .entry
+        .iter()
+        .filter(|e| e.sources.iter().any(|s| s == "vocab_0.3.5"))
+        .collect();
+    assert!(vocab.len() >= 40, "{}", vocab.len());
+    for e in vocab {
+        assert!(!e.has_number, "{}", e.id);
+        assert!(
+            e.bias.iter().all(|b| b == &e.output),
+            "{}: only the usual spelling is biased",
+            e.id
+        );
+        assert!(!e.rewrite.contains(&e.output), "{}", e.id);
     }
 }
